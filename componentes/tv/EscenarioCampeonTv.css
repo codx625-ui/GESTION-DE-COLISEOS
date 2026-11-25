@@ -1,0 +1,183 @@
+/* ==========================================================================
+   EscenarioCampeonTv.css
+   Estilos estáticos y animaciones aceleradas únicamente por GPU (transform / opacity)
+   para televisores y pantallas gigantes de coliseo (60 fps constantes).
+   ========================================================================== */
+
+@keyframes tvCampeonStinger {
+  0% {
+    opacity: 0.85;
+    transform: translate3d(-115%, 0, 0) skewX(-18deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(125%, 0, 0) skewX(-18deg);
+  }
+}
+
+@keyframes tvCampeonHeroEntrada {
+  0% {
+    opacity: 0;
+    transform: scale3d(0.96, 0.96, 1) translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tvCampeonCintilloEntrada {
+  0% {
+    opacity: 0;
+    transform: translate3d(-20px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tvCampeonDestelloBarra {
+  0%,
+  74% {
+    opacity: 0;
+    transform: translate3d(-130%, 0, 0) skewX(-20deg);
+  }
+  84% {
+    opacity: 0.65;
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translate3d(220%, 0, 0) skewX(-20deg);
+  }
+}
+
+.tv-ceremonia-raiz {
+  position: relative;
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(0.75rem, 1.4vh, 1.15rem);
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(251, 191, 36, 0.24);
+  background:
+    radial-gradient(85% 58% at 50% 0%, rgba(245, 181, 61, 0.20) 0%, rgba(15, 18, 25, 0.96) 66%),
+    linear-gradient(180deg, #141720 0%, #0b0d13 100%);
+  padding: clamp(1rem, 2vh, 1.5rem) clamp(1rem, 2vw, 1.75rem);
+}
+
+/* Barrido de luz inicial (Stinger) */
+.tv-ceremonia-stinger {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(251, 191, 36, 0.30) 50%,
+    transparent 100%
+  );
+  will-change: transform, opacity;
+  animation: tvCampeonStinger 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Iluminación ambiental cenital de estadio (sin partículas sueltas sobre textos) */
+.tv-ceremonia-foco-cenital {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(52% 44% at 50% 18%, rgba(251, 191, 36, 0.14) 0%, transparent 72%),
+    radial-gradient(40% 35% at 15% 0%, rgba(245, 158, 11, 0.08) 0%, transparent 70%),
+    radial-gradient(40% 35% at 85% 0%, rgba(245, 158, 11, 0.08) 0%, transparent 70%);
+}
+
+/* Badge con destello metálico sutil cada 5.5 s */
+.tv-ceremonia-badge-oro {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(254, 243, 199, 0.55);
+  background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
+  padding: 0.35rem 1.05rem;
+  color: #140e02;
+  font-size: clamp(0.72rem, 0.95vw, 0.85rem);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.28);
+}
+
+.tv-ceremonia-badge-oro::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    transparent 100%
+  );
+  will-change: transform, opacity;
+  animation: tvCampeonDestelloBarra 5.5s ease-in-out infinite;
+}
+
+/* Bloque principal del Campeón (sin doble caja enjaulada) */
+.tv-ceremonia-hero {
+  position: relative;
+  z-index: 5;
+  will-change: transform, opacity;
+  animation: tvCampeonHeroEntrada 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tv-ceremonia-nombre-campeon {
+  font-size: clamp(2.15rem, min(4.2vw, 6.8vh), 4.25rem);
+  line-height: 1.06;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  color: #fffbeb;
+  text-shadow: 0 2px 24px rgba(251, 191, 36, 0.22);
+}
+
+.tv-ceremonia-nombre-cocampeon {
+  font-size: clamp(1.35rem, min(2.3vw, 4vh), 2.25rem);
+  line-height: 1.12;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #fffbeb;
+}
+
+.tv-ceremonia-metrica-valor {
+  font-size: clamp(1.5rem, min(2.5vw, 4.2vh), 2.5rem);
+  line-height: 1.1;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+/* Cintillo inferior (Lower Third: Pelea Más Rápida) */
+.tv-ceremonia-cintillo {
+  position: relative;
+  z-index: 5;
+  will-change: transform, opacity;
+  animation: tvCampeonCintilloEntrada 440ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-ceremonia-stinger,
+  .tv-ceremonia-badge-oro::after,
+  .tv-ceremonia-hero,
+  .tv-ceremonia-cintillo {
+    animation: none !important;
+  }
+}
