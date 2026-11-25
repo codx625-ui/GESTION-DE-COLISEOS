@@ -83,7 +83,10 @@
     --color-slate-200: oklch(92.9% 0.013 255.508);
     --color-slate-300: oklch(86.9% 0.022 252.894);
     --color-slate-400: oklch(70.4% 0.04 256.788);
+    --color-slate-600: oklch(44.6% 0.043 257.281);
     --color-slate-700: oklch(37.2% 0.044 257.287);
+    --color-slate-800: oklch(27.9% 0.041 260.031);
+    --color-slate-900: oklch(20.8% 0.042 265.755);
     --color-zinc-50: oklch(98.5% 0 none);
     --color-zinc-100: oklch(96.7% 0.001 286.375);
     --color-zinc-200: oklch(92% 0.004 286.32);
@@ -714,6 +717,9 @@
   }
   .min-h-0 {
     min-height: 0px;
+  }
+  .min-h-10 {
+    min-height: calc(var(--spacing) * 10);
   }
   .min-h-\[6\.5rem\] {
     min-height: 6.5rem;
@@ -1873,6 +1879,9 @@
   }
   .border-slate-200 {
     border-color: var(--color-slate-200);
+  }
+  .border-slate-300 {
+    border-color: var(--color-slate-300);
   }
   .border-slate-400\/20 {
     border-color: color-mix(in srgb, oklch(70.4% 0.04 256.788) 20%, transparent);
@@ -3511,8 +3520,17 @@
   .text-slate-300 {
     color: var(--color-slate-300);
   }
+  .text-slate-600 {
+    color: var(--color-slate-600);
+  }
   .text-slate-700 {
     color: var(--color-slate-700);
+  }
+  .text-slate-800 {
+    color: var(--color-slate-800);
+  }
+  .text-slate-900 {
+    color: var(--color-slate-900);
   }
   .text-white {
     color: var(--color-white);
@@ -4041,6 +4059,9 @@
         background-color: color-mix(in oklab, var(--color-sky-600) 35%, transparent);
       }
     }
+    .hover\:bg-slate-50:hover {
+      background-color: var(--color-slate-50);
+    }
     .hover\:bg-white\/\[0\.02\]:hover {
       background-color: color-mix(in srgb, #fff 2%, transparent);
     }
@@ -4064,9 +4085,6 @@
       .hover\:bg-white\/\[0\.025\]:hover {
         background-color: color-mix(in oklab, var(--color-white) 2.5%, transparent);
       }
-    }
-    .hover\:bg-zinc-50:hover {
-      background-color: var(--color-zinc-50);
     }
     .hover\:bg-zinc-100:hover {
       background-color: var(--color-zinc-100);

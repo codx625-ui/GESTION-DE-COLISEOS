@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { SignIn, SignUp } from "@clerk/nextjs";
+import { SignInButton, SignUpButton } from "@clerk/nextjs";
 import {
   IconoUsuario,
   IconoCandado,
@@ -46,24 +46,6 @@ const REGEX_CELULAR = /^9\d{8}$/;
 // Intentos fallidos permitidos antes de activar el bloqueo temporal
 const LIMITE_INTENTOS = 3;
 const SEGUNDOS_BLOQUEO = 15;
-
-// Integración visual sobria de los componentes nativos de Clerk dentro de la tarjeta
-const APARIENCIA_CLERK = {
-  elements: {
-    rootBox: "w-full",
-    cardBox: "w-full shadow-none border-0",
-    card: "w-full shadow-none border-0 p-0 bg-transparent gap-4",
-    headerTitle: "text-base font-black text-zinc-900",
-    headerSubtitle: "text-xs text-zinc-500",
-    socialButtonsBlockButton:
-      "border border-zinc-300 hover:bg-zinc-50 text-zinc-800 font-semibold rounded-xl shadow-sm",
-    formButtonPrimary:
-      "bg-[#10243e] hover:bg-[#18365d] text-white font-bold rounded-xl shadow-sm",
-    formFieldInput:
-      "rounded-lg border-zinc-300 text-zinc-900 focus:border-[#10243e]",
-    footer: "hidden",
-  },
-};
 
 export function TarjetaInicioSesion({
   rutaRedireccion,
@@ -930,12 +912,14 @@ export function TarjetaInicioSesion({
                   </div>
                 ) : (
                   <div className="w-full flex justify-center">
-                    <SignIn
-                      routing="hash"
-                      fallbackRedirectUrl="/sso-callback?completado=1"
-                      forceRedirectUrl="/sso-callback?completado=1"
-                      appearance={APARIENCIA_CLERK}
-                    />
+                    <SignInButton mode="modal">
+                      <button
+                        type="button"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-[#10243e] shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+                      >
+                        Más opciones de acceso
+                      </button>
+                    </SignInButton>
                   </div>
                 )
               ) : (
@@ -947,7 +931,7 @@ export function TarjetaInicioSesion({
               <div className="flex items-center gap-3 pt-1">
                 <span className="h-px flex-1 bg-zinc-200" />
                 <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
-                  O con usuario del coliseo
+                  O ingresa con tu cuenta del coliseo
                 </span>
                 <span className="h-px flex-1 bg-zinc-200" />
               </div>
@@ -1036,12 +1020,15 @@ export function TarjetaInicioSesion({
             <form onSubmit={manejarEnvio} className="space-y-3.5" noValidate>
               {/* Campo código de coliseo (opcional para multi-coliseo) */}
               <div>
-                <label htmlFor="campo-codigo-coliseo" className="sr-only">
-                  Código de coliseo (opcional)
+                <label
+                  htmlFor="campo-codigo-coliseo"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
+                  Código del coliseo
                 </label>
-                <div className="flex items-center rounded-lg bg-[#d5d7d9] text-zinc-700 focus-within:ring-2 focus-within:ring-[#10243e] transition overflow-hidden">
-                  <div className="w-12 flex items-center justify-center text-zinc-600">
-                    <IconoEscudo className="w-5 h-5" aria-hidden="true" />
+                <div className="flex items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-slate-500 transition focus-within:ring-2 focus-within:ring-[#10243e]/20">
+                  <div className="flex w-10 shrink-0 items-center justify-center">
+                    <IconoEscudo className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <input
                     id="campo-codigo-coliseo"
@@ -1053,19 +1040,22 @@ export function TarjetaInicioSesion({
                     }}
                     placeholder="Código de coliseo (ej. COL-PRINCIPAL)"
                     disabled={estaBloqueado || cargando}
-                    className="w-full px-3 py-3 bg-transparent text-sm text-zinc-900 placeholder:text-zinc-500 font-medium focus:outline-none disabled:opacity-60 uppercase"
+                    className="w-full bg-transparent py-2.5 pr-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60 uppercase"
                   />
                 </div>
               </div>
 
               {/* Campo usuario */}
               <div>
-                <label htmlFor="campo-usuario" className="sr-only">
+                <label
+                  htmlFor="campo-usuario"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
                   Usuario
                 </label>
-                <div className="flex items-center rounded-lg bg-[#d5d7d9] text-zinc-700 focus-within:ring-2 focus-within:ring-[#10243e] transition overflow-hidden">
-                  <div className="w-12 flex items-center justify-center text-zinc-600">
-                    <IconoUsuario className="w-5 h-5" aria-hidden="true" />
+                <div className="flex items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-slate-500 transition focus-within:ring-2 focus-within:ring-[#10243e]/20">
+                  <div className="flex w-10 shrink-0 items-center justify-center">
+                    <IconoUsuario className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <input
                     id="campo-usuario"
@@ -1078,19 +1068,22 @@ export function TarjetaInicioSesion({
                     }}
                     placeholder="Usuario"
                     disabled={estaBloqueado || cargando}
-                    className="w-full px-3 py-3.5 bg-transparent text-sm text-zinc-900 placeholder:text-zinc-500 font-medium focus:outline-none disabled:opacity-60"
+                    className="w-full bg-transparent py-2.5 pr-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
                   />
                 </div>
               </div>
 
               {/* Campo contraseña */}
               <div>
-                <label htmlFor="campo-clave" className="sr-only">
+                <label
+                  htmlFor="campo-clave"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
                   Contraseña
                 </label>
-                <div className="flex items-center rounded-lg bg-[#d5d7d9] text-zinc-700 focus-within:ring-2 focus-within:ring-[#10243e] transition overflow-hidden">
-                  <div className="w-12 flex items-center justify-center text-zinc-600">
-                    <IconoCandado className="w-5 h-5" aria-hidden="true" />
+                <div className="flex items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-slate-500 transition focus-within:ring-2 focus-within:ring-[#10243e]/20">
+                  <div className="flex w-10 shrink-0 items-center justify-center">
+                    <IconoCandado className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <input
                     id="campo-clave"
@@ -1103,12 +1096,12 @@ export function TarjetaInicioSesion({
                     }}
                     placeholder="Contraseña"
                     disabled={estaBloqueado || cargando}
-                    className="w-full px-3 py-3.5 bg-transparent text-sm text-zinc-900 placeholder:text-zinc-500 font-medium focus:outline-none disabled:opacity-60"
+                    className="w-full bg-transparent py-2.5 pr-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
                   />
                   <button
                     type="button"
                     onClick={() => setMostrarClave(!mostrarClave)}
-                    className="px-3 text-zinc-500 hover:text-zinc-800 transition"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center text-slate-500 transition hover:text-slate-800"
                     tabIndex={-1}
                     aria-label={
                       mostrarClave ? "Ocultar contraseña" : "Ver contraseña"
@@ -1163,7 +1156,7 @@ export function TarjetaInicioSesion({
               <button
                 type="submit"
                 disabled={cargando || estaBloqueado}
-                className="w-full mt-2 py-4 bg-[#10243e] hover:bg-[#18365d] active:bg-[#0a182b] disabled:bg-zinc-400 text-white font-black text-sm uppercase tracking-widest rounded-lg transition shadow-lg shadow-[#10243e]/30 flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+                className="mt-1 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#10243e] py-3 text-sm font-bold uppercase tracking-wide text-white shadow-lg shadow-[#10243e]/20 transition hover:bg-[#18365d] active:bg-[#0a182b] disabled:cursor-not-allowed disabled:bg-zinc-400"
               >
                 {cargando ? (
                   <>
@@ -1273,13 +1266,23 @@ export function TarjetaInicioSesion({
                   </div>
                 </div>
               ) : (
-                <div className="w-full flex justify-center">
-                  <SignUp
-                    routing="hash"
-                    fallbackRedirectUrl="/sso-callback?completado=1"
-                    forceRedirectUrl="/sso-callback?completado=1"
-                    appearance={APARIENCIA_CLERK}
-                  />
+                <div className="space-y-4 py-2 text-center">
+                  <div className="space-y-1">
+                    <h2 className="text-lg font-bold text-slate-900">
+                      Crea tu cuenta
+                    </h2>
+                    <p className="text-sm text-slate-600">
+                      Regístrate para administrar tu coliseo.
+                    </p>
+                  </div>
+                  <SignUpButton mode="modal">
+                    <button
+                      type="button"
+                      className="w-full rounded-xl bg-[#10243e] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#18365d]"
+                    >
+                      Continuar con registro
+                    </button>
+                  </SignUpButton>
                 </div>
               )
             ) : (
