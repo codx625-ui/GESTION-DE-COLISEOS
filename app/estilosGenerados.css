@@ -2852,6 +2852,9 @@
   .object-cover {
     object-fit: cover;
   }
+  .p-0 {
+    padding: 0px;
+  }
   .p-0\.5 {
     padding: calc(var(--spacing) * 0.5);
   }
@@ -3631,6 +3634,10 @@
     --tw-shadow: 0 4px 6px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 2px 4px -2px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
+  .shadow-none {
+    --tw-shadow: 0 0 #0000;
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
   .shadow-sm {
     --tw-shadow: 0 1px 3px 0 var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 1px 2px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -3816,9 +3823,6 @@
     .hover\:border-\[\#3a3f4a\]:hover {
       border-color: #3a3f4a;
     }
-    .hover\:border-\[\#10243e\]:hover {
-      border-color: #10243e;
-    }
     .hover\:border-amber-500\/50:hover {
       border-color: color-mix(in srgb, oklch(76.9% 0.188 70.08) 50%, transparent);
     }
@@ -3869,9 +3873,6 @@
       .hover\:border-sky-400\/50:hover {
         border-color: color-mix(in oklab, var(--color-sky-400) 50%, transparent);
       }
-    }
-    .hover\:border-zinc-400:hover {
-      border-color: var(--color-zinc-400);
     }
     .hover\:border-zinc-500:hover {
       border-color: var(--color-zinc-500);
@@ -4067,6 +4068,9 @@
     .hover\:bg-zinc-50:hover {
       background-color: var(--color-zinc-50);
     }
+    .hover\:bg-zinc-100:hover {
+      background-color: var(--color-zinc-100);
+    }
     .hover\:bg-zinc-500\/5:hover {
       background-color: color-mix(in srgb, oklch(55.2% 0.016 285.938) 5%, transparent);
     }
@@ -4170,6 +4174,9 @@
       --tw-brightness: brightness(105%);
       filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
     }
+  }
+  .focus\:border-\[\#10243e\]:focus {
+    border-color: #10243e;
   }
   .focus\:border-\[\#d4a843\]:focus {
     border-color: #d4a843;
