@@ -20,7 +20,7 @@ export default function PaginaLogin() {
 
   if (!estaListo) {
     return (
-      <div className="pagina-acceso">
+      <div className="pagina-acceso pagina-acceso-centrada">
         <div className="w-full max-w-[440px]">
           <EsqueletoCarga
             variante="formulario"
@@ -34,7 +34,7 @@ export default function PaginaLogin() {
   // Mientras redirige (sesión activa), muestra estado coherente con la página de acceso
   if (sesion) {
     return (
-      <div className="pagina-acceso">
+      <div className="pagina-acceso pagina-acceso-centrada">
         <div className="tarjeta-acceso max-w-[440px] mx-auto text-center space-y-5">
           <div className="w-12 h-12 mx-auto bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-center text-emerald-600">
             <IconoCheck className="w-6 h-6" />
@@ -81,7 +81,7 @@ export default function PaginaLogin() {
     <div className="pagina-acceso">
       <Suspense
         fallback={
-          <div className="w-full max-w-[440px]">
+          <div className="w-full max-w-[440px] mx-auto self-center px-4">
             <EsqueletoCarga
               variante="formulario"
               mensaje="Cargando acceso..."

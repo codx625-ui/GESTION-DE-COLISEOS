@@ -471,8 +471,8 @@
   .mx-auto {
     margin-inline: auto;
   }
-  .my-1 {
-    margin-block: var(--spacing);
+  .my-0\.5 {
+    margin-block: calc(var(--spacing) * 0.5);
   }
   .my-2 {
     margin-block: calc(var(--spacing) * 2);
@@ -666,6 +666,9 @@
   .h-64 {
     height: calc(var(--spacing) * 64);
   }
+  .h-\[22px\] {
+    height: 22px;
+  }
   .h-\[calc\(100dvh-112px\)\] {
     height: calc(100dvh - 112px);
   }
@@ -713,9 +716,6 @@
   }
   .min-h-0 {
     min-height: 0px;
-  }
-  .min-h-11 {
-    min-height: calc(var(--spacing) * 11);
   }
   .min-h-\[6\.5rem\] {
     min-height: 6.5rem;
@@ -827,6 +827,9 @@
   }
   .w-64 {
     width: calc(var(--spacing) * 64);
+  }
+  .w-\[22px\] {
+    width: 22px;
   }
   .w-full {
     width: 100%;
@@ -1164,6 +1167,9 @@
     @supports (color: color-mix(in lab, red, red)) {
       border-color: color-mix(in oklab, var(--color-zinc-800) 80%, transparent);
     }
+  }
+  .self-center {
+    align-self: center;
   }
   .truncate {
     overflow: hidden;
@@ -3113,6 +3119,15 @@
   .text-\[11px\] {
     font-size: 11px;
   }
+  .text-\[13\.5px\] {
+    font-size: 13.5px;
+  }
+  .text-\[13px\] {
+    font-size: 13px;
+  }
+  .text-\[22px\] {
+    font-size: 22px;
+  }
   .leading-none {
     --tw-leading: 1;
     line-height: 1;
@@ -3178,6 +3193,9 @@
   }
   .whitespace-nowrap {
     white-space: nowrap;
+  }
+  .text-\[\#0c161c\] {
+    color: #0c161c;
   }
   .text-\[\#0f1e2b\] {
     color: #0f1e2b;
@@ -3893,6 +3911,9 @@
     .hover\:bg-\[\#1b1e25\]\/40:hover {
       background-color: color-mix(in oklab, #1b1e25 40%, transparent);
     }
+    .hover\:bg-\[\#172a36\]:hover {
+      background-color: #172a36;
+    }
     .hover\:bg-\[\#183148\]:hover {
       background-color: #183148;
     }
@@ -4129,8 +4150,14 @@
         background-color: color-mix(in oklab, var(--color-zinc-900) 40%, transparent);
       }
     }
+    .hover\:text-\[\#0c161c\]:hover {
+      color: #0c161c;
+    }
     .hover\:text-\[\#0f1e2b\]:hover {
       color: #0f1e2b;
+    }
+    .hover\:text-\[\#1b5a87\]:hover {
+      color: #1b5a87;
     }
     .hover\:text-\[\#f2f3f5\]:hover {
       color: #f2f3f5;
@@ -4176,8 +4203,8 @@
       filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
     }
   }
-  .focus\:border-\[\#0f1e2b\]:focus {
-    border-color: #0f1e2b;
+  .focus\:border-\[\#0c161c\]:focus {
+    border-color: #0c161c;
   }
   .focus\:border-\[\#d4a843\]:focus {
     border-color: #d4a843;

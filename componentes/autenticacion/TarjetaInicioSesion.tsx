@@ -47,11 +47,11 @@ const REGEX_CELULAR = /^9\d{8}$/;
 // Apariencia plana e integrada para el flujo combinado (ingreso + registro en un solo lugar)
 const APARIENCIA_AUTENTICACION = {
   variables: {
-    colorPrimary: "#0f1e2b",
+    colorPrimary: "#0c161c",
     colorBackground: "#ffffff",
-    colorText: "#0f172a",
-    colorTextSecondary: "#475569",
-    colorNeutral: "#0f172a",
+    colorText: "#0c161c",
+    colorTextSecondary: "#64748b",
+    colorNeutral: "#0c161c",
     colorInputBackground: "#ffffff",
     colorInputText: "#0f172a",
     colorDanger: "#dc2626",
@@ -64,27 +64,28 @@ const APARIENCIA_AUTENTICACION = {
     cardBox: "w-full max-w-full shadow-none border-0 rounded-none bg-transparent",
     card: "w-full shadow-none border-0 bg-transparent p-0 gap-4",
     header: "text-left space-y-1 p-0",
-    headerTitle: "text-xl font-bold tracking-tight text-slate-900",
-    headerSubtitle: "text-sm text-slate-500 leading-relaxed",
+    headerTitle: "text-[22px] font-bold tracking-tight text-[#0c161c]",
+    headerSubtitle: "text-[13.5px] text-slate-500 leading-relaxed",
     socialButtons: "gap-2.5",
     socialButtonsBlockButton:
-      "min-h-11 rounded-xl border border-slate-300 bg-white text-slate-800 font-semibold shadow-2xs hover:bg-slate-50 hover:border-slate-400 transition",
+      "h-11 rounded-[10px] border border-slate-300 bg-white text-slate-800 text-[13.5px] font-semibold shadow-none hover:bg-slate-50 hover:border-slate-400 transition",
     socialButtonsIconButton:
-      "min-h-11 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-400 transition",
-    dividerRow: "my-1",
+      "h-11 rounded-[10px] border border-slate-300 bg-white shadow-none hover:bg-slate-50 hover:border-slate-400 transition",
+    dividerRow: "my-0.5",
     dividerLine: "bg-slate-200",
     dividerText: "text-[11px] font-semibold uppercase tracking-wider text-slate-400",
-    form: "gap-3.5",
+    form: "gap-4",
     formFieldRow: "gap-3",
-    formFieldLabel: "text-xs font-semibold text-slate-700",
-    formFieldAction: "text-xs font-semibold text-[#1b5a87] hover:text-[#0f1e2b]",
+    formFieldLabel: "text-[13px] font-semibold text-slate-700",
+    formFieldAction: "text-xs font-semibold text-[#1b5a87] hover:text-[#0c161c]",
     formFieldInput:
-      "min-h-11 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0f1e2b]",
+      "h-11 rounded-[10px] border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0c161c] shadow-none",
     formButtonPrimary:
-      "min-h-11 rounded-xl bg-[#0f1e2b] hover:bg-[#183148] text-sm font-semibold text-white shadow-sm transition normal-case",
-    footerAction: "pt-2 justify-center",
-    footerActionText: "text-xs text-slate-500",
-    footerActionLink: "text-xs font-semibold text-[#0f1e2b] hover:underline",
+      "h-11 rounded-[10px] bg-[#0c161c] hover:bg-[#172a36] text-sm font-semibold text-white shadow-none transition normal-case",
+    footer: "bg-transparent border-0 shadow-none pt-3",
+    footerAction: "p-0 justify-center bg-transparent",
+    footerActionText: "text-[13px] text-slate-500",
+    footerActionLink: "text-[13px] font-bold text-[#0c161c] hover:text-[#1b5a87] hover:underline",
   },
 };
 
@@ -617,16 +618,145 @@ export function TarjetaInicioSesion({
 
   return (
     <div className="distribucion-acceso">
-      <div className="contenedor-acceso-unico">
-        {/* Cabecera limpia de marca y retorno a portada */}
-        <div className="cabecera-marca-acceso">
+      {/* Panel editorial izquierdo (escritorio) coherente con la portada COLISEO PRO */}
+      <aside className="panel-marca-acceso" aria-label="Información de COLISEO PRO">
+        <div className="panel-marca-superior">
           <Link
             href="/"
-            className="marca-acceso-enlace"
+            className="marca-panel-enlace"
             aria-label="COLISEO PRO — Volver a la portada"
           >
             <span className="marca-acceso-emblema" aria-hidden="true">
               <EscudoMarcaColiseo className="w-10 h-10" />
+            </span>
+            <span className="marca-acceso-textos">
+              <span className="marca-panel-titulo">COLISEO PRO</span>
+              <span className="marca-panel-subtitulo">Gestión Gallera Perú</span>
+            </span>
+          </Link>
+        </div>
+
+        <div className="panel-marca-cuerpo">
+          <div className="space-y-3">
+            <h1 className="panel-marca-titular">
+              El control total de tu{" "}
+              <span className="panel-marca-titular-acento">coliseo</span> en vivo.
+            </h1>
+            <p className="panel-marca-descripcion">
+              Administra balanza, cotejo, consola de ruedo, pantalla TV y tesorería
+              desde una sola plataforma pensada para cada puesto operativo.
+            </p>
+          </div>
+
+          <ul className="lista-pilares-acceso">
+            <li className="pilar-acceso-item">
+              <span className="pilar-acceso-icono" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.65"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="w-[22px] h-[22px]"
+                >
+                  <path d="M12 3v17" />
+                  <path d="M8 20h8" />
+                  <path d="M5 7h14" />
+                  <path
+                    d="M5 7 2.75 13.2a2.4 2.4 0 0 0 4.5 0L5 7Z"
+                    fill="currentColor"
+                    fillOpacity="0.14"
+                  />
+                  <path
+                    d="M19 7l-2.25 6.2a2.4 2.4 0 0 0 4.5 0L19 7Z"
+                    fill="currentColor"
+                    fillOpacity="0.14"
+                  />
+                  <circle cx="12" cy="7" r="1.25" fill="currentColor" />
+                </svg>
+              </span>
+              <div>
+                <p className="pilar-acceso-titulo">Balanza y cotejo inteligente</p>
+                <p className="pilar-acceso-texto">
+                  Pesaje rápido, control de tolerancias y emparejamiento sin errores.
+                </p>
+              </div>
+            </li>
+
+            <li className="pilar-acceso-item">
+              <span className="pilar-acceso-icono" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.65"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="w-[22px] h-[22px]"
+                >
+                  <rect
+                    x="2.5"
+                    y="4"
+                    width="19"
+                    height="13"
+                    rx="2.5"
+                    fill="currentColor"
+                    fillOpacity="0.12"
+                  />
+                  <path d="M8 20h8" />
+                  <path d="M12 17v3" />
+                  <path d="M9.5 8.5 14.5 10.5 9.5 12.5V8.5Z" fill="currentColor" />
+                </svg>
+              </span>
+              <div>
+                <p className="pilar-acceso-titulo">Consola de ruedo y pantalla TV</p>
+                <p className="pilar-acceso-texto">
+                  Cronómetro oficial, orden de peleas y resultados sincronizados al instante.
+                </p>
+              </div>
+            </li>
+
+            <li className="pilar-acceso-item">
+              <span className="pilar-acceso-icono" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.65"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="w-[22px] h-[22px]"
+                >
+                  <path
+                    d="M12 3 4.5 6.2v5.3c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6.2L12 3Z"
+                    fill="currentColor"
+                    fillOpacity="0.12"
+                  />
+                  <path d="m9 12 2 2 4-4.2" />
+                </svg>
+              </span>
+              <div>
+                <p className="pilar-acceso-titulo">Tesorería y accesos por rol</p>
+                <p className="pilar-acceso-texto">
+                  Taquilla, apuestas, liquidación y auditoría separadas para cada puesto.
+                </p>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </aside>
+
+      {/* Panel derecho de acceso */}
+      <section className="panel-formulario-acceso">
+        <div className="barra-superior-formulario">
+          <Link
+            href="/"
+            className="marca-acceso-enlace marca-acceso-movil"
+            aria-label="COLISEO PRO — Volver a la portada"
+          >
+            <span className="marca-acceso-emblema" aria-hidden="true">
+              <EscudoMarcaColiseo className="w-9 h-9" />
             </span>
             <span className="marca-acceso-textos">
               <span className="marca-acceso-titulo">COLISEO PRO</span>
@@ -635,13 +765,25 @@ export function TarjetaInicioSesion({
           </Link>
 
           <Link href="/" className="enlace-volver-portada">
-            <span aria-hidden="true">←</span>
-            <span>Portada</span>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.85"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="enlace-volver-icono"
+              aria-hidden="true"
+            >
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+            <span>Volver al inicio</span>
           </Link>
         </div>
 
-        {/* Tarjeta única para iniciar sesión, registrarse o entrar como personal */}
-        <div className="tarjeta-acceso">
+        <div className="contenedor-acceso-unico">
+          {/* Tarjeta única para iniciar sesión, registrarse o entrar como personal */}
+          <div className="tarjeta-acceso">
           {/* Sincronización en curso */}
           {sincronizandoClerk && (
             <div className="mb-4 p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center gap-3 text-xs font-medium text-slate-700">
@@ -992,20 +1134,20 @@ export function TarjetaInicioSesion({
               )}
 
               <div className="pie-alternar-acceso">
-                <span className="text-xs text-slate-500">
-                  ¿Tienes usuario de puesto asignado?
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    limpiarMensajes();
-                    setColiseosParaElegir(null);
-                    setVistaManual("personal");
-                  }}
-                  className="enlace-alternar-acceso"
-                >
-                  Ingresar como personal del coliseo →
-                </button>
+                <p className="m-0 text-[13px] text-slate-500">
+                  ¿Eres personal del coliseo?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      limpiarMensajes();
+                      setColiseosParaElegir(null);
+                      setVistaManual("personal");
+                    }}
+                    className="enlace-alternar-acceso"
+                  >
+                    Acceder a mi puesto
+                  </button>
+                </p>
               </div>
             </div>
           ) : vista === "recuperacion" ? (
@@ -1310,26 +1452,24 @@ export function TarjetaInicioSesion({
 
               {clerkHabilitado && (
                 <div className="pie-alternar-acceso">
-                  <span className="text-xs text-slate-500">
-                    ¿Eres propietario o deseas crear tu coliseo?
-                  </span>
                   <button
                     type="button"
                     onClick={() => {
                       limpiarMensajes();
                       setColiseosParaElegir(null);
-                      setVistaManual("ingresar");
+                      setVistaManual("crear");
                     }}
                     className="enlace-alternar-acceso"
                   >
-                    ← Iniciar sesión o crear cuenta con correo, Google o GitHub
+                    Crear cuenta
                   </button>
                 </div>
               )}
             </div>
           )}
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
