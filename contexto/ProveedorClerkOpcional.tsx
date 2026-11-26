@@ -36,6 +36,106 @@ const LLAVE_PUBLICA_CLERK = (
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? ""
 ).trim();
 
+// Completa en español neutro los textos y errores que @clerk/localizations (esES) deja vacíos
+const LOCALIZACION_CLERK_ES = {
+  ...esES,
+  formFieldInputPlaceholder__emailAddress: "correo@ejemplo.com",
+  formFieldInputPlaceholder__emailAddress_username: "correo@ejemplo.com o usuario",
+  formFieldInputPlaceholder__phoneNumber: "999 888 777",
+  formFieldInputPlaceholder__password: "Ingresa tu contraseña",
+  signIn: {
+    ...esES.signIn,
+    start: {
+      ...esES.signIn?.start,
+      title: "Ingresa o crea tu cuenta",
+      titleCombined: "Ingresa o crea tu cuenta",
+      subtitle: "Accede a tu panel o registra tu coliseo en un solo paso.",
+      subtitleCombined: "Accede a tu panel o registra tu coliseo en un solo paso.",
+      actionText: "¿Aún no tienes cuenta?",
+      actionLink: "Crear cuenta",
+      actionLink__use_phone: "Usar teléfono",
+      actionLink__use_email: "Usar correo",
+    },
+    password: {
+      ...esES.signIn?.password,
+      title: "Ingresa tu contraseña",
+      subtitle: "Confirma tu clave para continuar a tu coliseo.",
+      actionLink: "Usar otro método de acceso",
+    },
+    emailCode: {
+      ...esES.signIn?.emailCode,
+      title: "Verifica tu correo",
+      subtitle: "Ingresa el código de 6 dígitos enviado a tu bandeja.",
+    },
+    phoneCode: {
+      ...esES.signIn?.phoneCode,
+      title: "Verifica tu celular",
+      subtitle: "Ingresa el código enviado por mensaje a tu teléfono.",
+    },
+  },
+  signUp: {
+    ...esES.signUp,
+    start: {
+      ...esES.signUp?.start,
+      title: "Completa tu registro",
+      titleCombined: "Completa tu registro",
+      subtitle: "Configura tu acceso para administrar tu coliseo.",
+      subtitleCombined: "Configura tu acceso para administrar tu coliseo.",
+      actionText: "¿Ya tienes una cuenta?",
+      actionLink: "Iniciar sesión",
+    },
+    continue: {
+      ...esES.signUp?.continue,
+      title: "Completa tus datos",
+      subtitle: "Solo falta un paso para activar tu cuenta.",
+      actionText: "¿Ya tienes una cuenta?",
+      actionLink: "Iniciar sesión",
+    },
+    emailCode: {
+      ...esES.signUp?.emailCode,
+      title: "Confirma tu correo",
+      subtitle: "Ingresa el código enviado a tu correo electrónico.",
+    },
+    phoneCode: {
+      ...esES.signUp?.phoneCode,
+      title: "Confirma tu celular",
+      subtitle: "Ingresa el código enviado a tu número telefónico.",
+    },
+  },
+  unstable__errors: {
+    ...esES.unstable__errors,
+    oauth_access_denied:
+      "No autorizaste el acceso con la cuenta seleccionada. Inténtalo nuevamente o usa otro método.",
+    action_blocked:
+      "Esta acción fue bloqueada temporalmente por seguridad. Inténtalo más tarde.",
+    external_account_not_found:
+      "No se encontró una cuenta vinculada a este proveedor externo.",
+    form_new_password_matches_current:
+      "La nueva contraseña debe ser diferente a la contraseña actual.",
+    form_param_type_invalid: "El dato ingresado no tiene un formato válido.",
+    form_param_type_invalid__email_address:
+      "Ingresa una dirección de correo electrónico válida.",
+    form_param_type_invalid__phone_number:
+      "Ingresa un número de celular válido.",
+    form_password_compromised__sign_in:
+      "Por seguridad, debes actualizar tu contraseña antes de continuar.",
+    form_password_matches_identifier:
+      "La contraseña no puede ser igual a tu correo o usuario.",
+    form_password_untrusted__sign_in:
+      "No se pudo verificar la seguridad de la contraseña. Intenta con otro método.",
+    signup_rate_limit_exceeded:
+      "Se alcanzó el límite temporal de intentos de registro. Espera unos minutos.",
+    something_went_wrong:
+      "Ocurrió un problema al procesar tu solicitud. Inténtalo nuevamente.",
+    ticket_expired_code: "El enlace o código de acceso ha expirado.",
+    ticket_invalid_code: "El enlace o código de acceso no es válido.",
+    too_many_requests:
+      "Demasiados intentos seguidos. Espera unos segundos antes de reintentar.",
+    too_many_unverified_identifications:
+      "Tienes demasiadas verificaciones pendientes. Inténtalo más tarde.",
+  },
+};
+
 export function esLlaveClerkConfigurada(
   llave: string = LLAVE_PUBLICA_CLERK
 ): boolean {
@@ -211,7 +311,7 @@ export function ProveedorClerkOpcional({
   return (
     <ClerkProvider
       publishableKey={LLAVE_PUBLICA_CLERK}
-      localization={esES}
+      localization={LOCALIZACION_CLERK_ES}
       signInFallbackRedirectUrl="/sso-callback?completado=1"
       signUpFallbackRedirectUrl="/sso-callback?completado=1"
     >

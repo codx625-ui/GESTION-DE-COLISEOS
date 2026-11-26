@@ -28,6 +28,7 @@ import {
   PeticionCongelarPuesto,
   PeticionCorregirMovimientoTesoreria,
   PeticionCrearUsuario,
+  OpcionColiseoAcceso,
   PeticionLogin,
   PeticionPactoLibre,
   PeticionRecuperarClave,
@@ -97,6 +98,8 @@ export class ErrorApi extends Error {
   readonly sesionActivaEnOtroDispositivo?: boolean;
   readonly etiquetaDispositivo?: string;
   readonly accesoRapidoInvalido?: boolean;
+  readonly requiereSeleccionColiseo?: boolean;
+  readonly coliseosDisponibles?: OpcionColiseoAcceso[];
 
   constructor(
     mensaje: string,
@@ -109,6 +112,8 @@ export class ErrorApi extends Error {
       sesionActivaEnOtroDispositivo?: boolean;
       etiquetaDispositivo?: string;
       accesoRapidoInvalido?: boolean;
+      requiereSeleccionColiseo?: boolean;
+      coliseosDisponibles?: OpcionColiseoAcceso[];
     }
   ) {
     super(mensaje);
@@ -121,6 +126,8 @@ export class ErrorApi extends Error {
     this.sesionActivaEnOtroDispositivo = extra?.sesionActivaEnOtroDispositivo;
     this.etiquetaDispositivo = extra?.etiquetaDispositivo;
     this.accesoRapidoInvalido = extra?.accesoRapidoInvalido;
+    this.requiereSeleccionColiseo = extra?.requiereSeleccionColiseo;
+    this.coliseosDisponibles = extra?.coliseosDisponibles;
   }
 }
 
@@ -292,6 +299,8 @@ async function peticion<T>(ruta: string, opciones?: RequestInit): Promise<T> {
     let sesionActivaEnOtroDispositivo = false;
     let etiquetaDispositivo: string | undefined;
     let accesoRapidoInvalido = false;
+    let requiereSeleccionColiseo = false;
+    let coliseosDisponibles: OpcionColiseoAcceso[] | undefined;
     const cuerpoError = await respuesta.text();
     if (cuerpoError) {
       let contenidoError: unknown;
@@ -320,8 +329,28 @@ async function peticion<T>(ruta: string, opciones?: RequestInit): Promise<T> {
           sesionActivaEnOtroDispositivo?: unknown;
           etiquetaDispositivo?: unknown;
           accesoRapidoInvalido?: unknown;
+          requiereSeleccionColiseo?: unknown;
+          coliseos?: unknown;
           errors?: Record<string, unknown>;
         };
+        if (datosError.requiereSeleccionColiseo === true && Array.isArray(datosError.coliseos)) {
+          requiereSeleccionColiseo = true;
+          coliseosDisponibles = datosError.coliseos
+            .filter(
+              (item): item is Record<string, unknown> =>
+                Boolean(item) && typeof item === "object"
+            )
+            .map((item) => ({
+              codigoColiseo:
+                typeof item.codigoColiseo === "string" ? item.codigoColiseo : "",
+              nombreEmpresa:
+                typeof item.nombreEmpresa === "string" ? item.nombreEmpresa : "",
+              ciudad: typeof item.ciudad === "string" ? item.ciudad : "",
+              rolEtiqueta:
+                typeof item.rolEtiqueta === "string" ? item.rolEtiqueta : "",
+            }))
+            .filter((item) => Boolean(item.codigoColiseo));
+        }
         if (datosError.cuentaSuspendida === true) {
           cuentaSuspendida = true;
           if (typeof datosError.motivo === "string" && datosError.motivo.trim()) {
@@ -372,6 +401,8 @@ async function peticion<T>(ruta: string, opciones?: RequestInit): Promise<T> {
       sesionActivaEnOtroDispositivo,
       etiquetaDispositivo,
       accesoRapidoInvalido,
+      requiereSeleccionColiseo,
+      coliseosDisponibles,
     });
   }
 

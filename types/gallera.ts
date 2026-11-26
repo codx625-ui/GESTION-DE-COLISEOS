@@ -691,7 +691,7 @@ export interface RespuestaCodigoRecuperacion {
 }
 
 export interface PeticionRecuperarClave {
-  codigoColiseo: string;
+  codigoColiseo?: string;
   nombreUsuario: string;
   codigoRecuperacion: string;
   nuevaClave: string;
@@ -731,6 +731,13 @@ export interface RespuestaLogin {
   proveedorAutenticacion?: string;
   rol: RolUsuario;
   nivelJerarquico?: number;
+  rolEtiqueta: string;
+}
+
+export interface OpcionColiseoAcceso {
+  codigoColiseo: string;
+  nombreEmpresa: string;
+  ciudad: string;
   rolEtiqueta: string;
 }
 

@@ -21,62 +21,62 @@ export default function PaginaLogin() {
   if (!estaListo) {
     return (
       <div className="pagina-acceso">
-        <EsqueletoCarga
-          variante="formulario"
-          mensaje="Verificando credenciales del puesto..."
-        />
-      </div>
-    );
-  }
-
-  // Mientras redirige (sesión activa), muestra el estado actual en vez de parpadear
-  if (sesion) {
-    return (
-      <div className="pagina-acceso">
-        <div className="max-w-md mx-auto p-8 bg-zinc-900 border border-zinc-800 rounded-3xl shadow-2xl text-center space-y-6">
-          <div className="w-16 h-16 mx-auto bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-emerald-400">
-            <IconoCheck className="w-8 h-8" />
-          </div>
-
-          <div className="space-y-1">
-            <span className="inline-block px-3 py-1 bg-emerald-950/80 border border-emerald-800/60 rounded-full text-xs font-black text-emerald-400 uppercase tracking-wider">
-              Sesión Iniciada
-            </span>
-            <h2 className="text-2xl font-black text-white pt-2">
-              {sesion.nombreCompleto}
-            </h2>
-            <p className="text-xs text-zinc-400">
-              Usuario: <strong className="text-zinc-200">@{sesion.nombreUsuario}</strong>
-            </p>
-          </div>
-
-          <div className="p-4 bg-zinc-950 border border-zinc-800 rounded-2xl flex items-center justify-between gap-3 text-left">
-            <div className="flex items-center gap-2.5">
-              <IconoEscudo className="w-5 h-5 text-amber-400" />
-              <div>
-                <p className="text-[11px] text-zinc-500 uppercase font-black tracking-wider">
-                  Puesto asignado
-                </p>
-                <p className="text-xs font-bold text-amber-400">{sesion.rolEtiqueta}</p>
-              </div>
-            </div>
-            <span className="text-[11px] text-emerald-400 font-bold">Activo</span>
-          </div>
-
-          <div className="flex flex-col gap-3 pt-2">
-            <button
-              onClick={() => router.push(obtenerRutaPorRol(sesion.rol))}
-              className="w-full py-3.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black uppercase tracking-wider rounded-xl transition shadow cursor-pointer"
-            >
-              Ir a mi Puesto ({sesion.rolEtiqueta})
-            </button>
-          </div>
+        <div className="w-full max-w-[440px]">
+          <EsqueletoCarga
+            variante="formulario"
+            mensaje="Verificando credenciales..."
+          />
         </div>
       </div>
     );
   }
 
-  // Sin sesión activa — mostrar el formulario de inicio de sesión
+  // Mientras redirige (sesión activa), muestra estado coherente con la página de acceso
+  if (sesion) {
+    return (
+      <div className="pagina-acceso">
+        <div className="tarjeta-acceso max-w-[440px] mx-auto text-center space-y-5">
+          <div className="w-12 h-12 mx-auto bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-center text-emerald-600">
+            <IconoCheck className="w-6 h-6" />
+          </div>
+
+          <div className="space-y-1">
+            <span className="inline-block px-2.5 py-0.5 bg-emerald-50 border border-emerald-200 rounded-full text-[11px] font-semibold text-emerald-700">
+              Sesión activa
+            </span>
+            <h2 className="text-xl font-bold text-slate-900 pt-1">
+              {sesion.nombreCompleto}
+            </h2>
+            <p className="text-xs text-slate-500">
+              Usuario: <strong className="text-slate-700">@{sesion.nombreUsuario}</strong>
+            </p>
+          </div>
+
+          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-3 text-left">
+            <div className="flex items-center gap-2.5">
+              <IconoEscudo className="w-5 h-5 text-[#1b5a87]" />
+              <div>
+                <p className="text-[11px] text-slate-500 font-semibold">
+                  Puesto asignado
+                </p>
+                <p className="text-xs font-bold text-slate-900">{sesion.rolEtiqueta}</p>
+              </div>
+            </div>
+            <span className="text-[11px] text-emerald-600 font-semibold">Conectado</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => router.push(obtenerRutaPorRol(sesion.rol))}
+            className="boton-acceso-primario"
+          >
+            Ir a mi puesto ({sesion.rolEtiqueta})
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="pagina-acceso">
       <TarjetaInicioSesion />

@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { SignIn, SignUp } from "@clerk/nextjs";
+import { SignIn } from "@clerk/nextjs";
 import {
   IconoUsuario,
   IconoCandado,
@@ -14,12 +14,12 @@ import {
   IconoEscudo,
 } from "@/componentes/comunes/Iconos";
 import {
-  CLAVE_CODIGO_COLISEO_RECORDADO,
   obtenerRutaPorRol,
   useAutenticacion,
 } from "@/contexto/AutenticacionContexto";
 import { useClerkGallera } from "@/contexto/ProveedorClerkOpcional";
 import { apiGallera, ErrorApi } from "@/servicios/apiServicio";
+import type { OpcionColiseoAcceso } from "@/types/gallera";
 import {
   AccesoRapidoGuardado,
   eliminarAccesoRapidoLocal,
@@ -32,7 +32,7 @@ interface TarjetaInicioSesionPropiedades {
   rutaRedireccion?: string;
 }
 
-type PestanaAcceso = "ingresar" | "crear";
+type VistaFormulario = "unificado" | "personal" | "recuperacion";
 
 interface DatosRegistroGooglePendiente {
   correo: string | null;
@@ -43,44 +43,52 @@ interface DatosRegistroGooglePendiente {
 const REGEX_RUC = /^\d{11}$/;
 const REGEX_CELULAR = /^9\d{8}$/;
 
-// Clerk se renderiza incrustado dentro de la tarjeta (sin caja, sombra ni modal propio)
-// para que no existan modales dentro de modales. El cambio entre ingreso y registro
-// lo controlan las pestañas de la tarjeta, por eso se oculta el pie de Clerk.
+// Apariencia plana e integrada para el flujo combinado (ingreso + registro en un solo lugar)
 const APARIENCIA_AUTENTICACION = {
   variables: {
-    colorPrimary: "#10243e",
+    colorPrimary: "#0f1e2b",
     colorBackground: "#ffffff",
-    colorText: "#172b43",
-    colorTextSecondary: "#64748b",
-    colorInputBackground: "#f8fafc",
-    colorInputText: "#172b43",
+    colorText: "#0f172a",
+    colorTextSecondary: "#475569",
+    colorNeutral: "#0f172a",
+    colorInputBackground: "#ffffff",
+    colorInputText: "#0f172a",
+    colorDanger: "#dc2626",
     borderRadius: "10px",
-    fontFamily: "Inter, system-ui, sans-serif",
-    fontFamilyButtons: "Inter, system-ui, sans-serif",
+    fontFamily: "var(--fuente-inter), Inter, system-ui, sans-serif",
+    fontFamilyButtons: "var(--fuente-inter), Inter, system-ui, sans-serif",
   },
   elements: {
     rootBox: "w-full max-w-full",
-    cardBox: "w-full max-w-full !shadow-none !border-0 !rounded-none",
-    card: "w-full !shadow-none !border-0 !bg-transparent !p-0 gap-4",
-    header: "hidden",
+    cardBox: "w-full max-w-full shadow-none border-0 rounded-none bg-transparent",
+    card: "w-full shadow-none border-0 bg-transparent p-0 gap-4",
+    header: "text-left space-y-1 p-0",
+    headerTitle: "text-xl font-bold tracking-tight text-slate-900",
+    headerSubtitle: "text-sm text-slate-500 leading-relaxed",
+    socialButtons: "gap-2.5",
     socialButtonsBlockButton:
-      "min-h-11 rounded-xl border border-slate-200 bg-white text-[#10243e] shadow-sm hover:bg-slate-50",
+      "min-h-11 rounded-xl border border-slate-300 bg-white text-slate-800 font-semibold shadow-2xs hover:bg-slate-50 hover:border-slate-400 transition",
     socialButtonsIconButton:
-      "min-h-11 rounded-xl border border-slate-200 bg-white shadow-sm hover:bg-slate-50",
-    formFieldLabel: "mb-1 text-sm font-semibold text-slate-700",
-    formFieldInput:
-      "h-11 rounded-xl border-slate-200 bg-slate-50 text-sm text-[#172b43]",
-    form: "gap-3",
-    formFieldRow: "gap-3",
+      "min-h-11 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-400 transition",
     dividerRow: "my-1",
+    dividerLine: "bg-slate-200",
     dividerText: "text-[11px] font-semibold uppercase tracking-wider text-slate-400",
+    form: "gap-3.5",
+    formFieldRow: "gap-3",
+    formFieldLabel: "text-xs font-semibold text-slate-700",
+    formFieldAction: "text-xs font-semibold text-[#1b5a87] hover:text-[#0f1e2b]",
+    formFieldInput:
+      "min-h-11 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0f1e2b]",
+    phoneInputBox:
+      "min-h-11 rounded-xl border border-slate-300 bg-white text-slate-900",
     formButtonPrimary:
-      "min-h-11 rounded-xl bg-[#10243e] font-bold text-white hover:bg-[#18365d] normal-case",
-    footer: "hidden",
+      "min-h-11 rounded-xl bg-[#0f1e2b] hover:bg-[#183148] text-sm font-semibold text-white shadow-sm transition normal-case",
+    footerAction: "pt-2 justify-center",
+    footerActionText: "text-xs text-slate-500",
+    footerActionLink: "text-xs font-semibold text-[#0f1e2b] hover:underline",
   },
 };
 
-// Intentos fallidos permitidos antes de activar el bloqueo temporal
 const LIMITE_INTENTOS = 3;
 const SEGUNDOS_BLOQUEO = 15;
 
@@ -104,14 +112,21 @@ export function TarjetaInicioSesion({
     cerrarSesionClerk,
   } = useClerkGallera();
 
-  const [pestana, setPestana] = useState<PestanaAcceso>("ingresar");
+  const [vista, setVista] = useState<VistaFormulario>(() =>
+    clerkHabilitado ? "unificado" : "personal"
+  );
 
-  // Estados de ingreso local
-  const [codigoColiseo, setCodigoColiseo] = useState("");
-  const [nombreUsuario, setNombreUsuario] = useState("");
+  // Estados de ingreso con cuenta operativa del coliseo (detección automática sin código)
+  const [codigoColiseoUrl, setCodigoColiseoUrl] = useState<string | undefined>(
+    undefined
+  );
+  const [identificadorPersonal, setIdentificadorPersonal] = useState("");
   const [clave, setClave] = useState("");
   const [mostrarClave, setMostrarClave] = useState(false);
   const [recordarSesion, setRecordarSesion] = useState(true);
+  const [coliseosParaElegir, setColiseosParaElegir] = useState<
+    OpcionColiseoAcceso[] | null
+  >(null);
   const [errorLocal, setErrorLocal] = useState<string | null>(null);
   const [alertaSuspension, setAlertaSuspension] = useState<{
     mensaje: string;
@@ -122,14 +137,12 @@ export function TarjetaInicioSesion({
   const [accesosGuardados, setAccesosGuardados] = useState<
     AccesoRapidoGuardado[]
   >([]);
-  const [mostrarFormularioManual, setMostrarFormularioManual] = useState(false);
+  const [ocultarAccesosRapidos, setOcultarAccesosRapidos] = useState(false);
   const [cargandoAccesoClave, setCargandoAccesoClave] = useState<string | null>(
     null
   );
 
-  // Recuperación de contraseña con código de respaldo
-  const [mostrarRecuperacion, setMostrarRecuperacion] = useState(false);
-  const [recCodigoColiseo, setRecCodigoColiseo] = useState("");
+  // Recuperación de contraseña con código de respaldo (también sin pedir código de coliseo)
   const [recUsuario, setRecUsuario] = useState("");
   const [recCodigo, setRecCodigo] = useState("");
   const [recNuevaClave, setRecNuevaClave] = useState("");
@@ -138,10 +151,9 @@ export function TarjetaInicioSesion({
 
   // Control de bloqueo por intentos fallidos
   const [intentosFallidos, setIntentosFallidos] = useState(0);
-  const [bloqueadoHasta, setBloqueadoHasta] = useState<number | null>(null);
   const [segundosRestantes, setSegundosRestantes] = useState(0);
 
-  // Estados de Clerk y onboarding de nuevo coliseo
+  // Estados de Clerk y respaldo de datos de nuevo coliseo
   const [sincronizandoClerk, setSincronizandoClerk] = useState(false);
   const [datosGooglePendiente, setDatosGooglePendiente] =
     useState<DatosRegistroGooglePendiente | null>(null);
@@ -154,7 +166,7 @@ export function TarjetaInicioSesion({
 
   const sincronizacionIntentadaRef = useRef<string | null>(null);
 
-  // Cargar el último código de coliseo recordado o parámetros de la URL al montar
+  // Cargar parámetros opcionales de URL y accesos rápidos guardados al iniciar
   useEffect(() => {
     let cancelado = false;
     Promise.resolve().then(() => {
@@ -164,23 +176,17 @@ export function TarjetaInicioSesion({
           const params = new URLSearchParams(window.location.search);
           const coliseoParam = params.get("coliseo");
           const usuarioParam = params.get("usuario");
-          const modoParam = params.get("modo");
-
-          if (modoParam === "crear") {
-            setPestana("crear");
-          }
 
           if (coliseoParam) {
-            setCodigoColiseo(coliseoParam.trim().toUpperCase());
-          } else {
-            const guardado = localStorage.getItem(CLAVE_CODIGO_COLISEO_RECORDADO);
-            if (guardado) {
-              setCodigoColiseo(guardado);
-            }
+            setCodigoColiseoUrl(coliseoParam.trim().toUpperCase());
           }
 
           if (usuarioParam) {
-            setNombreUsuario(usuarioParam.trim().toLowerCase());
+            setIdentificadorPersonal(usuarioParam.trim());
+          }
+
+          if (usuarioParam || coliseoParam) {
+            setVista("personal");
           }
 
           const guardados = obtenerAccesosRapidosGuardados();
@@ -195,7 +201,7 @@ export function TarjetaInicioSesion({
     };
   }, []);
 
-  // Precargar rutas destino para transición instantánea al autenticarse
+  // Precargar rutas destino para transición inmediata al autenticarse
   useEffect(() => {
     router.prefetch("/propietario");
     router.prefetch("/equipo");
@@ -211,14 +217,14 @@ export function TarjetaInicioSesion({
       const tokenClerk = await obtenerTokenClerk();
       if (!tokenClerk) {
         setErrorLocal(
-          "No se pudo obtener el token de sesión de Clerk. Inténtalo nuevamente."
+          "No se pudo obtener el token de sesión. Inténtalo nuevamente."
         );
         return false;
       }
 
       const respuesta = await apiGallera.sincronizarConClerk({
         tokenClerk,
-        codigoColiseo: codigoColiseo.trim() || undefined,
+        codigoColiseo: codigoColiseoUrl,
         dispositivoId: obtenerOGenerarDispositivoId(),
         etiquetaDispositivo: obtenerEtiquetaDispositivo(),
         nombreCompletoDuenio: usuarioClerk?.nombreCompleto,
@@ -237,8 +243,6 @@ export function TarjetaInicioSesion({
         return true;
       }
 
-      // Respaldo solo si el servidor solicitara completar datos manualmente
-      setPestana("crear");
       setDatosGooglePendiente({
         correo: respuesta.correoDetectado ?? usuarioClerk?.correo ?? null,
         nombre:
@@ -266,7 +270,7 @@ export function TarjetaInicioSesion({
       const mensaje =
         err instanceof Error
           ? err.message
-          : "No se pudo validar tu cuenta de Google con el servidor.";
+          : "No se pudo validar tu cuenta con el servidor.";
       setErrorLocal(mensaje);
       return false;
     } finally {
@@ -274,7 +278,7 @@ export function TarjetaInicioSesion({
     }
   }, [
     aplicarSesion,
-    codigoColiseo,
+    codigoColiseoUrl,
     obtenerTokenClerk,
     recordarSesion,
     router,
@@ -325,33 +329,25 @@ export function TarjetaInicioSesion({
 
   // Actualiza el contador de bloqueo cada segundo
   useEffect(() => {
-    if (!bloqueadoHasta) return;
-    const actualizar = () => {
-      const restantes = Math.ceil((bloqueadoHasta - Date.now()) / 1000);
-      if (restantes <= 0) {
-        setBloqueadoHasta(null);
-        setSegundosRestantes(0);
-      } else {
-        setSegundosRestantes(restantes);
-      }
-    };
-    actualizar();
-    const intervalo = setInterval(actualizar, 500);
-    return () => clearInterval(intervalo);
-  }, [bloqueadoHasta]);
+    if (segundosRestantes <= 0) return;
+    const temporizador = setTimeout(() => {
+      setSegundosRestantes((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearTimeout(temporizador);
+  }, [segundosRestantes]);
 
   const estaBloqueado = segundosRestantes > 0;
 
-  const registrarIntentoFallido = () => {
-    const nuevosIntentos = intentosFallidos + 1;
-    if (nuevosIntentos >= LIMITE_INTENTOS) {
-      setBloqueadoHasta(Date.now() + SEGUNDOS_BLOQUEO * 1000);
-      setSegundosRestantes(SEGUNDOS_BLOQUEO);
-      setIntentosFallidos(0);
-    } else {
-      setIntentosFallidos(nuevosIntentos);
-    }
-  };
+  const registrarIntentoFallido = useCallback(() => {
+    setIntentosFallidos((prev) => {
+      const nuevosIntentos = prev + 1;
+      if (nuevosIntentos >= LIMITE_INTENTOS) {
+        setSegundosRestantes(SEGUNDOS_BLOQUEO);
+        return 0;
+      }
+      return nuevosIntentos;
+    });
+  }, []);
 
   const limpiarMensajes = () => {
     setErrorLocal(null);
@@ -359,7 +355,7 @@ export function TarjetaInicioSesion({
     setAvisoInformativo(null);
   };
 
-  const manejarCambiarCuentaGoogle = async () => {
+  const manejarCambiarCuentaExterna = async () => {
     limpiarMensajes();
     sincronizacionIntentadaRef.current = null;
     setDatosGooglePendiente(null);
@@ -395,7 +391,7 @@ export function TarjetaInicioSesion({
     const nombreDuenioLimpio = nombreDuenioGoogle.trim();
     if (nombreDuenioLimpio.length < 3 || nombreDuenioLimpio.length > 120) {
       setErrorLocal(
-        "El nombre completo del dueño debe tener entre 3 y 120 caracteres."
+        "El nombre completo del propietario debe tener entre 3 y 120 caracteres."
       );
       return;
     }
@@ -404,9 +400,7 @@ export function TarjetaInicioSesion({
     try {
       const tokenClerk = await obtenerTokenClerk();
       if (!tokenClerk) {
-        setErrorLocal(
-          "La sesión temporal de Google expiró. Vuelve a continuar con Google."
-        );
+        setErrorLocal("La sesión temporal expiró. Vuelve a iniciar el acceso.");
         return;
       }
 
@@ -450,16 +444,15 @@ export function TarjetaInicioSesion({
     }
   };
 
-  const manejarEnvio = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const ejecutarIngresoPersonal = async (codigoSeleccionado?: string) => {
     if (estaBloqueado) return;
 
-    if (!nombreUsuario.trim()) {
-      setErrorLocal("Por favor, ingrese su nombre de usuario.");
+    if (!identificadorPersonal.trim()) {
+      setErrorLocal("Ingresa tu usuario, celular o DNI.");
       return;
     }
     if (!clave) {
-      setErrorLocal("Por favor, ingrese su contraseña.");
+      setErrorLocal("Ingresa tu contraseña.");
       return;
     }
 
@@ -467,16 +460,26 @@ export function TarjetaInicioSesion({
 
     try {
       const resultado = await iniciarSesion(
-        nombreUsuario.trim(),
+        identificadorPersonal.trim(),
         clave,
         recordarSesion,
-        codigoColiseo.trim() || undefined
+        codigoSeleccionado ?? codigoColiseoUrl
       );
       setIntentosFallidos(0);
-      setBloqueadoHasta(null);
+      setSegundosRestantes(0);
+      setColiseosParaElegir(null);
       const rutaDestino = rutaRedireccion || obtenerRutaPorRol(resultado.rol);
       router.replace(rutaDestino);
     } catch (err: unknown) {
+      if (
+        err instanceof ErrorApi &&
+        err.requiereSeleccionColiseo &&
+        err.coliseosDisponibles &&
+        err.coliseosDisponibles.length > 0
+      ) {
+        setColiseosParaElegir(err.coliseosDisponibles);
+        return;
+      }
       if (err instanceof ErrorApi && err.cuentaSuspendida) {
         setAlertaSuspension({
           mensaje: err.message,
@@ -495,10 +498,15 @@ export function TarjetaInicioSesion({
       const mensaje =
         err instanceof Error
           ? err.message
-          : "Credenciales incorrectas. Verifique el usuario y la contraseña.";
+          : "Credenciales incorrectas. Verifica tus datos de acceso.";
       setErrorLocal(mensaje);
       registrarIntentoFallido();
     }
+  };
+
+  const manejarEnvioPersonal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await ejecutarIngresoPersonal();
   };
 
   const manejarIniciarAccesoRapido = async (perfil: AccesoRapidoGuardado) => {
@@ -523,7 +531,7 @@ export function TarjetaInicioSesion({
       }
       if (err instanceof ErrorApi && err.accesoRapidoInvalido) {
         setAccesosGuardados(obtenerAccesosRapidosGuardados());
-        setMostrarFormularioManual(true);
+        setOcultarAccesosRapidos(true);
       }
       setErrorLocal(
         err instanceof Error
@@ -540,7 +548,7 @@ export function TarjetaInicioSesion({
     const restantes = obtenerAccesosRapidosGuardados();
     setAccesosGuardados(restantes);
     if (restantes.length === 0) {
-      setMostrarFormularioManual(true);
+      setOcultarAccesosRapidos(true);
     }
     try {
       await apiGallera.revocarAccesoRapido({
@@ -556,10 +564,8 @@ export function TarjetaInicioSesion({
     e.preventDefault();
     limpiarMensajes();
 
-    if (!recCodigoColiseo.trim() || !recUsuario.trim() || !recCodigo.trim()) {
-      setErrorLocal(
-        "Complete el código de coliseo, el usuario y el código de recuperación."
-      );
+    if (!recUsuario.trim() || !recCodigo.trim()) {
+      setErrorLocal("Completa tu usuario y el código de recuperación.");
       return;
     }
     if (recNuevaClave.length < 6) {
@@ -574,21 +580,20 @@ export function TarjetaInicioSesion({
     setProcesandoRecuperacion(true);
     try {
       const resp = await apiGallera.recuperarClaveConCodigo({
-        codigoColiseo: recCodigoColiseo.trim().toUpperCase(),
-        nombreUsuario: recUsuario.trim().toLowerCase(),
+        codigoColiseo: codigoColiseoUrl,
+        nombreUsuario: recUsuario.trim(),
         codigoRecuperacion: recCodigo.trim().toUpperCase(),
         nuevaClave: recNuevaClave,
       });
-      setMostrarRecuperacion(false);
-      setCodigoColiseo(recCodigoColiseo.trim().toUpperCase());
-      setNombreUsuario(recUsuario.trim().toLowerCase());
+      setIdentificadorPersonal(recUsuario.trim());
       setClave("");
       setRecCodigo("");
       setRecNuevaClave("");
       setRecConfirmarClave("");
+      setVista("personal");
       setAvisoInformativo(
         resp.mensaje ||
-          "Contraseña restablecida correctamente. Ya puedes iniciar sesión."
+          "Contraseña restablecida correctamente. Ya puedes ingresar."
       );
     } catch (err: unknown) {
       setErrorLocal(
@@ -601,730 +606,727 @@ export function TarjetaInicioSesion({
     }
   };
 
-  const textoBoton = estaBloqueado
-    ? `Espere ${segundosRestantes}s`
+  const textoBotonPersonal = estaBloqueado
+    ? `Espera ${segundosRestantes}s`
     : cargando
-      ? "VERIFICANDO..."
-      : "INGRESAR";
+      ? "Verificando..."
+      : "Ingresar a mi puesto";
+
+  const mostrarTarjetasRapidas =
+    !datosGooglePendiente &&
+    !coliseosParaElegir &&
+    accesosGuardados.length > 0 &&
+    !ocultarAccesosRapidos;
 
   return (
     <div className="distribucion-acceso">
-      {/* Tarjeta principal de inicio de sesión y registro */}
-      <div className="tarjeta-acceso relative bg-white text-zinc-900 rounded-[32px] px-7 sm:px-9 pt-16 pb-8 border border-zinc-200">
-        <Link
-          href="/"
-          className="absolute top-4 left-5 inline-flex items-center gap-1.5 text-[11px] font-bold text-zinc-500 hover:text-[#10243e] transition"
-        >
-          <span aria-hidden="true">←</span>
-          <span>Portada</span>
-        </Link>
-        {/* Avatar circular saliente superior */}
-        <div className="absolute -top-14 left-1/2 transform -translate-x-1/2">
-          <div className="w-28 h-28 rounded-full bg-slate-300/40 p-2.5 flex items-center justify-center shadow-xl">
-            <div className="w-full h-full rounded-full bg-[#10243e] flex items-center justify-center shadow-md overflow-hidden">
-              {datosGooglePendiente?.fotoUrl ? (
-                <Image
-                  src={datosGooglePendiente.fotoUrl}
-                  alt={datosGooglePendiente.nombre}
-                  width={92}
-                  height={92}
-                  unoptimized
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <svg
-                  className="w-12 h-12 text-zinc-100"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={1.8}
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <circle
-                    cx="12"
-                    cy="8"
-                    r="4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M5.5 20.5C6.8 16.8 9.1 15 12 15C14.9 15 17.2 16.8 18.5 20.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              )}
-            </div>
-          </div>
+      <div className="contenedor-acceso-unico">
+        {/* Cabecera limpia de marca y retorno a portada */}
+        <div className="cabecera-marca-acceso">
+          <Link
+            href="/"
+            className="marca-acceso-enlace"
+            aria-label="COLISEO PRO — Volver a la portada"
+          >
+            <span className="marca-acceso-emblema" aria-hidden="true">
+              <span>CP</span>
+              <span className="marca-acceso-emblema-acento">PE</span>
+            </span>
+            <span className="marca-acceso-textos">
+              <span className="marca-acceso-titulo">COLISEO PRO</span>
+              <span className="marca-acceso-subtitulo">Gestión Gallera Perú</span>
+            </span>
+          </Link>
+
+          <Link href="/" className="enlace-volver-portada">
+            <span aria-hidden="true">←</span>
+            <span>Portada</span>
+          </Link>
         </div>
 
-        {/* Selector de pestañas (Iniciar sesión / Crear cuenta) */}
-        {!datosGooglePendiente && (
-          <div
-            className="grid grid-cols-2 gap-1 p-1 mb-5 bg-zinc-100 rounded-xl border border-zinc-200"
-            role="tablist"
-            aria-label="Modo de acceso"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={pestana === "ingresar"}
-              onClick={() => {
-                setPestana("ingresar");
-                limpiarMensajes();
-              }}
-              className={`py-2 text-xs font-bold rounded-lg transition cursor-pointer ${
-                pestana === "ingresar"
-                  ? "bg-[#10243e] text-white shadow-sm"
-                  : "text-zinc-600 hover:text-zinc-900"
-              }`}
-            >
-              Iniciar sesión
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={pestana === "crear"}
-              onClick={() => {
-                setPestana("crear");
-                limpiarMensajes();
-              }}
-              className={`py-2 text-xs font-bold rounded-lg transition cursor-pointer ${
-                pestana === "crear"
-                  ? "bg-[#10243e] text-white shadow-sm"
-                  : "text-zinc-600 hover:text-zinc-900"
-              }`}
-            >
-              Crear cuenta
-            </button>
-          </div>
-        )}
-
-        {/* Estado de sincronización automática tras volver de Clerk */}
-        {sincronizandoClerk && (
-          <div className="mb-4 p-4 bg-slate-50 border border-slate-200 rounded-xl flex items-center gap-3 text-xs text-slate-700">
-            <div className="w-4 h-4 shrink-0 border-2 border-[#10243e] border-t-transparent rounded-full animate-spin" />
-            <span>Verificando tu cuenta con tu coliseo...</span>
-          </div>
-        )}
-
-        {/* Alerta dedicada de cuenta suspendida con contacto de WhatsApp */}
-        {alertaSuspension && (
-          <div
-            role="alert"
-            className="mb-4 p-4 bg-red-50 border border-red-300 rounded-2xl space-y-2.5 text-left"
-          >
-            <div className="flex items-center gap-2 text-red-800">
-              <IconoAlerta className="w-4 h-4 text-red-600 shrink-0" />
-              <strong className="text-xs font-extrabold uppercase tracking-wide">
-                Cuenta suspendida
-              </strong>
+        {/* Tarjeta única para iniciar sesión, registrarse o entrar como personal */}
+        <div className="tarjeta-acceso">
+          {/* Sincronización en curso */}
+          {sincronizandoClerk && (
+            <div className="mb-4 p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center gap-3 text-xs font-medium text-slate-700">
+              <div className="w-4 h-4 shrink-0 border-2 border-[#0f1e2b] border-t-transparent rounded-full animate-spin" />
+              <span>Conectando con tu coliseo...</span>
             </div>
-            <p className="text-xs text-red-700 leading-relaxed">
-              {alertaSuspension.mensaje}
-            </p>
-            {alertaSuspension.motivo && (
-              <p className="text-[11px] text-red-800 bg-red-100/80 border border-red-200 rounded-lg px-2.5 py-1.5">
-                <strong>Motivo:</strong> {alertaSuspension.motivo}
+          )}
+
+          {/* Alerta de cuenta suspendida */}
+          {alertaSuspension && (
+            <div
+              role="alert"
+              className="mb-4 p-4 bg-red-50 border border-red-200 rounded-xl space-y-2.5 text-left"
+            >
+              <div className="flex items-center gap-2 text-red-800">
+                <IconoAlerta className="w-4 h-4 text-red-600 shrink-0" />
+                <strong className="text-xs font-bold uppercase tracking-wide">
+                  Cuenta suspendida
+                </strong>
+              </div>
+              <p className="text-xs text-red-700 leading-relaxed">
+                {alertaSuspension.mensaje}
               </p>
-            )}
-            <div className="pt-1 flex flex-col gap-1.5">
-              <span className="text-[11px] font-bold text-zinc-700">
-                WhatsApp del asesor: {alertaSuspension.whatsapp}
-              </span>
-              <a
-                href={`https://wa.me/${alertaSuspension.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(
-                  "Hola, mi cuenta en la plataforma fue suspendida y deseo regularizar mi acceso."
-                )}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
-              >
-                Comunicarse por WhatsApp
-              </a>
-            </div>
-          </div>
-        )}
-
-        {/* Mensaje de error */}
-        {errorLocal && (
-          <div
-            role="alert"
-            className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-xs text-red-700"
-          >
-            <IconoAlerta className="w-4 h-4 text-red-500 shrink-0" />
-            <span>{errorLocal}</span>
-          </div>
-        )}
-
-        {/* Aviso informativo (ej. cuando falta configurar llave pública de Clerk) */}
-        {avisoInformativo && (
-          <div
-            role="status"
-            className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 leading-relaxed"
-          >
-            {avisoInformativo}
-          </div>
-        )}
-
-        {/* PASO ONBOARDING: completar datos del coliseo tras registrarse con Google */}
-        {datosGooglePendiente ? (
-          <form onSubmit={manejarCompletarColiseoGoogle} className="space-y-3.5">
-            <div className="text-center space-y-1 pb-1">
-              <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700">
-                Cuenta Google verificada
-              </span>
-              <h2 className="text-base font-black text-zinc-900 pt-1">
-                Configura tu nuevo Coliseo
-              </h2>
-              {datosGooglePendiente.correo && (
-                <p className="text-xs text-zinc-500">
-                  {datosGooglePendiente.correo}
+              {alertaSuspension.motivo && (
+                <p className="text-[11px] text-red-800 bg-red-100/70 border border-red-200 rounded-lg px-2.5 py-1.5">
+                  <strong>Motivo:</strong> {alertaSuspension.motivo}
                 </p>
               )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="google-coliseo-nombre"
-                className="block text-[11px] font-bold text-zinc-600 mb-1"
-              >
-                Nombre del coliseo o empresa *
-              </label>
-              <input
-                id="google-coliseo-nombre"
-                type="text"
-                required
-                value={nombreColiseoNuevo}
-                onChange={(e) => {
-                  setNombreColiseoNuevo(e.target.value);
-                  limpiarMensajes();
-                }}
-                placeholder="Ej. Coliseo El Campeón"
-                disabled={guardandoColiseoGoogle}
-                className="w-full px-3.5 py-2.5 rounded-lg bg-[#d5d7d9] text-sm text-zinc-900 placeholder:text-zinc-500 font-medium focus:outline-none focus:ring-2 focus:ring-[#10243e]"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="google-duenio-nombre"
-                className="block text-[11px] font-bold text-zinc-600 mb-1"
-              >
-                Nombre del propietario *
-              </label>
-              <input
-                id="google-duenio-nombre"
-                type="text"
-                required
-                value={nombreDuenioGoogle}
-                onChange={(e) => {
-                  setNombreDuenioGoogle(e.target.value);
-                  limpiarMensajes();
-                }}
-                placeholder="Nombre completo"
-                disabled={guardandoColiseoGoogle}
-                className="w-full px-3.5 py-2.5 rounded-lg bg-[#d5d7d9] text-sm text-zinc-900 placeholder:text-zinc-500 font-medium focus:outline-none focus:ring-2 focus:ring-[#10243e]"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label
-                  htmlFor="google-coliseo-ciudad"
-                  className="block text-[11px] font-bold text-zinc-600 mb-1"
-                >
-                  Ciudad
-                </label>
-                <input
-                  id="google-coliseo-ciudad"
-                  type="text"
-                  value={ciudadColiseoNuevo}
-                  onChange={(e) => setCiudadColiseoNuevo(e.target.value)}
-                  placeholder="Lima"
-                  disabled={guardandoColiseoGoogle}
-                  className="w-full px-3 py-2.5 rounded-lg bg-[#d5d7d9] text-sm text-zinc-900 placeholder:text-zinc-500 font-medium focus:outline-none focus:ring-2 focus:ring-[#10243e]"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="google-coliseo-celular"
-                  className="block text-[11px] font-bold text-zinc-600 mb-1"
-                >
-                  Celular (opcional)
-                </label>
-                <input
-                  id="google-coliseo-celular"
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={9}
-                  value={celularColiseoNuevo}
-                  onChange={(e) => {
-                    setCelularColiseoNuevo(e.target.value);
-                    limpiarMensajes();
-                  }}
-                  placeholder="9XXXXXXXX"
-                  disabled={guardandoColiseoGoogle}
-                  className="w-full px-3 py-2.5 rounded-lg bg-[#d5d7d9] text-sm text-zinc-900 placeholder:text-zinc-500 font-medium focus:outline-none focus:ring-2 focus:ring-[#10243e]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="google-coliseo-ruc"
-                className="block text-[11px] font-bold text-zinc-600 mb-1"
-              >
-                RUC (opcional, 11 dígitos)
-              </label>
-              <input
-                id="google-coliseo-ruc"
-                type="text"
-                inputMode="numeric"
-                maxLength={11}
-                value={rucColiseoNuevo}
-                onChange={(e) => {
-                  setRucColiseoNuevo(e.target.value);
-                  limpiarMensajes();
-                }}
-                placeholder="20XXXXXXXXX"
-                disabled={guardandoColiseoGoogle}
-                className="w-full px-3.5 py-2.5 rounded-lg bg-[#d5d7d9] text-sm text-zinc-900 placeholder:text-zinc-500 font-medium focus:outline-none focus:ring-2 focus:ring-[#10243e]"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={guardandoColiseoGoogle}
-              className="w-full py-3.5 bg-[#10243e] hover:bg-[#18365d] disabled:bg-zinc-400 text-white font-black text-xs uppercase tracking-widest rounded-lg transition shadow-lg shadow-[#10243e]/30 flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
-            >
-              {guardandoColiseoGoogle ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>CREANDO COLISEO...</span>
-                </>
-              ) : (
-                <span>CREAR COLISEO E INGRESAR</span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void manejarCambiarCuentaGoogle()}
-              disabled={guardandoColiseoGoogle}
-              className="w-full py-2 text-xs font-semibold text-zinc-500 hover:text-zinc-800 transition cursor-pointer"
-            >
-              Usar otra cuenta
-            </button>
-          </form>
-        ) : pestana === "ingresar" ? (
-          <>
-            {/* Acceso nativo de Clerk (refleja todos los proveedores y métodos configurados en Clerk) */}
-            <div className="space-y-3 mb-4">
-              {clerkHabilitado ? (
-                estaAutenticadoClerk ? (
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-center">
-                    <p className="text-xs font-semibold text-zinc-700">
-                      Sesión activa detectada
-                      {usuarioClerk?.correo ? ` (${usuarioClerk.correo})` : ""}.
-                    </p>
-                    <div className="flex items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void sincronizarSesionClerkAhora()}
-                        disabled={sincronizandoClerk}
-                        className="px-3.5 py-2 rounded-lg bg-[#10243e] hover:bg-[#18365d] text-white text-xs font-bold transition cursor-pointer disabled:opacity-60"
-                      >
-                        Continuar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void manejarCambiarCuentaGoogle()}
-                        disabled={sincronizandoClerk}
-                        className="px-3 py-2 rounded-lg border border-zinc-300 text-zinc-700 hover:bg-zinc-100 text-xs font-semibold transition cursor-pointer"
-                      >
-                        Usar otra cuenta
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="w-full">
-                    <SignIn
-                      routing="hash"
-                      fallbackRedirectUrl="/sso-callback?completado=1"
-                      forceRedirectUrl="/sso-callback?completado=1"
-                      appearance={APARIENCIA_AUTENTICACION}
-                    />
-                  </div>
-                )
-              ) : (
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 text-center">
-                  Configura <code>NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY</code> para habilitar el acceso con Clerk.
-                </div>
-              )}
-
-              <div className="flex items-center gap-3 pt-1">
-                <span className="h-px flex-1 bg-zinc-200" />
-                <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
-                  O ingresa con tu cuenta del coliseo
+              <div className="pt-1 flex flex-col gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-700">
+                  WhatsApp de soporte: {alertaSuspension.whatsapp}
                 </span>
-                <span className="h-px flex-1 bg-zinc-200" />
+                <a
+                  href={`https://wa.me/${alertaSuspension.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(
+                    "Hola, mi cuenta en la plataforma fue suspendida y deseo regularizar mi acceso."
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+                >
+                  Comunicarse por WhatsApp
+                </a>
               </div>
             </div>
+          )}
 
-            {/* Acceso rápido guardado en este dispositivo (1 clic) */}
-            {accesosGuardados.length > 0 && !mostrarFormularioManual && (
-              <div className="mb-4 space-y-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-emerald-800">
-                    Acceso rápido guardado
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setMostrarFormularioManual(true)}
-                    className="text-[11px] font-bold text-[#10243e] hover:underline cursor-pointer"
-                  >
-                    Usar otra cuenta
-                  </button>
-                </div>
+          {/* Mensaje de error local */}
+          {errorLocal && (
+            <div
+              role="alert"
+              className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl flex items-start gap-2.5 text-xs text-red-700 leading-relaxed"
+            >
+              <IconoAlerta className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+              <span>{errorLocal}</span>
+            </div>
+          )}
 
-                <div className="space-y-2">
-                  {accesosGuardados.map((perfil) => {
-                    const cargandoEste =
-                      cargandoAccesoClave === perfil.claveCuenta;
-                    return (
-                      <div
-                        key={perfil.claveCuenta}
-                        className="rounded-xl border border-zinc-200 bg-white p-3 space-y-2.5 shadow-sm"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="text-sm font-black text-zinc-900 truncate">
-                              {perfil.nombreCompleto}
-                            </p>
-                            <p className="text-[11px] text-zinc-600 truncate">
-                              @{perfil.nombreUsuario} ·{" "}
-                              <strong className="text-[#10243e]">
-                                {perfil.rolEtiqueta}
-                              </strong>
-                              {perfil.codigoColiseo
-                                ? ` · ${perfil.codigoColiseo}`
-                                : ""}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void manejarOlvidarAccesoRapido(perfil)
-                            }
-                            disabled={cargandoEste}
-                            className="text-[11px] font-semibold text-zinc-500 hover:text-red-600 transition shrink-0 cursor-pointer"
-                            title="Quitar acceso rápido de este dispositivo"
-                          >
-                            Olvidar
-                          </button>
-                        </div>
+          {/* Aviso informativo */}
+          {avisoInformativo && (
+            <div
+              role="status"
+              className="mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 leading-relaxed"
+            >
+              {avisoInformativo}
+            </div>
+          )}
+
+          {/* Accesos rápidos guardados en este dispositivo (1 clic) */}
+          {mostrarTarjetasRapidas && (
+            <div className="mb-5 space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  Acceso rápido en este equipo
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setOcultarAccesosRapidos(true)}
+                  className="text-[11px] font-semibold text-[#1b5a87] hover:text-[#0f1e2b] cursor-pointer"
+                >
+                  Ocultar
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {accesosGuardados.map((perfil) => {
+                  const cargandoEste =
+                    cargandoAccesoClave === perfil.claveCuenta;
+                  return (
+                    <div
+                      key={perfil.claveCuenta}
+                      className="rounded-xl border border-slate-200 bg-white p-3 flex items-center justify-between gap-3 shadow-2xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-slate-900 truncate">
+                          {perfil.nombreCompleto}
+                        </p>
+                        <p className="text-xs text-slate-500 truncate">
+                          @{perfil.nombreUsuario} ·{" "}
+                          <span className="font-semibold text-slate-700">
+                            {perfil.rolEtiqueta}
+                          </span>
+                          {perfil.nombreEmpresa
+                            ? ` · ${perfil.nombreEmpresa}`
+                            : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void manejarOlvidarAccesoRapido(perfil)
+                          }
+                          disabled={cargandoEste}
+                          className="px-2 py-1.5 text-xs font-medium text-slate-400 hover:text-red-600 transition cursor-pointer"
+                          title="Quitar acceso rápido de este dispositivo"
+                        >
+                          Quitar
+                        </button>
                         <button
                           type="button"
                           onClick={() => void manejarIniciarAccesoRapido(perfil)}
                           disabled={cargando || Boolean(cargandoAccesoClave)}
-                          className="w-full py-2.5 rounded-xl bg-[#10243e] hover:bg-[#19355a] disabled:opacity-60 text-white text-xs font-black uppercase tracking-wider transition cursor-pointer"
+                          className="px-3.5 py-2 rounded-lg bg-[#0f1e2b] hover:bg-[#183148] disabled:opacity-60 text-white text-xs font-semibold transition cursor-pointer"
                         >
-                          {cargandoEste
-                            ? "Iniciando sesión..."
-                            : "Iniciar sesión"}
+                          {cargandoEste ? "Entrando..." : "Entrar"}
                         </button>
                       </div>
-                    );
-                  })}
-                </div>
+                    </div>
+                  );
+                })}
               </div>
-            )}
+            </div>
+          )}
 
-            {/* Aviso de intentos restantes */}
-            {intentosFallidos > 0 && !estaBloqueado && (
-              <div className="mb-3 px-3 py-2 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-700 text-center">
-                {LIMITE_INTENTOS - intentosFallidos} intento
-                {LIMITE_INTENTOS - intentosFallidos !== 1 ? "s" : ""} restante
-                {LIMITE_INTENTOS - intentosFallidos !== 1 ? "s" : ""} antes del
-                bloqueo temporal.
-              </div>
-            )}
-
-            {/* Formulario tradicional */}
-            <form onSubmit={manejarEnvio} className="space-y-3.5" noValidate>
-              {/* Campo código de coliseo (opcional para multi-coliseo) */}
-              <div>
-                <label
-                  htmlFor="campo-codigo-coliseo"
-                  className="mb-1.5 block text-xs font-semibold text-slate-700"
-                >
-                  Código del coliseo (opcional)
-                </label>
-                <div className="flex items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-slate-500 transition focus-within:ring-2 focus-within:ring-[#10243e]/20">
-                  <div className="flex w-10 shrink-0 items-center justify-center">
-                    <IconoEscudo className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <input
-                    id="campo-codigo-coliseo"
-                    type="text"
-                    value={codigoColiseo}
-                    onChange={(e) => {
-                      setCodigoColiseo(e.target.value.toUpperCase());
-                      limpiarMensajes();
-                    }}
-                    placeholder="COL-PRINCIPAL"
-                    disabled={estaBloqueado || cargando}
-                    className="w-full bg-transparent py-2.5 pr-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60 uppercase"
+          {/* VISTA 1: Completar datos del coliseo (respaldo si el servidor los solicita) */}
+          {datosGooglePendiente ? (
+            <form onSubmit={manejarCompletarColiseoGoogle} className="space-y-3.5">
+              <div className="flex items-center gap-3 pb-1">
+                {datosGooglePendiente.fotoUrl && (
+                  <Image
+                    src={datosGooglePendiente.fotoUrl}
+                    alt={datosGooglePendiente.nombre}
+                    width={44}
+                    height={44}
+                    unoptimized
+                    className="w-11 h-11 rounded-full object-cover border border-slate-200 shrink-0"
                   />
+                )}
+                <div className="min-w-0">
+                  <span className="inline-block text-[11px] font-semibold text-emerald-700">
+                    Cuenta verificada
+                  </span>
+                  <h2 className="text-lg font-bold text-slate-900 leading-tight">
+                    Configura tu coliseo
+                  </h2>
+                  {datosGooglePendiente.correo && (
+                    <p className="text-xs text-slate-500 truncate">
+                      {datosGooglePendiente.correo}
+                    </p>
+                  )}
                 </div>
               </div>
 
-              {/* Campo usuario */}
               <div>
                 <label
-                  htmlFor="campo-usuario"
-                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                  htmlFor="google-coliseo-nombre"
+                  className="block text-xs font-semibold text-slate-700 mb-1"
                 >
-                  Usuario
+                  Nombre del coliseo o empresa *
                 </label>
-                <div className="flex items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-slate-500 transition focus-within:ring-2 focus-within:ring-[#10243e]/20">
-                  <div className="flex w-10 shrink-0 items-center justify-center">
-                    <IconoUsuario className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <input
-                    id="campo-usuario"
-                    type="text"
-                    autoComplete="username"
-                    value={nombreUsuario}
-                    onChange={(e) => {
-                      setNombreUsuario(e.target.value);
-                      limpiarMensajes();
-                    }}
-                    placeholder="Usuario"
-                    disabled={estaBloqueado || cargando}
-                    className="w-full bg-transparent py-2.5 pr-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
-                  />
-                </div>
+                <input
+                  id="google-coliseo-nombre"
+                  type="text"
+                  required
+                  value={nombreColiseoNuevo}
+                  onChange={(e) => {
+                    setNombreColiseoNuevo(e.target.value);
+                    limpiarMensajes();
+                  }}
+                  placeholder="Ej. Coliseo El Campeón"
+                  disabled={guardandoColiseoGoogle}
+                  className="campo-acceso-nativo"
+                />
               </div>
 
-              {/* Campo contraseña */}
               <div>
                 <label
-                  htmlFor="campo-clave"
-                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                  htmlFor="google-duenio-nombre"
+                  className="block text-xs font-semibold text-slate-700 mb-1"
                 >
-                  Contraseña
+                  Nombre del propietario *
                 </label>
-                <div className="flex items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-slate-500 transition focus-within:ring-2 focus-within:ring-[#10243e]/20">
-                  <div className="flex w-10 shrink-0 items-center justify-center">
-                    <IconoCandado className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <input
-                    id="campo-clave"
-                    type={mostrarClave ? "text" : "password"}
-                    autoComplete="current-password"
-                    value={clave}
-                    onChange={(e) => {
-                      setClave(e.target.value);
-                      limpiarMensajes();
-                    }}
-                    placeholder="Contraseña"
-                    disabled={estaBloqueado || cargando}
-                    className="w-full bg-transparent py-2.5 pr-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setMostrarClave(!mostrarClave)}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center text-slate-500 transition hover:text-slate-800"
-                    tabIndex={-1}
-                    aria-label={
-                      mostrarClave ? "Ocultar contraseña" : "Ver contraseña"
-                    }
+                <input
+                  id="google-duenio-nombre"
+                  type="text"
+                  required
+                  value={nombreDuenioGoogle}
+                  onChange={(e) => {
+                    setNombreDuenioGoogle(e.target.value);
+                    limpiarMensajes();
+                  }}
+                  placeholder="Nombre y apellidos"
+                  disabled={guardandoColiseoGoogle}
+                  className="campo-acceso-nativo"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="google-coliseo-ciudad"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
                   >
-                    {mostrarClave ? (
-                      <IconoOjoCerrado className="w-4 h-4" />
-                    ) : (
-                      <IconoOjo className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Opciones de sesión y recuperación */}
-              <div className="flex items-center justify-between flex-wrap gap-2 text-xs pt-1 text-zinc-500">
-                <label
-                  htmlFor="campo-recordar"
-                  className="flex items-center gap-2 cursor-pointer select-none hover:text-zinc-800"
-                >
+                    Ciudad
+                  </label>
                   <input
-                    id="campo-recordar"
-                    type="checkbox"
-                    checked={recordarSesion}
-                    onChange={(e) => setRecordarSesion(e.target.checked)}
-                    className="w-4 h-4 rounded text-[#10243e] focus:ring-0 cursor-pointer"
+                    id="google-coliseo-ciudad"
+                    type="text"
+                    value={ciudadColiseoNuevo}
+                    onChange={(e) => setCiudadColiseoNuevo(e.target.value)}
+                    placeholder="Lima"
+                    disabled={guardandoColiseoGoogle}
+                    className="campo-acceso-nativo"
                   />
-                  <span>Recordar sesión</span>
-                </label>
-
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      limpiarMensajes();
-                      setRecCodigoColiseo(codigoColiseo);
-                      setRecUsuario(nombreUsuario);
-                      setMostrarRecuperacion((prev) => !prev);
-                    }}
-                    className="text-zinc-500 hover:text-[#10243e] font-semibold transition cursor-pointer"
+                </div>
+                <div>
+                  <label
+                    htmlFor="google-coliseo-celular"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
                   >
-                    {mostrarRecuperacion
-                      ? "Volver al ingreso"
-                      : "Recuperar contraseña"}
-                  </button>
-
-                  {/* Los accesos rápidos se deben eliminar al pasar a producción. */}
+                    Celular (opcional)
+                  </label>
+                  <input
+                    id="google-coliseo-celular"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={9}
+                    value={celularColiseoNuevo}
+                    onChange={(e) => {
+                      setCelularColiseoNuevo(e.target.value);
+                      limpiarMensajes();
+                    }}
+                    placeholder="999888777"
+                    disabled={guardandoColiseoGoogle}
+                    className="campo-acceso-nativo"
+                  />
                 </div>
               </div>
 
-              {/* Botón principal */}
+              <div>
+                <label
+                  htmlFor="google-coliseo-ruc"
+                  className="block text-xs font-semibold text-slate-700 mb-1"
+                >
+                  RUC (opcional, 11 dígitos)
+                </label>
+                <input
+                  id="google-coliseo-ruc"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={11}
+                  value={rucColiseoNuevo}
+                  onChange={(e) => {
+                    setRucColiseoNuevo(e.target.value);
+                    limpiarMensajes();
+                  }}
+                  placeholder="20123456789"
+                  disabled={guardandoColiseoGoogle}
+                  className="campo-acceso-nativo"
+                />
+              </div>
+
               <button
                 type="submit"
-                disabled={cargando || estaBloqueado}
-                className="mt-1 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#10243e] py-3 text-sm font-bold uppercase tracking-wide text-white shadow-lg shadow-[#10243e]/20 transition hover:bg-[#18365d] active:bg-[#0a182b] disabled:cursor-not-allowed disabled:bg-zinc-400"
+                disabled={guardandoColiseoGoogle}
+                className="boton-acceso-primario"
               >
-                {cargando ? (
+                {guardandoColiseoGoogle ? (
                   <>
                     <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    <span>VERIFICANDO...</span>
+                    <span>Creando coliseo...</span>
                   </>
                 ) : (
-                  <span>{textoBoton}</span>
+                  <span>Crear coliseo e ingresar</span>
                 )}
               </button>
-            </form>
 
-            {mostrarRecuperacion && (
-              <form
-                onSubmit={manejarRecuperarClave}
-                className="mt-4 p-4 bg-zinc-50 border border-zinc-200 rounded-xl space-y-2.5"
+              <button
+                type="button"
+                onClick={() => void manejarCambiarCuentaExterna()}
+                disabled={guardandoColiseoGoogle}
+                className="w-full py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 transition cursor-pointer"
               >
-                <p className="text-xs font-bold text-zinc-900">
-                  Restablecer contraseña con código de recuperación
+                Usar otra cuenta
+              </button>
+            </form>
+          ) : vista === "unificado" && clerkHabilitado ? (
+            /* VISTA 2 (PRINCIPAL): Un solo formulario fluido tanto para iniciar sesión como para registrarse */
+            <div>
+              {estaAutenticadoClerk ? (
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-center">
+                  <div className="space-y-1">
+                    <h2 className="text-base font-bold text-slate-900">
+                      Sesión lista para continuar
+                    </h2>
+                    {usuarioClerk?.correo && (
+                      <p className="text-xs text-slate-600">
+                        {usuarioClerk.correo}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void sincronizarSesionClerkAhora()}
+                      disabled={sincronizandoClerk}
+                      className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#0f1e2b] hover:bg-[#183148] text-white text-xs font-semibold transition cursor-pointer disabled:opacity-60"
+                    >
+                      Entrar a mi coliseo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void manejarCambiarCuentaExterna()}
+                      disabled={sincronizandoClerk}
+                      className="w-full sm:w-auto px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold transition cursor-pointer"
+                    >
+                      Cambiar cuenta
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <SignIn
+                  routing="hash"
+                  withSignUp
+                  transferable
+                  fallbackRedirectUrl="/sso-callback?completado=1"
+                  forceRedirectUrl="/sso-callback?completado=1"
+                  signUpFallbackRedirectUrl="/sso-callback?completado=1"
+                  signUpForceRedirectUrl="/sso-callback?completado=1"
+                  appearance={APARIENCIA_AUTENTICACION}
+                />
+              )}
+
+              <div className="pie-alternar-acceso">
+                <span className="text-xs text-slate-500">
+                  ¿Tienes usuario de puesto asignado?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    limpiarMensajes();
+                    setColiseosParaElegir(null);
+                    setVista("personal");
+                  }}
+                  className="enlace-alternar-acceso"
+                >
+                  Ingresar como personal del coliseo →
+                </button>
+              </div>
+            </div>
+          ) : vista === "recuperacion" ? (
+            /* VISTA 3: Recuperación de contraseña con código de respaldo (sin código de coliseo) */
+            <form onSubmit={manejarRecuperarClave} className="space-y-3.5">
+              <div className="space-y-1">
+                <h2 className="text-xl font-bold tracking-tight text-slate-900">
+                  Restablecer contraseña
+                </h2>
+                <p className="text-sm text-slate-500 leading-relaxed">
+                  Ingresa tu usuario y el código de respaldo de un solo uso.
                 </p>
-                <input
-                  type="text"
-                  required
-                  value={recCodigoColiseo}
-                  onChange={(e) =>
-                    setRecCodigoColiseo(e.target.value.toUpperCase())
-                  }
-                  placeholder="Código de coliseo (ej. COL-XXXXX)"
-                  className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs text-zinc-900 uppercase"
-                />
-                <input
-                  type="text"
-                  required
-                  value={recUsuario}
-                  onChange={(e) => setRecUsuario(e.target.value)}
-                  placeholder="Usuario"
-                  className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs text-zinc-900"
-                />
-                <input
-                  type="text"
-                  required
-                  value={recCodigo}
-                  onChange={(e) => setRecCodigo(e.target.value.toUpperCase())}
-                  placeholder="Código de recuperación (REC-XXXX-XXXX)"
-                  className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs text-zinc-900 uppercase"
-                />
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="rec-usuario"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Usuario, celular o DNI
+                  </label>
                   <input
+                    id="rec-usuario"
+                    type="text"
+                    required
+                    value={recUsuario}
+                    onChange={(e) => setRecUsuario(e.target.value)}
+                    placeholder="usuario o 999888777"
+                    className="campo-acceso-nativo"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="rec-codigo"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Código de respaldo
+                  </label>
+                  <input
+                    id="rec-codigo"
+                    type="text"
+                    required
+                    value={recCodigo}
+                    onChange={(e) => setRecCodigo(e.target.value.toUpperCase())}
+                    placeholder="REC-XXXX-XXXX"
+                    className="campo-acceso-nativo uppercase"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="rec-nueva-clave"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Nueva contraseña
+                  </label>
+                  <input
+                    id="rec-nueva-clave"
                     type="password"
                     required
                     minLength={6}
                     value={recNuevaClave}
                     onChange={(e) => setRecNuevaClave(e.target.value)}
-                    placeholder="Nueva contraseña"
-                    className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs text-zinc-900"
+                    placeholder="Mínimo 6 caracteres"
+                    className="campo-acceso-nativo"
                   />
+                </div>
+                <div>
+                  <label
+                    htmlFor="rec-confirmar-clave"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Confirmar contraseña
+                  </label>
                   <input
+                    id="rec-confirmar-clave"
                     type="password"
                     required
                     minLength={6}
                     value={recConfirmarClave}
                     onChange={(e) => setRecConfirmarClave(e.target.value)}
-                    placeholder="Confirmar contraseña"
-                    className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-300 text-xs text-zinc-900"
+                    placeholder="Repite la contraseña"
+                    className="campo-acceso-nativo"
                   />
                 </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={procesandoRecuperacion}
+                className="boton-acceso-primario"
+              >
+                {procesandoRecuperacion
+                  ? "Restableciendo..."
+                  : "Guardar nueva contraseña"}
+              </button>
+
+              <div className="pie-alternar-acceso">
+                <button
+                  type="button"
+                  onClick={() => {
+                    limpiarMensajes();
+                    setVista("personal");
+                  }}
+                  className="enlace-alternar-acceso"
+                >
+                  ← Volver al acceso de personal
+                </button>
+              </div>
+            </form>
+          ) : coliseosParaElegir ? (
+            /* Selección de 1 clic solo si las mismas credenciales coinciden en más de un coliseo */
+            <div className="space-y-4">
+              <div className="space-y-1">
+                <h2 className="text-xl font-bold tracking-tight text-slate-900">
+                  Elige tu coliseo
+                </h2>
+                <p className="text-sm text-slate-500 leading-relaxed">
+                  Tu cuenta está activa en varios coliseos. Toca el que deseas abrir:
+                </p>
+              </div>
+
+              <div className="space-y-2.5">
+                {coliseosParaElegir.map((opcion) => (
+                  <button
+                    key={opcion.codigoColiseo}
+                    type="button"
+                    disabled={cargando}
+                    onClick={() => void ejecutarIngresoPersonal(opcion.codigoColiseo)}
+                    className="w-full p-3.5 rounded-xl border border-slate-200 hover:border-[#0f1e2b] bg-white hover:bg-slate-50 text-left flex items-center justify-between gap-3 transition cursor-pointer disabled:opacity-60"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-9 h-9 rounded-lg bg-slate-100 text-[#0f1e2b] flex items-center justify-center shrink-0">
+                        <IconoEscudo className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900 truncate">
+                          {opcion.nombreEmpresa}
+                        </p>
+                        <p className="text-xs text-slate-500 truncate">
+                          {opcion.rolEtiqueta}
+                          {opcion.ciudad ? ` · ${opcion.ciudad}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-xs font-semibold text-[#0f1e2b] shrink-0">
+                      Entrar →
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="pie-alternar-acceso">
+                <button
+                  type="button"
+                  onClick={() => {
+                    limpiarMensajes();
+                    setColiseosParaElegir(null);
+                  }}
+                  className="enlace-alternar-acceso"
+                >
+                  ← Usar otro usuario
+                </button>
+              </div>
+            </div>
+          ) : (
+            /* VISTA 4: Ingreso directo para personal (solo 2 campos, detección automática de coliseo) */
+            <div>
+              <div className="space-y-1 mb-4">
+                <h2 className="text-xl font-bold tracking-tight text-slate-900">
+                  Acceso de personal
+                </h2>
+                <p className="text-sm text-slate-500 leading-relaxed">
+                  Ingresa directo a tu puesto. Detectamos tu coliseo automáticamente.
+                </p>
+              </div>
+
+              {intentosFallidos > 0 && !estaBloqueado && (
+                <div className="mb-3.5 px-3 py-2 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
+                  Quedan {LIMITE_INTENTOS - intentosFallidos} intento
+                  {LIMITE_INTENTOS - intentosFallidos !== 1 ? "s" : ""} antes del
+                  bloqueo temporal.
+                </div>
+              )}
+
+              <form onSubmit={manejarEnvioPersonal} className="space-y-3.5" noValidate>
+                <div>
+                  <label
+                    htmlFor="campo-usuario"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
+                    Usuario, celular o DNI
+                  </label>
+                  <div className="grupo-campo-acceso">
+                    <span className="icono-campo-acceso" aria-hidden="true">
+                      <IconoUsuario className="h-4 w-4" />
+                    </span>
+                    <input
+                      id="campo-usuario"
+                      type="text"
+                      autoComplete="username"
+                      value={identificadorPersonal}
+                      onChange={(e) => {
+                        setIdentificadorPersonal(e.target.value);
+                        limpiarMensajes();
+                      }}
+                      placeholder="Ej. juez, 999888777 o DNI"
+                      disabled={estaBloqueado || cargando}
+                      className="entrada-grupo-acceso"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="campo-clave"
+                      className="text-xs font-semibold text-slate-700"
+                    >
+                      Contraseña
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        limpiarMensajes();
+                        setRecUsuario(identificadorPersonal);
+                        setVista("recuperacion");
+                      }}
+                      className="text-xs font-semibold text-[#1b5a87] hover:text-[#0f1e2b] transition cursor-pointer"
+                    >
+                      ¿Olvidaste tu clave?
+                    </button>
+                  </div>
+                  <div className="grupo-campo-acceso">
+                    <span className="icono-campo-acceso" aria-hidden="true">
+                      <IconoCandado className="h-4 w-4" />
+                    </span>
+                    <input
+                      id="campo-clave"
+                      type={mostrarClave ? "text" : "password"}
+                      autoComplete="current-password"
+                      value={clave}
+                      onChange={(e) => {
+                        setClave(e.target.value);
+                        limpiarMensajes();
+                      }}
+                      placeholder="Ingresa tu contraseña"
+                      disabled={estaBloqueado || cargando}
+                      className="entrada-grupo-acceso"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setMostrarClave(!mostrarClave)}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center text-slate-400 transition hover:text-slate-700 cursor-pointer"
+                      aria-label={
+                        mostrarClave ? "Ocultar contraseña" : "Ver contraseña"
+                      }
+                    >
+                      {mostrarClave ? (
+                        <IconoOjoCerrado className="w-4 h-4" />
+                      ) : (
+                        <IconoOjo className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-0.5 text-xs text-slate-600">
+                  <label
+                    htmlFor="campo-recordar"
+                    className="inline-flex items-center gap-2 cursor-pointer select-none hover:text-slate-900"
+                  >
+                    <input
+                      id="campo-recordar"
+                      type="checkbox"
+                      checked={recordarSesion}
+                      onChange={(e) => setRecordarSesion(e.target.checked)}
+                      className="w-4 h-4 rounded border-slate-300 text-[#0f1e2b] focus:ring-0 cursor-pointer"
+                    />
+                    <span>Mantener sesión iniciada</span>
+                  </label>
+                </div>
+
                 <button
                   type="submit"
-                  disabled={procesandoRecuperacion}
-                  className="w-full py-2.5 bg-[#10243e] hover:bg-[#18365d] disabled:bg-zinc-400 text-white font-bold text-xs uppercase tracking-wider rounded-lg transition cursor-pointer"
+                  disabled={cargando || estaBloqueado}
+                  className="boton-acceso-primario"
                 >
-                  {procesandoRecuperacion
-                    ? "Restableciendo..."
-                    : "Confirmar nueva contraseña"}
+                  {cargando ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span>Verificando...</span>
+                    </>
+                  ) : (
+                    <span>{textoBotonPersonal}</span>
+                  )}
                 </button>
               </form>
-            )}
 
-          </>
-        ) : (
-          /* PESTAÑA CREAR CUENTA */
-          <div className="space-y-4">
-            {clerkHabilitado ? (
-              estaAutenticadoClerk ? (
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-center">
-                  <p className="text-xs font-semibold text-zinc-700">
-                    Ya tienes una sesión activa
-                    {usuarioClerk?.correo ? ` (${usuarioClerk.correo})` : ""}.
-                  </p>
-                  <div className="flex items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void sincronizarSesionClerkAhora()}
-                      disabled={sincronizandoClerk}
-                      className="px-3.5 py-2 rounded-lg bg-[#10243e] hover:bg-[#18365d] text-white text-xs font-bold transition cursor-pointer disabled:opacity-60"
-                    >
-                      Continuar con mi cuenta
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void manejarCambiarCuentaGoogle()}
-                      disabled={sincronizandoClerk}
-                      className="px-3 py-2 rounded-lg border border-zinc-300 text-zinc-700 hover:bg-zinc-100 text-xs font-semibold transition cursor-pointer"
-                    >
-                      Usar otra cuenta
-                    </button>
-                  </div>
+              {clerkHabilitado && (
+                <div className="pie-alternar-acceso">
+                  <span className="text-xs text-slate-500">
+                    ¿Eres propietario o deseas crear tu coliseo?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      limpiarMensajes();
+                      setColiseosParaElegir(null);
+                      setVista("unificado");
+                    }}
+                    className="enlace-alternar-acceso"
+                  >
+                    ← Ingresar o registrarme con correo / Google
+                  </button>
                 </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="space-y-1 text-center">
-                    <h2 className="text-lg font-bold text-slate-900">
-                      Crea tu cuenta
-                    </h2>
-                    <p className="text-sm text-slate-600">
-                      Regístrate para administrar tu coliseo.
-                    </p>
-                  </div>
-                  <SignUp
-                    routing="hash"
-                    fallbackRedirectUrl="/sso-callback?completado=1"
-                    forceRedirectUrl="/sso-callback?completado=1"
-                    appearance={APARIENCIA_AUTENTICACION}
-                  />
-                </div>
-              )
-            ) : (
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 text-center">
-                Configura <code>NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY</code> para habilitar el registro con Clerk.
-              </div>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

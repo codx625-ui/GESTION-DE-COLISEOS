@@ -83,28 +83,29 @@ body:has(.marco-pagina) {
   box-shadow: none;
 }
 
-.marco-pagina :where(*) {
+.marco-pagina :where(*):not(.pagina-acceso *) {
   min-width: 0;
 }
 
 body:has(.pagina-acceso) {
-  height: 100dvh;
-  min-height: 0;
-  overflow: hidden;
+  height: auto;
+  min-height: 100dvh;
+  overflow-x: clip;
+  overflow-y: auto;
 }
 
 body:has(.pagina-acceso) .aplicacion-principal {
-  min-height: 0;
-  overflow: hidden;
+  min-height: 100dvh;
+  overflow: visible;
 }
 
 .marco-pagina:has(.pagina-acceso) {
   width: 100%;
   max-width: none;
-  min-height: 0;
+  min-height: 100dvh;
   margin: 0;
   padding: 0;
-  overflow: hidden;
+  overflow: visible;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -117,117 +118,256 @@ body:has(.pagina-acceso) .aplicacion-principal {
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 0;
-  padding: 16px;
-  overflow: hidden;
+  min-height: 100dvh;
+  padding: clamp(20px, 4vh, 44px) 16px;
+  overflow: visible;
 }
 
 .distribucion-acceso {
-  display: grid;
-  grid-template-columns: minmax(0, 448px) minmax(0, 360px);
-  align-items: center;
+  display: flex;
   justify-content: center;
-  gap: clamp(20px, 3vw, 40px);
   width: 100%;
-  max-width: 920px;
-  height: auto;
-  min-height: 0;
-  padding: 16px;
+  max-width: 440px;
+  margin-inline: auto;
 }
 
-.distribucion-acceso:not(:has(.accesos-rapidos)) {
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 448px;
-  margin-inline: auto;
+.contenedor-acceso-unico {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+.cabecera-marca-acceso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline: 4px;
+}
+
+.marca-acceso-enlace {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: #0f1e2b;
+}
+
+.marca-acceso-emblema {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #0f1e2b;
+  color: #ffffff;
+  font-family: var(--fuente-display), "Barlow Condensed", sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  box-shadow: 0 4px 12px rgb(15 30 43 / 18%);
+}
+
+.marca-acceso-emblema-acento {
+  color: #f59e0b;
+}
+
+.marca-acceso-textos {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.marca-acceso-titulo {
+  font-family: var(--fuente-display), "Barlow Condensed", sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #0f1e2b;
+}
+
+.marca-acceso-subtitulo {
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.enlace-volver-portada {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.enlace-volver-portada:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #0f1e2b;
 }
 
 .tarjeta-acceso {
   width: 100%;
-  max-height: none;
-  overflow: visible;
-  border-radius: 24px;
-  box-shadow: 0 24px 60px rgb(15 30 43 / 12%);
+  padding: 28px;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow:
+    0 1px 3px rgb(15 23 42 / 4%),
+    0 18px 40px -12px rgb(15 23 42 / 10%);
 }
 
-.pagina-acceso .tarjeta-acceso {
-  padding: 3.5rem 2rem 1.5rem;
+.campo-acceso-nativo {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 14px;
+  line-height: 1.4;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.tarjeta-acceso [role="tablist"] {
+.campo-acceso-nativo::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+}
+
+.campo-acceso-nativo:hover:not(:disabled) {
+  border-color: #94a3b8;
+}
+
+.campo-acceso-nativo:focus {
+  outline: none;
+  border-color: #0f1e2b;
+  box-shadow: 0 0 0 3px rgb(15 30 43 / 10%);
+}
+
+.grupo-campo-acceso {
   display: flex;
-  margin-bottom: 0.875rem;
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.tarjeta-acceso [role="tablist"] > button {
+.grupo-campo-acceso:hover {
+  border-color: #94a3b8;
+}
+
+.grupo-campo-acceso:focus-within {
+  border-color: #0f1e2b;
+  box-shadow: 0 0 0 3px rgb(15 30 43 / 10%);
+}
+
+.icono-campo-acceso {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  flex-shrink: 0;
+  color: #64748b;
+}
+
+.entrada-grupo-acceso {
   flex: 1 1 0%;
   min-width: 0;
+  height: 42px;
+  padding-right: 12px;
+  border: 0;
+  background: transparent;
+  color: #0f172a;
+  font-size: 14px;
 }
 
-.grilla-accesos-rapidos {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.entrada-grupo-acceso::placeholder {
+  color: #94a3b8;
+  opacity: 1;
 }
 
-.boton-acceso-rapido {
-  min-height: 72px;
+.entrada-grupo-acceso:focus {
+  outline: none;
 }
 
-@media (max-width: 800px) {
-  .distribucion-acceso,
-  .distribucion-acceso:not(:has(.accesos-rapidos)) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto;
-    align-content: center;
-    gap: 12px;
-    height: auto;
-    min-height: 100%;
-    padding: 8px;
-  }
-
-  .pagina-acceso .tarjeta-acceso {
-    align-self: center;
-    padding: 3rem 1.5rem 1.25rem;
-    border-radius: 22px;
-  }
-
-  .accesos-rapidos {
-    align-self: start;
-    width: 100%;
-  }
-
-  .boton-acceso-rapido {
-    min-height: 56px;
-    padding: 0.5rem;
-    border-radius: 0.875rem;
-  }
+.boton-acceso-primario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #0f1e2b;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgb(15 30 43 / 16%);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-@media (max-height: 760px) {
+.boton-acceso-primario:hover:not(:disabled) {
+  background: #183148;
+}
+
+.boton-acceso-primario:disabled {
+  background: #94a3b8;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.pie-alternar-acceso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #f1f5f9;
+  text-align: center;
+}
+
+.enlace-alternar-acceso {
+  border: 0;
+  background: transparent;
+  color: #0f1e2b;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.enlace-alternar-acceso:hover {
+  color: #1b5a87;
+  text-decoration: underline;
+}
+
+@media (max-width: 639px) {
   .pagina-acceso {
-    padding-block: 8px;
+    padding: 16px 12px 24px;
+    align-items: flex-start;
   }
 
-  .distribucion-acceso {
-    gap: 8px;
-    padding-block: 4px;
-  }
-
-  .pagina-acceso .tarjeta-acceso {
-    padding-top: 2.75rem;
-    padding-bottom: 1rem;
-  }
-
-  .tarjeta-acceso [role="tablist"] {
-    margin-bottom: 0.625rem;
-  }
-
-  .tarjeta-acceso > div.absolute {
-    display: none;
-  }
-}
-
-@media (max-height: 620px) {
-  .pagina-acceso .tarjeta-acceso {
-    padding-top: 1.25rem;
+  .tarjeta-acceso {
+    padding: 22px 18px;
+    border-radius: 18px;
   }
 }
 
@@ -3331,29 +3471,15 @@ body:has(.pagina-acceso) {
 
 body:has(.pagina-acceso) {
   background:
-    radial-gradient(ellipse at 50% 0%, rgb(219 231 243 / 72%), transparent 58%),
-    #f3f6fa !important;
-  color: #172b43 !important;
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgb(186 210 232 / 55%), transparent 70%),
+    #f1f5f9 !important;
+  color: #0f172a !important;
 }
 
 body:has(.pagina-acceso) .tarjeta-acceso {
   border-color: #e2e8f0 !important;
   background-color: #ffffff !important;
-  color: #172b43 !important;
-}
-
-body:has(.pagina-acceso) .tarjeta-acceso [class*="text-white"] {
-  color: #ffffff !important;
-}
-
-body:has(.pagina-acceso) .tarjeta-acceso [class*="text-zinc-400"],
-body:has(.pagina-acceso) .tarjeta-acceso [class*="text-zinc-500"] {
-  color: #64748b !important;
-}
-
-body:has(.pagina-acceso) .tarjeta-acceso [class*="text-zinc-600"],
-body:has(.pagina-acceso) .tarjeta-acceso [class*="text-zinc-700"] {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body:has(.pagina-acceso) #campo-codigo-coliseo,
@@ -3361,13 +3487,208 @@ body:has(.pagina-acceso) #campo-usuario,
 body:has(.pagina-acceso) #campo-clave {
   border: 0 !important;
   background: transparent !important;
-  color: #172b43 !important;
+  color: #0f172a !important;
+  box-shadow: none !important;
   color-scheme: light !important;
+}
+
+body:has(.pagina-acceso) #campo-codigo-coliseo::placeholder,
+body:has(.pagina-acceso) #campo-usuario::placeholder,
+body:has(.pagina-acceso) #campo-clave::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1 !important;
 }
 
 body:has(.pagina-acceso) #campo-recordar {
   color-scheme: light !important;
-  accent-color: #10243e;
+  accent-color: #0f1e2b;
+}
+
+/* Integración limpia y fluida de Clerk dentro de la tarjeta única */
+.tarjeta-acceso .cl-rootBox,
+.tarjeta-acceso .cl-signIn-root,
+.tarjeta-acceso .cl-signUp-root {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+.tarjeta-acceso .cl-cardBox {
+  width: 100% !important;
+  max-width: 100% !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.tarjeta-acceso .cl-card {
+  width: 100% !important;
+  max-width: 100% !important;
+  padding: 0 !important;
+  gap: 1rem !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.tarjeta-acceso .cl-header {
+  align-items: flex-start !important;
+  text-align: left !important;
+  gap: 0.25rem !important;
+  padding: 0 !important;
+}
+
+.tarjeta-acceso .cl-headerTitle {
+  color: #0f172a !important;
+  font-size: 1.25rem !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+  letter-spacing: -0.015em !important;
+}
+
+.tarjeta-acceso .cl-headerSubtitle {
+  color: #64748b !important;
+  font-size: 0.875rem !important;
+  line-height: 1.45 !important;
+}
+
+/* Ocultar únicamente el sello decorativo inferior de Clerk conservando enlaces útiles de navegación */
+.tarjeta-acceso .cl-footer {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  margin-top: 0.25rem !important;
+}
+
+.tarjeta-acceso .cl-footer > div:not(.cl-footerAction) {
+  display: none !important;
+}
+
+.tarjeta-acceso .cl-footerAction {
+  padding: 0.25rem 0 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  justify-content: center !important;
+}
+
+.tarjeta-acceso .cl-main {
+  gap: 0.875rem !important;
+}
+
+.tarjeta-acceso .cl-socialButtonsBlockButton,
+.tarjeta-acceso .cl-socialButtonsIconButton {
+  min-height: 44px !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 12px !important;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 4%) !important;
+}
+
+.tarjeta-acceso .cl-socialButtonsBlockButton:hover,
+.tarjeta-acceso .cl-socialButtonsIconButton:hover {
+  border-color: #94a3b8 !important;
+  background: #f8fafc !important;
+}
+
+/* Inputs y placeholders legibles (corrige placeholders invisibles y selector telefónico partido) */
+.tarjeta-acceso .cl-formFieldLabel {
+  color: #334155 !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+}
+
+.tarjeta-acceso .cl-formFieldAction {
+  color: #1b5a87 !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+}
+
+.tarjeta-acceso .cl-formFieldInput {
+  min-height: 44px !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 12px !important;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  font-size: 0.875rem !important;
+  color-scheme: light !important;
+}
+
+.tarjeta-acceso .cl-formFieldInput::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1 !important;
+  -webkit-text-fill-color: #94a3b8 !important;
+}
+
+.tarjeta-acceso .cl-formFieldInput:focus {
+  border-color: #0f1e2b !important;
+  box-shadow: 0 0 0 3px rgb(15 30 43 / 10%) !important;
+}
+
+/* Selector de país telefónico (+51) en una sola línea limpia */
+.tarjeta-acceso .cl-phoneInputBox {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  min-height: 44px !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 12px !important;
+  background-color: #ffffff !important;
+  overflow: hidden;
+}
+
+.tarjeta-acceso .cl-phoneInputBox:focus-within {
+  border-color: #0f1e2b !important;
+  box-shadow: 0 0 0 3px rgb(15 30 43 / 10%) !important;
+}
+
+.tarjeta-acceso .cl-phoneInputBox .cl-formFieldInput {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  min-height: 42px !important;
+}
+
+.tarjeta-acceso .cl-phoneInputBox button,
+.tarjeta-acceso .cl-phoneInputBox span,
+.tarjeta-acceso .cl-selectButton {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  word-break: keep-all !important;
+  color: #0f172a !important;
+}
+
+.tarjeta-acceso .cl-otpCodeFieldInput {
+  min-height: 44px !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 10px !important;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  font-weight: 700 !important;
+}
+
+.tarjeta-acceso .cl-formButtonPrimary {
+  min-height: 44px !important;
+  border-radius: 12px !important;
+  background: #0f1e2b !important;
+  color: #ffffff !important;
+  font-size: 0.875rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 6px 16px rgb(15 30 43 / 16%) !important;
+}
+
+.tarjeta-acceso .cl-formButtonPrimary:hover {
+  background: #183148 !important;
+}
+
+/* Menú desplegable de códigos de país de Clerk (renderizado en portal sobre body) */
+body:has(.pagina-acceso) .cl-selectOptionsContainer,
+body:has(.pagina-acceso) .cl-menuList {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 12px !important;
 }
 
 
