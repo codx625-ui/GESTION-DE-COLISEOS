@@ -136,7 +136,9 @@ body:has(.pagina-acceso) .aplicacion-principal {
 }
 
 .distribucion-acceso:not(:has(.accesos-rapidos)) {
-  grid-template-columns: minmax(0, 448px);
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 448px;
+  margin-inline: auto;
 }
 
 .tarjeta-acceso {
@@ -152,7 +154,13 @@ body:has(.pagina-acceso) .aplicacion-principal {
 }
 
 .tarjeta-acceso [role="tablist"] {
+  display: flex;
   margin-bottom: 0.875rem;
+}
+
+.tarjeta-acceso [role="tablist"] > button {
+  flex: 1 1 0%;
+  min-width: 0;
 }
 
 .grilla-accesos-rapidos {
@@ -166,7 +174,7 @@ body:has(.pagina-acceso) .aplicacion-principal {
 @media (max-width: 800px) {
   .distribucion-acceso,
   .distribucion-acceso:not(:has(.accesos-rapidos)) {
-    grid-template-columns: minmax(0, 448px);
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto;
     align-content: center;
     gap: 12px;
@@ -211,15 +219,15 @@ body:has(.pagina-acceso) .aplicacion-principal {
   .tarjeta-acceso [role="tablist"] {
     margin-bottom: 0.625rem;
   }
+
+  .tarjeta-acceso > div.absolute {
+    display: none;
+  }
 }
 
 @media (max-height: 620px) {
   .pagina-acceso .tarjeta-acceso {
     padding-top: 1.25rem;
-  }
-
-  .tarjeta-acceso > div.absolute {
-    display: none;
   }
 }
 
@@ -3314,6 +3322,52 @@ body[data-tema="claro"] {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+html:has(.pagina-acceso),
+body:has(.pagina-acceso) {
+  color-scheme: light !important;
+}
+
+body:has(.pagina-acceso) {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(219 231 243 / 72%), transparent 58%),
+    #f3f6fa !important;
+  color: #172b43 !important;
+}
+
+body:has(.pagina-acceso) .tarjeta-acceso {
+  border-color: #e2e8f0 !important;
+  background-color: #ffffff !important;
+  color: #172b43 !important;
+}
+
+body:has(.pagina-acceso) .tarjeta-acceso [class*="text-white"] {
+  color: #ffffff !important;
+}
+
+body:has(.pagina-acceso) .tarjeta-acceso [class*="text-zinc-400"],
+body:has(.pagina-acceso) .tarjeta-acceso [class*="text-zinc-500"] {
+  color: #64748b !important;
+}
+
+body:has(.pagina-acceso) .tarjeta-acceso [class*="text-zinc-600"],
+body:has(.pagina-acceso) .tarjeta-acceso [class*="text-zinc-700"] {
+  color: #475569 !important;
+}
+
+body:has(.pagina-acceso) #campo-codigo-coliseo,
+body:has(.pagina-acceso) #campo-usuario,
+body:has(.pagina-acceso) #campo-clave {
+  border: 0 !important;
+  background: transparent !important;
+  color: #172b43 !important;
+  color-scheme: light !important;
+}
+
+body:has(.pagina-acceso) #campo-recordar {
+  color-scheme: light !important;
+  accent-color: #10243e;
 }
 
 

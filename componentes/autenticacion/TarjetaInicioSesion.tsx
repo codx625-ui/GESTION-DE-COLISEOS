@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { SignInButton, SignUpButton } from "@clerk/nextjs";
+import { SignIn, SignUp } from "@clerk/nextjs";
 import {
   IconoUsuario,
   IconoCandado,
@@ -42,6 +42,43 @@ interface DatosRegistroGooglePendiente {
 
 const REGEX_RUC = /^\d{11}$/;
 const REGEX_CELULAR = /^9\d{8}$/;
+
+// Clerk se renderiza incrustado dentro de la tarjeta (sin caja, sombra ni modal propio)
+// para que no existan modales dentro de modales. El cambio entre ingreso y registro
+// lo controlan las pestañas de la tarjeta, por eso se oculta el pie de Clerk.
+const APARIENCIA_AUTENTICACION = {
+  variables: {
+    colorPrimary: "#10243e",
+    colorBackground: "#ffffff",
+    colorText: "#172b43",
+    colorTextSecondary: "#64748b",
+    colorInputBackground: "#f8fafc",
+    colorInputText: "#172b43",
+    borderRadius: "10px",
+    fontFamily: "Inter, system-ui, sans-serif",
+    fontFamilyButtons: "Inter, system-ui, sans-serif",
+  },
+  elements: {
+    rootBox: "w-full max-w-full",
+    cardBox: "w-full max-w-full !shadow-none !border-0 !rounded-none",
+    card: "w-full !shadow-none !border-0 !bg-transparent !p-0 gap-4",
+    header: "hidden",
+    socialButtonsBlockButton:
+      "min-h-11 rounded-xl border border-slate-200 bg-white text-[#10243e] shadow-sm hover:bg-slate-50",
+    socialButtonsIconButton:
+      "min-h-11 rounded-xl border border-slate-200 bg-white shadow-sm hover:bg-slate-50",
+    formFieldLabel: "mb-1 text-sm font-semibold text-slate-700",
+    formFieldInput:
+      "h-11 rounded-xl border-slate-200 bg-slate-50 text-sm text-[#172b43]",
+    form: "gap-3",
+    formFieldRow: "gap-3",
+    dividerRow: "my-1",
+    dividerText: "text-[11px] font-semibold uppercase tracking-wider text-slate-400",
+    formButtonPrimary:
+      "min-h-11 rounded-xl bg-[#10243e] font-bold text-white hover:bg-[#18365d] normal-case",
+    footer: "hidden",
+  },
+};
 
 // Intentos fallidos permitidos antes de activar el bloqueo temporal
 const LIMITE_INTENTOS = 3;
@@ -911,15 +948,13 @@ export function TarjetaInicioSesion({
                     </div>
                   </div>
                 ) : (
-                  <div className="w-full flex justify-center">
-                    <SignInButton mode="modal">
-                      <button
-                        type="button"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-[#10243e] shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
-                      >
-                        Más opciones de acceso
-                      </button>
-                    </SignInButton>
+                  <div className="w-full">
+                    <SignIn
+                      routing="hash"
+                      fallbackRedirectUrl="/sso-callback?completado=1"
+                      forceRedirectUrl="/sso-callback?completado=1"
+                      appearance={APARIENCIA_AUTENTICACION}
+                    />
                   </div>
                 )
               ) : (
@@ -1024,7 +1059,7 @@ export function TarjetaInicioSesion({
                   htmlFor="campo-codigo-coliseo"
                   className="mb-1.5 block text-xs font-semibold text-slate-700"
                 >
-                  Código del coliseo
+                  Código del coliseo (opcional)
                 </label>
                 <div className="flex items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-slate-500 transition focus-within:ring-2 focus-within:ring-[#10243e]/20">
                   <div className="flex w-10 shrink-0 items-center justify-center">
@@ -1038,7 +1073,7 @@ export function TarjetaInicioSesion({
                       setCodigoColiseo(e.target.value.toUpperCase());
                       limpiarMensajes();
                     }}
-                    placeholder="Código de coliseo (ej. COL-PRINCIPAL)"
+                    placeholder="COL-PRINCIPAL"
                     disabled={estaBloqueado || cargando}
                     className="w-full bg-transparent py-2.5 pr-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60 uppercase"
                   />
@@ -1266,8 +1301,8 @@ export function TarjetaInicioSesion({
                   </div>
                 </div>
               ) : (
-                <div className="space-y-4 py-2 text-center">
-                  <div className="space-y-1">
+                <div className="space-y-4">
+                  <div className="space-y-1 text-center">
                     <h2 className="text-lg font-bold text-slate-900">
                       Crea tu cuenta
                     </h2>
@@ -1275,14 +1310,12 @@ export function TarjetaInicioSesion({
                       Regístrate para administrar tu coliseo.
                     </p>
                   </div>
-                  <SignUpButton mode="modal">
-                    <button
-                      type="button"
-                      className="w-full rounded-xl bg-[#10243e] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#18365d]"
-                    >
-                      Continuar con registro
-                    </button>
-                  </SignUpButton>
+                  <SignUp
+                    routing="hash"
+                    fallbackRedirectUrl="/sso-callback?completado=1"
+                    forceRedirectUrl="/sso-callback?completado=1"
+                    appearance={APARIENCIA_AUTENTICACION}
+                  />
                 </div>
               )
             ) : (
