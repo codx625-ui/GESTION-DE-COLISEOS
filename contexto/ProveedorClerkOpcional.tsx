@@ -40,21 +40,17 @@ const LLAVE_PUBLICA_CLERK = (
 const LOCALIZACION_CLERK_ES = {
   ...esES,
   formFieldInputPlaceholder__emailAddress: "correo@ejemplo.com",
-  formFieldInputPlaceholder__emailAddress_username: "correo@ejemplo.com o usuario",
-  formFieldInputPlaceholder__phoneNumber: "999 888 777",
   formFieldInputPlaceholder__password: "Ingresa tu contraseña",
   signIn: {
     ...esES.signIn,
     start: {
       ...esES.signIn?.start,
-      title: "Ingresa o crea tu cuenta",
-      titleCombined: "Ingresa o crea tu cuenta",
-      subtitle: "Accede a tu panel o registra tu coliseo en un solo paso.",
-      subtitleCombined: "Accede a tu panel o registra tu coliseo en un solo paso.",
+      title: "Iniciar sesión",
+      titleCombined: "Iniciar sesión",
+      subtitle: "Ingresa con tu cuenta para acceder a tu coliseo.",
+      subtitleCombined: "Ingresa con tu cuenta para acceder a tu coliseo.",
       actionText: "¿Aún no tienes cuenta?",
       actionLink: "Crear cuenta",
-      actionLink__use_phone: "Usar teléfono",
-      actionLink__use_email: "Usar correo",
     },
     password: {
       ...esES.signIn?.password,
@@ -67,20 +63,15 @@ const LOCALIZACION_CLERK_ES = {
       title: "Verifica tu correo",
       subtitle: "Ingresa el código de 6 dígitos enviado a tu bandeja.",
     },
-    phoneCode: {
-      ...esES.signIn?.phoneCode,
-      title: "Verifica tu celular",
-      subtitle: "Ingresa el código enviado por mensaje a tu teléfono.",
-    },
   },
   signUp: {
     ...esES.signUp,
     start: {
       ...esES.signUp?.start,
-      title: "Completa tu registro",
-      titleCombined: "Completa tu registro",
-      subtitle: "Configura tu acceso para administrar tu coliseo.",
-      subtitleCombined: "Configura tu acceso para administrar tu coliseo.",
+      title: "Crear cuenta",
+      titleCombined: "Crear cuenta",
+      subtitle: "Regístrate para configurar y administrar tu coliseo.",
+      subtitleCombined: "Regístrate para configurar y administrar tu coliseo.",
       actionText: "¿Ya tienes una cuenta?",
       actionLink: "Iniciar sesión",
     },
@@ -96,11 +87,6 @@ const LOCALIZACION_CLERK_ES = {
       title: "Confirma tu correo",
       subtitle: "Ingresa el código enviado a tu correo electrónico.",
     },
-    phoneCode: {
-      ...esES.signUp?.phoneCode,
-      title: "Confirma tu celular",
-      subtitle: "Ingresa el código enviado a tu número telefónico.",
-    },
   },
   unstable__errors: {
     ...esES.unstable__errors,
@@ -115,8 +101,8 @@ const LOCALIZACION_CLERK_ES = {
     form_param_type_invalid: "El dato ingresado no tiene un formato válido.",
     form_param_type_invalid__email_address:
       "Ingresa una dirección de correo electrónico válida.",
-    form_param_type_invalid__phone_number:
-      "Ingresa un número de celular válido.",
+    form_password_length_too_short:
+      "La contraseña debe tener al menos 15 caracteres.",
     form_password_compromised__sign_in:
       "Por seguridad, debes actualizar tu contraseña antes de continuar.",
     form_password_matches_identifier:

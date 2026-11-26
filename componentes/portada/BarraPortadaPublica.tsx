@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { EscudoMarcaColiseo } from "@/componentes/comunes/EscudoMarcaColiseo";
 
 const ENLACES_PORTADA = [
   { href: "#roles", etiqueta: "Puestos y roles" },
@@ -45,8 +46,7 @@ export function BarraPortadaPublica() {
             onClick={() => setMenuAbierto(false)}
           >
             <span className="portada-emblema" aria-hidden="true">
-              <span>CP</span>
-              <span className="portada-emblema-acento">PE</span>
+              <EscudoMarcaColiseo className="w-11 h-11" />
             </span>
             <span className="portada-marca-texto">
               <span className="portada-marca-nombre">COLISEO PRO</span>

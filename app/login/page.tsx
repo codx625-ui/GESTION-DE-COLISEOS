@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { Suspense, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { TarjetaInicioSesion } from "@/componentes/autenticacion/TarjetaInicioSesion";
 import { useAutenticacion, obtenerRutaPorRol } from "@/contexto/AutenticacionContexto";
@@ -79,7 +79,18 @@ export default function PaginaLogin() {
 
   return (
     <div className="pagina-acceso">
-      <TarjetaInicioSesion />
+      <Suspense
+        fallback={
+          <div className="w-full max-w-[440px]">
+            <EsqueletoCarga
+              variante="formulario"
+              mensaje="Cargando acceso..."
+            />
+          </div>
+        }
+      >
+        <TarjetaInicioSesion />
+      </Suspense>
     </div>
   );
 }

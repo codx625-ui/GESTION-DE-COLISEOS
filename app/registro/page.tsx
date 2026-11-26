@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function PaginaRegistro(): never {
-  redirect("/login");
+  redirect("/login?modo=crear");
 }

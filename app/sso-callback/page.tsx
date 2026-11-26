@@ -28,7 +28,7 @@ export default function PaginaRetornoSsoClerk() {
 
   const [errorSync, setErrorSync] = useState<string | null>(null);
   const [estadoMensaje, setEstadoMensaje] = useState(
-    "Completando autenticación con Google..."
+    "Completando autenticación..."
   );
   const sincronizacionEnCursoRef = useRef(false);
 
@@ -181,7 +181,7 @@ export default function PaginaRetornoSsoClerk() {
               onClick={() => void manejarCambiarCuenta()}
               className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-semibold cursor-pointer"
             >
-              Cambiar cuenta de Google
+              Cambiar cuenta
             </button>
             <Link
               href="/login"

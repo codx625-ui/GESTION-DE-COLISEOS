@@ -657,7 +657,7 @@ export function ModalPerfilCuenta({
                       </span>
                       <span className="mpc-sep" aria-hidden="true" />
                       <span>
-                        {esCuentaClerk ? "Google / Clerk" : "Cuenta local"}
+                        {esCuentaClerk ? "Cuenta vinculada (Clerk)" : "Cuenta local"}
                       </span>
                       <span className="mpc-sep" aria-hidden="true" />
                       <span>
@@ -931,9 +931,9 @@ export function ModalPerfilCuenta({
                   <div className="mpc-secciones">
                     {esCuentaClerk ? (
                       <section className="mpc-seccion mpc-bloque-suave">
-                        <h3>Acceso vinculado con Google / Clerk</h3>
+                        <h3>Acceso vinculado con Clerk</h3>
                         <p>
-                          Tu contraseña, verificación en dos pasos y recuperación
+                          Tu contraseña, proveedores conectados y recuperación
                           se administran directamente desde tu cuenta vinculada.
                         </p>
                         {clerkHabilitado && (
@@ -946,7 +946,7 @@ export function ModalPerfilCuenta({
                                 abrirPerfilUsuarioClerk();
                               }}
                             >
-                              Gestionar en Google / Clerk
+                              Gestionar cuenta en Clerk
                             </button>
                           </div>
                         )}

@@ -3,8 +3,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { SignIn } from "@clerk/nextjs";
+import { useRouter, useSearchParams } from "next/navigation";
+import { SignIn, SignUp } from "@clerk/nextjs";
 import {
   IconoUsuario,
   IconoCandado,
@@ -13,6 +13,7 @@ import {
   IconoAlerta,
   IconoEscudo,
 } from "@/componentes/comunes/Iconos";
+import { EscudoMarcaColiseo } from "@/componentes/comunes/EscudoMarcaColiseo";
 import {
   obtenerRutaPorRol,
   useAutenticacion,
@@ -32,7 +33,7 @@ interface TarjetaInicioSesionPropiedades {
   rutaRedireccion?: string;
 }
 
-type VistaFormulario = "unificado" | "personal" | "recuperacion";
+type VistaFormulario = "ingresar" | "crear" | "personal" | "recuperacion";
 
 interface DatosRegistroGooglePendiente {
   correo: string | null;
@@ -79,8 +80,6 @@ const APARIENCIA_AUTENTICACION = {
     formFieldAction: "text-xs font-semibold text-[#1b5a87] hover:text-[#0f1e2b]",
     formFieldInput:
       "min-h-11 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0f1e2b]",
-    phoneInputBox:
-      "min-h-11 rounded-xl border border-slate-300 bg-white text-slate-900",
     formButtonPrimary:
       "min-h-11 rounded-xl bg-[#0f1e2b] hover:bg-[#183148] text-sm font-semibold text-white shadow-sm transition normal-case",
     footerAction: "pt-2 justify-center",
@@ -96,6 +95,11 @@ export function TarjetaInicioSesion({
   rutaRedireccion,
 }: TarjetaInicioSesionPropiedades) {
   const router = useRouter();
+  const parametrosBusqueda = useSearchParams();
+  const modoUrl = parametrosBusqueda.get("modo");
+  const coliseoUrlParam = parametrosBusqueda.get("coliseo");
+  const usuarioUrlParam = parametrosBusqueda.get("usuario");
+
   const {
     sesion,
     iniciarSesion,
@@ -112,15 +116,22 @@ export function TarjetaInicioSesion({
     cerrarSesionClerk,
   } = useClerkGallera();
 
-  const [vista, setVista] = useState<VistaFormulario>(() =>
-    clerkHabilitado ? "unificado" : "personal"
-  );
+  const [vistaManual, setVistaManual] = useState<VistaFormulario | null>(null);
+
+  const vistaPorUrl: VistaFormulario =
+    !clerkHabilitado || usuarioUrlParam || coliseoUrlParam
+      ? "personal"
+      : modoUrl === "crear"
+        ? "crear"
+        : "ingresar";
+
+  const vista: VistaFormulario = vistaManual ?? vistaPorUrl;
 
   // Estados de ingreso con cuenta operativa del coliseo (detección automática sin código)
-  const [codigoColiseoUrl, setCodigoColiseoUrl] = useState<string | undefined>(
-    undefined
+  const codigoColiseoUrl = coliseoUrlParam?.trim().toUpperCase() || undefined;
+  const [identificadorPersonal, setIdentificadorPersonal] = useState(
+    () => usuarioUrlParam?.trim() ?? ""
   );
-  const [identificadorPersonal, setIdentificadorPersonal] = useState("");
   const [clave, setClave] = useState("");
   const [mostrarClave, setMostrarClave] = useState(false);
   const [recordarSesion, setRecordarSesion] = useState(true);
@@ -166,40 +177,26 @@ export function TarjetaInicioSesion({
 
   const sincronizacionIntentadaRef = useRef<string | null>(null);
 
-  // Cargar parámetros opcionales de URL y accesos rápidos guardados al iniciar
+  // Sincroniza el cambio de modo cuando se navega entre /login y /login?modo=crear
   useEffect(() => {
     let cancelado = false;
     Promise.resolve().then(() => {
       if (cancelado) return;
+      setVistaManual(null);
+      if (usuarioUrlParam) {
+        setIdentificadorPersonal(usuarioUrlParam.trim());
+      }
       try {
-        if (typeof window !== "undefined") {
-          const params = new URLSearchParams(window.location.search);
-          const coliseoParam = params.get("coliseo");
-          const usuarioParam = params.get("usuario");
-
-          if (coliseoParam) {
-            setCodigoColiseoUrl(coliseoParam.trim().toUpperCase());
-          }
-
-          if (usuarioParam) {
-            setIdentificadorPersonal(usuarioParam.trim());
-          }
-
-          if (usuarioParam || coliseoParam) {
-            setVista("personal");
-          }
-
-          const guardados = obtenerAccesosRapidosGuardados();
-          setAccesosGuardados(guardados);
-        }
+        const guardados = obtenerAccesosRapidosGuardados();
+        setAccesosGuardados(guardados);
       } catch {
-        // Ignorar errores de almacenamiento o lectura de URL
+        // Ignorar errores de almacenamiento
       }
     });
     return () => {
       cancelado = true;
     };
-  }, []);
+  }, [modoUrl, coliseoUrlParam, usuarioUrlParam]);
 
   // Precargar rutas destino para transición inmediata al autenticarse
   useEffect(() => {
@@ -590,7 +587,7 @@ export function TarjetaInicioSesion({
       setRecCodigo("");
       setRecNuevaClave("");
       setRecConfirmarClave("");
-      setVista("personal");
+      setVistaManual("personal");
       setAvisoInformativo(
         resp.mensaje ||
           "Contraseña restablecida correctamente. Ya puedes ingresar."
@@ -629,8 +626,7 @@ export function TarjetaInicioSesion({
             aria-label="COLISEO PRO — Volver a la portada"
           >
             <span className="marca-acceso-emblema" aria-hidden="true">
-              <span>CP</span>
-              <span className="marca-acceso-emblema-acento">PE</span>
+              <EscudoMarcaColiseo className="w-10 h-10" />
             </span>
             <span className="marca-acceso-textos">
               <span className="marca-acceso-titulo">COLISEO PRO</span>
@@ -942,8 +938,8 @@ export function TarjetaInicioSesion({
                 Usar otra cuenta
               </button>
             </form>
-          ) : vista === "unificado" && clerkHabilitado ? (
-            /* VISTA 2 (PRINCIPAL): Un solo formulario fluido tanto para iniciar sesión como para registrarse */
+          ) : (vista === "ingresar" || vista === "crear") && clerkHabilitado ? (
+            /* VISTA 2 (DIRECTA): Iniciar sesión o Crear cuenta según la opción elegida */
             <div>
               {estaAutenticadoClerk ? (
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-center">
@@ -976,15 +972,21 @@ export function TarjetaInicioSesion({
                     </button>
                   </div>
                 </div>
+              ) : vista === "crear" ? (
+                <SignUp
+                  routing="hash"
+                  signInUrl="/login"
+                  fallbackRedirectUrl="/sso-callback?completado=1"
+                  forceRedirectUrl="/sso-callback?completado=1"
+                  appearance={APARIENCIA_AUTENTICACION}
+                />
               ) : (
                 <SignIn
                   routing="hash"
-                  withSignUp
+                  signUpUrl="/login?modo=crear"
                   transferable
                   fallbackRedirectUrl="/sso-callback?completado=1"
                   forceRedirectUrl="/sso-callback?completado=1"
-                  signUpFallbackRedirectUrl="/sso-callback?completado=1"
-                  signUpForceRedirectUrl="/sso-callback?completado=1"
                   appearance={APARIENCIA_AUTENTICACION}
                 />
               )}
@@ -998,7 +1000,7 @@ export function TarjetaInicioSesion({
                   onClick={() => {
                     limpiarMensajes();
                     setColiseosParaElegir(null);
-                    setVista("personal");
+                    setVistaManual("personal");
                   }}
                   className="enlace-alternar-acceso"
                 >
@@ -1109,7 +1111,7 @@ export function TarjetaInicioSesion({
                   type="button"
                   onClick={() => {
                     limpiarMensajes();
-                    setVista("personal");
+                    setVistaManual("personal");
                   }}
                   className="enlace-alternar-acceso"
                 >
@@ -1233,7 +1235,7 @@ export function TarjetaInicioSesion({
                       onClick={() => {
                         limpiarMensajes();
                         setRecUsuario(identificadorPersonal);
-                        setVista("recuperacion");
+                        setVistaManual("recuperacion");
                       }}
                       className="text-xs font-semibold text-[#1b5a87] hover:text-[#0f1e2b] transition cursor-pointer"
                     >
@@ -1316,11 +1318,11 @@ export function TarjetaInicioSesion({
                     onClick={() => {
                       limpiarMensajes();
                       setColiseosParaElegir(null);
-                      setVista("unificado");
+                      setVistaManual("ingresar");
                     }}
                     className="enlace-alternar-acceso"
                   >
-                    ← Ingresar o registrarme con correo / Google
+                    ← Iniciar sesión o crear cuenta con correo, Google o GitHub
                   </button>
                 </div>
               )}

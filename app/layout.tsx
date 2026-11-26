@@ -37,6 +37,13 @@ export const metadata: Metadata = {
   title: "COLISEO PRO | Gestión Gallera y Transmisión en Vivo",
   description:
     "Plataforma peruana de gestión integral para coliseos galleros: eventos en vivo, inscripción y balanza, cotejo inteligente, consola de ruedo, pantalla TV pública y tesorería auditable.",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "any" },
+    ],
+    shortcut: "/icon.svg",
+  },
 };
 
 export default function RootLayout({

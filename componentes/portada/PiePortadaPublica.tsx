@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { EscudoMarcaColiseo } from "@/componentes/comunes/EscudoMarcaColiseo";
 
 export function PiePortadaPublica() {
   const anioActual = new Date().getFullYear();
@@ -31,8 +32,7 @@ export function PiePortadaPublica() {
             <div className="portada-footer-col">
               <div className="portada-marca" style={{ marginBottom: 14 }}>
                 <span className="portada-emblema" aria-hidden="true">
-                  <span>CP</span>
-                  <span className="portada-emblema-acento">PE</span>
+                  <EscudoMarcaColiseo className="w-11 h-11" />
                 </span>
                 <span className="portada-marca-texto">
                   <span className="portada-marca-nombre">COLISEO PRO</span>
