@@ -1137,7 +1137,8 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
                     </div>
                   </div>
                 ) : (
-                  <div className="pgob-blindaje-grid">
+                  <div className="pgob-blindaje-scroll">
+                    <div className="pgob-blindaje-grid">
                     {/* IZQUIERDA: ESTADO DE PERMISOS + ACCIÓN DIRECTA */}
                     <div
                       className={`pgob-blindaje-form ${
@@ -1321,6 +1322,7 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
                         )}
                       </div>
                     </aside>
+                    </div>
                   </div>
                 )}
               </div>
@@ -1522,6 +1524,11 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
 
       <style>{`
         .pgob-shell {
+          --pgob-alto-cabecera: 36px;
+          --pgob-alto-fila: 48px;
+          --pgob-alto-caja: calc(
+            var(--pgob-alto-cabecera) + 6 * var(--pgob-alto-fila) + 2px
+          );
           --pgob-bg: #ffffff;
           --pgob-surface: #f8fafc;
           --pgob-hover: #f1f5f9;
@@ -1546,8 +1553,8 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
           gap: 12px;
           width: 100%;
           min-width: 0;
-          height: calc(100dvh - 108px);
-          overflow: hidden;
+          height: auto;
+          overflow: visible;
           color: var(--pgob-text);
         }
 
@@ -1570,13 +1577,6 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
           --pgob-alert-border: rgba(239, 68, 68, 0.3);
           --pgob-highlight: rgba(214, 181, 121, 0.3);
           --pgob-scroll: #333947;
-        }
-
-        @media (min-width: 640px) {
-          html,
-          body {
-            overflow: hidden;
-          }
         }
 
         .pgob-shell *,
@@ -1658,7 +1658,7 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
 
         /* PANEL PRINCIPAL */
         .pgob-workspace {
-          flex: 1;
+          flex: 0 0 auto;
           min-height: 0;
           display: flex;
           flex-direction: column;
@@ -1867,27 +1867,24 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
 
         /* CUERPO */
         .pgob-body {
-          flex: 1;
-          min-height: 0;
           padding: 12px 16px;
           display: flex;
           flex-direction: column;
         }
         .pgob-pane {
-          flex: 1;
-          min-height: 0;
           display: flex;
           flex-direction: column;
           gap: 12px;
         }
         .pgob-pane-center {
-          justify-content: center;
+          justify-content: flex-start;
         }
 
-        /* TABLAS */
+        /* TABLAS: caja fija de 6 filas con desplazamiento interno */
         .pgob-tabla-wrap {
-          flex: 1;
-          min-height: 0;
+          width: 100%;
+          height: var(--pgob-alto-caja);
+          max-height: var(--pgob-alto-caja);
           overflow-y: auto;
           overflow-x: auto;
           border: 1px solid var(--pgob-border);
@@ -1895,6 +1892,20 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
           background: var(--pgob-bg);
           scrollbar-width: thin;
           scrollbar-color: var(--pgob-scroll) transparent;
+        }
+        .pgob-tabla-wrap::-webkit-scrollbar,
+        .pgob-blindaje-scroll::-webkit-scrollbar {
+          width: 6px;
+          height: 6px;
+        }
+        .pgob-tabla-wrap::-webkit-scrollbar-track,
+        .pgob-blindaje-scroll::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .pgob-tabla-wrap::-webkit-scrollbar-thumb,
+        .pgob-blindaje-scroll::-webkit-scrollbar-thumb {
+          background: var(--pgob-scroll);
+          border-radius: 999px;
         }
         .pgob-tabla {
           width: 100%;
@@ -1906,10 +1917,12 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
           position: sticky;
           top: 0;
           z-index: 1;
-          padding: 9px 12px;
+          height: var(--pgob-alto-cabecera);
+          padding: 0 12px;
           text-align: left;
           font-size: 10.5px;
           font-weight: 600;
+          line-height: 1.2;
           text-transform: uppercase;
           letter-spacing: 0.04em;
           color: var(--pgob-muted);
@@ -1918,7 +1931,9 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
           white-space: nowrap;
         }
         .pgob-tabla tbody td {
-          padding: 8px 12px;
+          height: var(--pgob-alto-fila);
+          padding: 6px 12px;
+          line-height: 1.25;
           border-bottom: 1px solid var(--pgob-border);
           vertical-align: middle;
           white-space: nowrap;
@@ -1928,9 +1943,6 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
         }
         .pgob-tabla tbody tr.is-frozen-row {
           background: var(--pgob-alert-bg);
-        }
-        .pgob-tabla tbody tr:last-child td {
-          border-bottom: 0;
         }
         .pgob-der {
           text-align: right !important;
@@ -2041,22 +2053,32 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
           cursor: not-allowed;
         }
 
-        /* BLINDAJE FUNCIONAL Y CLARO */
+        /* BLINDAJE FUNCIONAL Y CLARO: misma caja fija de 6 filas con scroll interno */
+        .pgob-blindaje-scroll {
+          width: 100%;
+          height: var(--pgob-alto-caja);
+          max-height: var(--pgob-alto-caja);
+          overflow-y: auto;
+          overflow-x: hidden;
+          padding-right: 2px;
+          scrollbar-width: thin;
+          scrollbar-color: var(--pgob-scroll) transparent;
+        }
         .pgob-blindaje-grid {
           display: grid;
           grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-          gap: 14px;
+          gap: 12px;
           align-items: stretch;
         }
         .pgob-blindaje-form {
-          padding: 16px 18px;
+          padding: 13px 16px;
           border-radius: 10px;
           border: 1px solid var(--pgob-border);
           background: var(--pgob-surface);
           display: flex;
           flex-direction: column;
           justify-content: space-between;
-          gap: 12px;
+          gap: 10px;
         }
         .pgob-blindaje-form.is-shielded {
           border-color: var(--pgob-alert-border);
@@ -2231,14 +2253,14 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
 
         /* TARJETA DERECHA: VALORES REALES PROTEGIDOS */
         .pgob-blindaje-info {
-          padding: 16px 18px;
+          padding: 13px 16px;
           border-radius: 10px;
           border: 1px solid var(--pgob-border);
           background: var(--pgob-bg);
           display: flex;
           flex-direction: column;
           justify-content: space-between;
-          gap: 10px;
+          gap: 8px;
         }
         .pgob-info-head h3 {
           margin: 0;
@@ -2320,7 +2342,7 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
         }
 
         .pgob-vacio {
-          flex: 1;
+          height: var(--pgob-alto-caja);
           display: grid;
           place-items: center;
           padding: 28px 16px;

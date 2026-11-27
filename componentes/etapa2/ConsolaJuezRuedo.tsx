@@ -64,26 +64,16 @@ interface PropiedadesConsolaJuez {
   ) => Promise<void>;
 }
 
-type ConfirmacionPendiente =
+type SolicitudDictamenDirecto =
   | {
       tipo: "Victoria";
       esquina: "Roja" | "Azul";
       motivo: "Nocaut" | "Abandono";
       previoAlInicio: boolean;
-      notaOpcional: string;
     }
   | {
       tipo: "Tablas";
     };
-
-const ETIQUETAS_MOTIVO_FIN: Record<string, string> = {
-  Pendiente: "Pendiente",
-  LimiteTiempo: "Límite de tiempo",
-  Nocaut: "Nocaut",
-  Abandono: "Abandono / Huida",
-  Descalificacion: "Descalificación reglamentaria",
-  PactoFinalizado: "Pacto finalizado",
-};
 
 const OPCIONES_MINUTOS_RELOJ = [3, 5, 6, 8, 10, 12, 15, 20, 25, 30, 45, 60];
 
@@ -112,21 +102,6 @@ function formatearSolesPeru(monto: number): string {
 function formatearPesoGramos(peso?: number): string {
   if (typeof peso !== "number" || Number.isNaN(peso)) return "Sin peso";
   return `${new Intl.NumberFormat("es-PE", { maximumFractionDigits: 2 }).format(peso)} g`;
-}
-
-function formatearFechaHoraLima(fechaIso?: string): string | null {
-  if (!fechaIso) return null;
-  const fecha = new Date(fechaIso);
-  if (Number.isNaN(fecha.getTime())) return null;
-  return new Intl.DateTimeFormat("es-PE", {
-    timeZone: "America/Lima",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(fecha);
 }
 
 interface PropiedadesFichaEsquina {
@@ -253,8 +228,6 @@ export function ConsolaJuezRuedo({
     "Roja" | "Azul" | "Doble"
   >("Roja");
   const [motivoDescalificacion, setMotivoDescalificacion] = useState("");
-  const [confirmacionPendiente, setConfirmacionPendiente] =
-    useState<ConfirmacionPendiente | null>(null);
   const [guardandoFallo, setGuardandoFallo] = useState(false);
   const [guardandoReloj, setGuardandoReloj] = useState(false);
   const [guardandoTiempo, setGuardandoTiempo] = useState(false);
@@ -400,7 +373,6 @@ export function ConsolaJuezRuedo({
   const [idPeleaPrevia, setIdPeleaPrevia] = useState(pelea?.id);
   if (pelea?.id !== idPeleaPrevia) {
     setIdPeleaPrevia(pelea?.id);
-    setConfirmacionPendiente(null);
     setErrorReloj(null);
     setErrorDictamen(null);
     setModalDescalificar(false);
@@ -617,7 +589,6 @@ export function ConsolaJuezRuedo({
     if (bloqueoTiempo) return;
     setGuardandoTiempo(true);
     setErrorReloj(null);
-    setConfirmacionPendiente(null);
     try {
       await alConfigurarTiempo(pelea.id, {
         ...datos,
@@ -637,7 +608,6 @@ export function ConsolaJuezRuedo({
 
   const abrirModalDescalificacion = () => {
     setErrorDictamen(null);
-    setConfirmacionPendiente(null);
     setEsquinaDescalificada("Roja");
     setMotivoDescalificacion("");
     setModalDescalificar(true);
@@ -647,7 +617,6 @@ export function ConsolaJuezRuedo({
     if (soloLectura) return;
     setGuardandoReloj(true);
     setErrorReloj(null);
-    setConfirmacionPendiente(null);
     try {
       await alActualizarReloj(
         pelea.id,
@@ -686,13 +655,15 @@ export function ConsolaJuezRuedo({
     }
   };
 
-  const ejecutarDictamenConfirmado = async () => {
-    if (!confirmacionPendiente || soloLectura) return;
+  const registrarDictamenDirecto = async (
+    solicitud: SolicitudDictamenDirecto
+  ) => {
+    if (soloLectura || guardandoFallo || finalizada) return;
     setGuardandoFallo(true);
     setErrorDictamen(null);
 
     try {
-      if (confirmacionPendiente.tipo === "Tablas") {
+      if (solicitud.tipo === "Tablas") {
         const nota = esPactadaLibre
           ? "Desafío Libre Extra-Torneo: Empate oficial al límite reglamentario."
           : "Combate Oficial: Empate en tablas al límite reglamentario.";
@@ -705,21 +676,17 @@ export function ConsolaJuezRuedo({
           versionRegistro: pelea.versionRegistro,
         });
       } else {
-        const { esquina, motivo, notaOpcional, previoAlInicio } =
-          confirmacionPendiente;
+        const { esquina, motivo, previoAlInicio } = solicitud;
         const resultado = esquina === "Roja" ? "VictoriaRoja" : "VictoriaAzul";
         const galloGanadorId =
           esquina === "Roja" ? pelea.galloRojoId : pelea.galloAzulId;
-        const notaLimpia = notaOpcional.trim();
         const prefijo = esPactadaLibre
           ? "Desafío Libre Extra-Torneo"
           : "Combate Oficial";
         const detalleTiempo = previoAlInicio
           ? " previo al inicio del reloj"
           : "";
-        const notaFinal = notaLimpia
-          ? `${prefijo}: ${motivo}${detalleTiempo}. ${notaLimpia}`
-          : `${prefijo}: Fallo emitido en ruedo por ${motivo}${detalleTiempo}.`;
+        const notaFinal = `${prefijo}: Fallo emitido en ruedo por ${motivo}${detalleTiempo}.`;
 
         await alRegistrarDictamen(pelea.id, {
           resultado,
@@ -730,7 +697,6 @@ export function ConsolaJuezRuedo({
           versionRegistro: pelea.versionRegistro,
         });
       }
-      setConfirmacionPendiente(null);
     } catch (err: unknown) {
       setErrorDictamen(
         err instanceof Error ? err.message : "No se pudo registrar el dictamen."
@@ -787,7 +753,11 @@ export function ConsolaJuezRuedo({
   };
 
   const estadoVisualTexto = finalizada
-    ? `Cerrado · ${tiempoFormateado}`
+    ? pelea.resultado === "Tablas"
+      ? `Tablas · ${tiempoFormateado}`
+      : pelea.resultado === "DobleDescalificacion"
+        ? `Doble descalif. · ${tiempoFormateado}`
+        : `Cerrado · ${tiempoFormateado}`
     : limiteCumplido
       ? "Límite cumplido"
       : corriendo
@@ -802,11 +772,9 @@ export function ConsolaJuezRuedo({
   const ganadorAzul =
     pelea.resultado === "VictoriaAzul" ||
     pelea.resultado === "DescalificacionRoja";
-  const fechaDictamenFormateada = formatearFechaHoraLima(
-    pelea.fechaDictamen || pelea.fechaFinalizacion
-  );
-  const motivoLegible =
-    ETIQUETAS_MOTIVO_FIN[pelea.motivoFin] || pelea.motivoFin;
+  const mostrarSiguienteCombate =
+    finalizada && Boolean(siguientePeleaPendiente && alSeleccionarPelea);
+  const mostrarZonaDictamen = !finalizada || mostrarSiguienteCombate;
 
   const colorBarraProgreso = limiteCumplido
     ? "#ef4444"
@@ -925,6 +893,9 @@ export function ConsolaJuezRuedo({
           overflow: hidden;
           box-sizing: border-box;
         }
+        .cj-panel-inferior.cj-panel-sin-dictamen {
+          grid-template-rows: auto minmax(0, 1fr);
+        }
         .cj-reloj-fila {
           display: flex;
           flex-direction: column;
@@ -1003,23 +974,6 @@ export function ConsolaJuezRuedo({
           margin: 0 auto;
           max-width: 520px;
         }
-        .cj-confirmacion-overlay {
-          position: absolute;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          z-index: 25;
-          display: flex;
-          flex-direction: row;
-          align-items: center;
-          justify-content: space-between;
-          gap: 0.75rem;
-          border-radius: 0.9rem;
-          padding: 0.8rem 1rem;
-          max-height: 100%;
-          overflow-y: auto;
-          backdrop-filter: blur(8px);
-        }
 
         /* Adaptación automática cuando el alto permitido es compacto */
         .cj-boceto-raiz[data-compacto-h="1"] .cj-esquina-duenio {
@@ -1048,10 +1002,6 @@ export function ConsolaJuezRuedo({
         }
         .cj-boceto-raiz[data-compacto-w="1"] .cj-ficha-datos {
           grid-template-columns: 1fr;
-        }
-        .cj-boceto-raiz[data-compacto-w="1"] .cj-confirmacion-overlay {
-          flex-direction: column;
-          align-items: stretch;
         }
       `}</style>
 
@@ -1093,7 +1043,11 @@ export function ConsolaJuezRuedo({
       </section>
 
       {/* PANEL INFERIOR: CONTROL DE RELOJ + 3 BLOQUES DE DICTAMEN */}
-      <section className="cj-panel-inferior ruedo-cronometro-caja bg-zinc-950/90">
+      <section
+        className={`cj-panel-inferior ruedo-cronometro-caja bg-zinc-950/90${
+          mostrarZonaDictamen ? "" : " cj-panel-sin-dictamen"
+        }`}
+      >
         {/* Fila 1: Cabecera del combate */}
         <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-zinc-800/90 min-w-0">
           <div className="min-w-0 flex items-center gap-2 overflow-hidden">
@@ -1386,309 +1340,149 @@ export function ConsolaJuezRuedo({
           )}
         </div>
 
-        {/* Fila 3: 3 cajas horizontales de dictamen */}
-        <div className="cj-dictamen-zona">
-          {!finalizada ? (
-            <div className="cj-dictamen-grid">
-              {/* Caja 1: Esquina Roja */}
-              <div className="cj-caja-dictamen ruedo-esquina-roja bg-red-950/20 border border-red-900/55 rounded-2xl flex flex-col">
-                <span className="cj-caja-titulo font-bold uppercase tracking-wider text-red-400 truncate">
-                  Roja · {galponRoja}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setErrorDictamen(null);
-                    setConfirmacionPendiente({
-                      tipo: "Victoria",
-                      esquina: "Roja",
-                      motivo: "Nocaut",
-                      previoAlInicio: false,
-                      notaOpcional: "",
-                    });
-                  }}
-                  disabled={bloqueoOperacion || sinIniciar}
-                  className="cj-btn-principal rounded-xl bg-red-600 hover:bg-red-500 active:scale-[0.99] text-white font-extrabold uppercase tracking-wide transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 truncate"
-                >
-                  <span className="cj-solo-amplio">Victoria Roja (Nocaut)</span>
-                  <span className="cj-solo-corto">Roja · KO</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setErrorDictamen(null);
-                    setConfirmacionPendiente({
-                      tipo: "Victoria",
-                      esquina: "Roja",
-                      motivo: "Abandono",
-                      previoAlInicio: sinIniciar && segundosEfectivos === 0,
-                      notaOpcional: "",
-                    });
-                  }}
-                  disabled={bloqueoOperacion}
-                  className="cj-btn-secundario rounded-xl border border-red-800/55 bg-red-950/50 hover:bg-red-900/50 text-red-100 font-bold uppercase transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 truncate"
-                >
-                  <span className="cj-solo-amplio">
-                    {sinIniciar
-                      ? "Roja (Abandono previo)"
-                      : "Victoria Roja (Abandono)"}
+        {/* Fila 3: 3 cajas horizontales de dictamen o acceso al siguiente combate */}
+        {mostrarZonaDictamen && (
+          <div className="cj-dictamen-zona">
+            {!finalizada ? (
+              <div className="cj-dictamen-grid">
+                {/* Caja 1: Esquina Roja */}
+                <div className="cj-caja-dictamen ruedo-esquina-roja bg-red-950/20 border border-red-900/55 rounded-2xl flex flex-col">
+                  <span className="cj-caja-titulo font-bold uppercase tracking-wider text-red-400 truncate">
+                    Roja · {galponRoja}
                   </span>
-                  <span className="cj-solo-corto">Abandono</span>
-                </button>
-              </div>
-
-              {/* Caja 2: Neutral / Sanción */}
-              <div className="cj-caja-dictamen ruedo-panel-interno bg-zinc-900/80 border border-zinc-700/80 rounded-2xl flex flex-col justify-center">
-                <span className="cj-caja-titulo font-bold uppercase tracking-wider text-zinc-400 text-center truncate">
-                  <span className="cj-solo-amplio">Neutral / Sanción</span>
-                  <span className="cj-solo-corto">Neutral</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setErrorDictamen(null);
-                    setConfirmacionPendiente({ tipo: "Tablas" });
-                  }}
-                  disabled={bloqueoOperacion || esModoLibre || !limiteCumplido}
-                  title={
-                    esModoLibre
-                      ? "No disponible en modo tiempo libre (hasta ganador)"
-                      : undefined
-                  }
-                  className="cj-btn-principal rounded-xl bg-zinc-700 hover:bg-zinc-600 active:scale-[0.99] text-white font-extrabold uppercase tracking-wide transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 truncate"
-                >
-                  <span className="cj-solo-amplio">
-                    {esModoLibre
-                      ? "Tablas (No aplica · Libre)"
-                      : "Tablas (Límite tiempo)"}
-                  </span>
-                  <span className="cj-solo-corto">Tablas</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={abrirModalDescalificacion}
-                  disabled={bloqueoOperacion}
-                  className="cj-btn-secundario rounded-xl border border-zinc-700/80 bg-zinc-950 hover:bg-zinc-800 text-zinc-200 font-bold uppercase flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 truncate"
-                >
-                  <IconoAlerta className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="cj-solo-amplio truncate">
-                    Descalificación / W.O.
-                  </span>
-                  <span className="cj-solo-corto truncate">Descalif.</span>
-                </button>
-              </div>
-
-              {/* Caja 3: Esquina Azul */}
-              <div className="cj-caja-dictamen ruedo-esquina-azul bg-blue-950/20 border border-blue-900/55 rounded-2xl flex flex-col">
-                <span className="cj-caja-titulo font-bold uppercase tracking-wider text-blue-400 truncate">
-                  Azul · {galponAzul}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setErrorDictamen(null);
-                    setConfirmacionPendiente({
-                      tipo: "Victoria",
-                      esquina: "Azul",
-                      motivo: "Nocaut",
-                      previoAlInicio: false,
-                      notaOpcional: "",
-                    });
-                  }}
-                  disabled={bloqueoOperacion || sinIniciar}
-                  className="cj-btn-principal rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-[0.99] text-white font-extrabold uppercase tracking-wide transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 truncate"
-                >
-                  <span className="cj-solo-amplio">Victoria Azul (Nocaut)</span>
-                  <span className="cj-solo-corto">Azul · KO</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setErrorDictamen(null);
-                    setConfirmacionPendiente({
-                      tipo: "Victoria",
-                      esquina: "Azul",
-                      motivo: "Abandono",
-                      previoAlInicio: sinIniciar && segundosEfectivos === 0,
-                      notaOpcional: "",
-                    });
-                  }}
-                  disabled={bloqueoOperacion}
-                  className="cj-btn-secundario rounded-xl border border-blue-800/55 bg-blue-950/50 hover:bg-blue-900/50 text-blue-100 font-bold uppercase transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 truncate"
-                >
-                  <span className="cj-solo-amplio">
-                    {sinIniciar
-                      ? "Azul (Abandono previo)"
-                      : "Victoria Azul (Abandono)"}
-                  </span>
-                  <span className="cj-solo-corto">Abandono</span>
-                </button>
-              </div>
-            </div>
-          ) : (
-            /* Resumen del fallo registrado */
-            <div className="ruedo-panel-interno p-3 rounded-2xl bg-zinc-900 border border-emerald-500/35 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
-              <div className="space-y-0.5 min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="ruedo-badge-dictamen px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
-                    Dictamen inapelable
-                  </span>
-                  <span className="text-xs text-zinc-400">
-                    <strong className="text-amber-400 font-mono tabular-nums">
-                      {tiempoFormateado}
-                    </strong>{" "}
-                    · <strong className="text-zinc-200">{motivoLegible}</strong>
-                  </span>
-                </div>
-
-                <h3 className="text-sm font-bold text-white truncate">
-                  {pelea.resultado === "VictoriaRoja"
-                    ? `Victoria Roja (${galponRoja})`
-                    : pelea.resultado === "VictoriaAzul"
-                      ? `Victoria Azul (${galponAzul})`
-                      : pelea.resultado === "Tablas"
-                        ? "Tablas (Empate Oficial)"
-                        : pelea.resultado === "DescalificacionRoja"
-                          ? "Victoria Azul por Descalificación Roja"
-                          : pelea.resultado === "DescalificacionAzul"
-                            ? "Victoria Roja por Descalificación Azul"
-                            : "Doble Descalificación Oficial"}
-                </h3>
-
-                {(pelea.nombreJuezDictamen ||
-                  fechaDictamenFormateada ||
-                  pelea.notasJuez) && (
-                  <p className="cj-solo-amplio m-0 text-[11px] text-zinc-400 truncate">
-                    {pelea.nombreJuezDictamen && (
-                      <>
-                        Juez:{" "}
-                        <strong className="text-zinc-200">
-                          {pelea.nombreJuezDictamen}
-                        </strong>
-                      </>
-                    )}
-                    {pelea.nombreJuezDictamen && fechaDictamenFormateada && " · "}
-                    {fechaDictamenFormateada}
-                    {pelea.notasJuez && (
-                      <span className="italic">
-                        {pelea.nombreJuezDictamen || fechaDictamenFormateada
-                          ? " · "
-                          : ""}
-                        &quot;{pelea.notasJuez}&quot;
-                      </span>
-                    )}
-                  </p>
-                )}
-              </div>
-
-              {siguientePeleaPendiente && alSeleccionarPelea && (
-                <button
-                  type="button"
-                  onClick={() => alSeleccionarPelea(siguientePeleaPendiente)}
-                  className="shrink-0 h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold uppercase tracking-wide transition cursor-pointer"
-                >
-                  Siguiente (#{siguientePeleaPendiente.numeroPelea})
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Confirmación de 2 toques superpuesta sobre la base del panel inferior */}
-        {confirmacionPendiente && !finalizada && (
-          <div
-            role="region"
-            aria-label="Confirmación de dictamen"
-            className="cj-confirmacion-overlay border-2 border-amber-500/80 bg-zinc-950/95 shadow-2xl"
-          >
-            <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
-              <p className="m-0 text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
-                <IconoAlerta className="w-4 h-4 text-amber-400 shrink-0" />
-                {confirmacionPendiente.tipo === "Tablas" ? (
-                  <span>
-                    Confirmar Tablas ·{" "}
-                    <span className="font-mono text-amber-300 tabular-nums">
-                      {tiempoFormateado}
-                    </span>
-                  </span>
-                ) : (
-                  <span>
-                    Victoria {confirmacionPendiente.esquina} (
-                    {confirmacionPendiente.esquina === "Roja"
-                      ? galponRoja
-                      : galponAzul}
-                    ) · {ETIQUETAS_MOTIVO_FIN[confirmacionPendiente.motivo]}{" "}
-                    <span className="font-mono text-amber-300 tabular-nums">
-                      {tiempoFormateado}
-                    </span>
-                  </span>
-                )}
-              </p>
-
-              {confirmacionPendiente.tipo === "Victoria" && (
-                <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[180px]">
-                  {!confirmacionPendiente.previoAlInicio && (
-                    <div className="inline-flex rounded-lg bg-zinc-900 p-0.5 border border-zinc-700">
-                      {(["Nocaut", "Abandono"] as const).map((motivoOpt) => (
-                        <button
-                          key={motivoOpt}
-                          type="button"
-                          onClick={() =>
-                            setConfirmacionPendiente({
-                              ...confirmacionPendiente,
-                              motivo: motivoOpt,
-                            })
-                          }
-                          className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
-                            confirmacionPendiente.motivo === motivoOpt
-                              ? "bg-amber-500 text-zinc-950"
-                              : "text-zinc-300 hover:text-white"
-                          }`}
-                        >
-                          {motivoOpt}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <input
-                    type="text"
-                    maxLength={250}
-                    value={confirmacionPendiente.notaOpcional}
-                    onChange={(e) =>
-                      setConfirmacionPendiente({
-                        ...confirmacionPendiente,
-                        notaOpcional: e.target.value,
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void registrarDictamenDirecto({
+                        tipo: "Victoria",
+                        esquina: "Roja",
+                        motivo: "Nocaut",
+                        previoAlInicio: false,
                       })
                     }
-                    placeholder={
-                      confirmacionPendiente.previoAlInicio
-                        ? "Observación (ej. Retiro antes de suelta)"
-                        : "Nota breve opcional"
+                    disabled={bloqueoOperacion || sinIniciar}
+                    className="cj-btn-principal rounded-xl bg-red-600 hover:bg-red-500 active:scale-[0.99] text-white font-extrabold uppercase tracking-wide transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 truncate"
+                  >
+                    <span className="cj-solo-amplio">Victoria Roja (Nocaut)</span>
+                    <span className="cj-solo-corto">Roja · KO</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void registrarDictamenDirecto({
+                        tipo: "Victoria",
+                        esquina: "Roja",
+                        motivo: "Abandono",
+                        previoAlInicio: sinIniciar && segundosEfectivos === 0,
+                      })
                     }
-                    className="flex-1 min-w-[140px] px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-400"
-                  />
+                    disabled={bloqueoOperacion}
+                    className="cj-btn-secundario rounded-xl border border-red-800/55 bg-red-950/50 hover:bg-red-900/50 text-red-100 font-bold uppercase transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 truncate"
+                  >
+                    <span className="cj-solo-amplio">
+                      {sinIniciar
+                        ? "Roja (Abandono previo)"
+                        : "Victoria Roja (Abandono)"}
+                    </span>
+                    <span className="cj-solo-corto">Abandono</span>
+                  </button>
                 </div>
-              )}
-            </div>
 
-            <div className="flex items-center justify-end gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setConfirmacionPendiente(null)}
-                disabled={guardandoFallo}
-                className="h-9 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold cursor-pointer disabled:opacity-50"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={() => void ejecutarDictamenConfirmado()}
-                disabled={guardandoFallo || soloLectura}
-                className="h-9 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold uppercase tracking-wide cursor-pointer disabled:opacity-50"
-              >
-                {guardandoFallo ? "Guardando..." : "Confirmar fallo"}
-              </button>
-            </div>
+                {/* Caja 2: Neutral / Sanción */}
+                <div className="cj-caja-dictamen ruedo-panel-interno bg-zinc-900/80 border border-zinc-700/80 rounded-2xl flex flex-col justify-center">
+                  <span className="cj-caja-titulo font-bold uppercase tracking-wider text-zinc-400 text-center truncate">
+                    <span className="cj-solo-amplio">Neutral / Sanción</span>
+                    <span className="cj-solo-corto">Neutral</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void registrarDictamenDirecto({ tipo: "Tablas" })}
+                    disabled={bloqueoOperacion || esModoLibre || !limiteCumplido}
+                    title={
+                      esModoLibre
+                        ? "No disponible en modo tiempo libre (hasta ganador)"
+                        : undefined
+                    }
+                    className="cj-btn-principal rounded-xl bg-zinc-700 hover:bg-zinc-600 active:scale-[0.99] text-white font-extrabold uppercase tracking-wide transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 truncate"
+                  >
+                    <span className="cj-solo-amplio">
+                      {esModoLibre
+                        ? "Tablas (No aplica · Libre)"
+                        : "Tablas (Límite tiempo)"}
+                    </span>
+                    <span className="cj-solo-corto">Tablas</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={abrirModalDescalificacion}
+                    disabled={bloqueoOperacion}
+                    className="cj-btn-secundario rounded-xl border border-zinc-700/80 bg-zinc-950 hover:bg-zinc-800 text-zinc-200 font-bold uppercase flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 truncate"
+                  >
+                    <IconoAlerta className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span className="cj-solo-amplio truncate">
+                      Descalificación / W.O.
+                    </span>
+                    <span className="cj-solo-corto truncate">Descalif.</span>
+                  </button>
+                </div>
+
+                {/* Caja 3: Esquina Azul */}
+                <div className="cj-caja-dictamen ruedo-esquina-azul bg-blue-950/20 border border-blue-900/55 rounded-2xl flex flex-col">
+                  <span className="cj-caja-titulo font-bold uppercase tracking-wider text-blue-400 truncate">
+                    Azul · {galponAzul}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void registrarDictamenDirecto({
+                        tipo: "Victoria",
+                        esquina: "Azul",
+                        motivo: "Nocaut",
+                        previoAlInicio: false,
+                      })
+                    }
+                    disabled={bloqueoOperacion || sinIniciar}
+                    className="cj-btn-principal rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-[0.99] text-white font-extrabold uppercase tracking-wide transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 truncate"
+                  >
+                    <span className="cj-solo-amplio">Victoria Azul (Nocaut)</span>
+                    <span className="cj-solo-corto">Azul · KO</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void registrarDictamenDirecto({
+                        tipo: "Victoria",
+                        esquina: "Azul",
+                        motivo: "Abandono",
+                        previoAlInicio: sinIniciar && segundosEfectivos === 0,
+                      })
+                    }
+                    disabled={bloqueoOperacion}
+                    className="cj-btn-secundario rounded-xl border border-blue-800/55 bg-blue-950/50 hover:bg-blue-900/50 text-blue-100 font-bold uppercase transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 truncate"
+                  >
+                    <span className="cj-solo-amplio">
+                      {sinIniciar
+                        ? "Azul (Abandono previo)"
+                        : "Victoria Azul (Abandono)"}
+                    </span>
+                    <span className="cj-solo-corto">Abandono</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              siguientePeleaPendiente &&
+              alSeleccionarPelea && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => alSeleccionarPelea(siguientePeleaPendiente)}
+                    className="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold uppercase tracking-wide transition cursor-pointer"
+                  >
+                    Siguiente (#{siguientePeleaPendiente.numeroPelea})
+                  </button>
+                </div>
+              )
+            )}
           </div>
         )}
       </section>

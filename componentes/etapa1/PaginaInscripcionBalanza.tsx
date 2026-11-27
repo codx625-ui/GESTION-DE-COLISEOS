@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEvento } from "@/contexto/EventoContexto";
 import { EsqueletoCarga } from "@/componentes/comunes/EsqueletoCarga";
 import { useAutenticacion } from "@/contexto/AutenticacionContexto";
@@ -9,17 +9,29 @@ import {
   ElegibilidadGallo,
   EstadoSanitarioGallo,
   GalloCombate,
-  PeticionRegistrarGalpon,
   Galpon,
+  MetodoPagoInscripcion,
+  PagoInscripcion,
+  PeticionPagoInicialInscripcion,
+  ResumenPagosInscripcion,
 } from "@/types/gallera";
 import { InscripcionExpress } from "@/componentes/etapa1/InscripcionExpress";
 import { PesajeFiltroSanitario } from "@/componentes/etapa1/PesajeFiltroSanitario";
-import { BorradorDuenio } from "@/componentes/etapa1/utilidadesInscripcion";
+import { PagosInscripcion } from "@/componentes/etapa1/PagosInscripcion";
+import {
+  ContextoTicketInscripcion,
+  ModalTicketInscripcion,
+} from "@/componentes/etapa1/ModalTicketInscripcion";
+import {
+  BorradorDuenio,
+  BorradorPrimerGallo,
+  formatearSolesInscripcion,
+} from "@/componentes/etapa1/utilidadesInscripcion";
 import { ProtectorRuta } from "@/componentes/comunes/ProtectorRuta";
 import { useRefrescoSupervision } from "@/servicios/useRefrescoSupervision";
 import { useSincronizarMensajeCabecera } from "@/contexto/MensajesCabeceraContexto";
 
-type VistaRegistro = "inscripcion" | "balanza";
+type VistaRegistro = "inscripcion" | "balanza" | "pagos";
 
 const CLAVE_ESTADO_INSCRIPCION_BALANZA = "gallera_estado_inscripcion_balanza_v1";
 
@@ -27,7 +39,9 @@ interface EstadoPersistidoInscripcionBalanza {
   eventoId: number | null;
   vista: VistaRegistro;
   galponPreseleccionadaId: number | null;
+  galponPreseleccionadaPagoId: number | null;
   borradorDuenio: BorradorDuenio | null;
+  borradorPrimerGallo: BorradorPrimerGallo | null;
 }
 
 interface PropiedadesPaginaInscripcionBalanza {
@@ -62,11 +76,14 @@ function ContenidoPaginaInscripcionBalanza({
   const [elegibilidadGallos, setElegibilidadGallos] = useState<
     ElegibilidadGallo[]
   >([]);
+  const [resumenPagos, setResumenPagos] =
+    useState<ResumenPagosInscripcion | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [avisoGlobal, setAvisoGlobal] = useState<{
     tipo: "ok" | "error";
     texto: string;
+    accion?: { etiqueta: string; alEjecutar: () => void };
   } | null>(null);
   const [eventoDatosCargadosId, setEventoDatosCargadosId] = useState<
     number | null
@@ -76,11 +93,18 @@ function ContenidoPaginaInscripcionBalanza({
   const [borradorDuenio, setBorradorDuenio] = useState<BorradorDuenio | null>(
     null
   );
+  const [borradorPrimerGallo, setBorradorPrimerGallo] =
+    useState<BorradorPrimerGallo | null>(null);
   const [galponPreseleccionadaId, setGalponPreseleccionadaId] = useState<
     number | null
   >(null);
+  const [galponPreseleccionadaPagoId, setGalponPreseleccionadaPagoId] =
+    useState<number | null>(null);
   const [claveEnfoqueAnillo, setClaveEnfoqueAnillo] = useState(0);
   const [claveReinicioInscripcion, setClaveReinicioInscripcion] = useState(0);
+  const [claveReinicioPesaje, setClaveReinicioPesaje] = useState(0);
+  const [contextoTicket, setContextoTicket] =
+    useState<ContextoTicketInscripcion | null>(null);
 
   const eventoActualId = eventoActual?.id ?? null;
   const referenciaEventoActualId = useRef(eventoActualId);
@@ -89,7 +113,12 @@ function ContenidoPaginaInscripcionBalanza({
     referenciaEventoActualId.current = eventoActualId;
   }, [eventoActualId]);
 
-  // Restaura la pestaña activa, dueño seleccionado o borrador al recargar la página (F5)
+  const pagosRegistrados = useMemo(
+    () => resumenPagos?.pagos ?? [],
+    [resumenPagos]
+  );
+
+  // Restaura la pestaña activa, dueño seleccionado o borradores al recargar la página (F5)
   useEffect(() => {
     if (typeof window === "undefined") return;
     let cancelado = false;
@@ -105,7 +134,8 @@ function ContenidoPaginaInscripcionBalanza({
           ) as Partial<EstadoPersistidoInscripcionBalanza>;
           if (
             parsed.vista === "inscripcion" ||
-            parsed.vista === "balanza"
+            parsed.vista === "balanza" ||
+            parsed.vista === "pagos"
           ) {
             setVista(parsed.vista);
           }
@@ -115,8 +145,23 @@ function ContenidoPaginaInscripcionBalanza({
           ) {
             setGalponPreseleccionadaId(parsed.galponPreseleccionadaId);
           }
-          if (parsed.borradorDuenio && typeof parsed.borradorDuenio === "object") {
+          if (
+            typeof parsed.galponPreseleccionadaPagoId === "number" &&
+            parsed.galponPreseleccionadaPagoId > 0
+          ) {
+            setGalponPreseleccionadaPagoId(parsed.galponPreseleccionadaPagoId);
+          }
+          if (
+            parsed.borradorDuenio &&
+            typeof parsed.borradorDuenio === "object"
+          ) {
             setBorradorDuenio(parsed.borradorDuenio);
+          }
+          if (
+            parsed.borradorPrimerGallo &&
+            typeof parsed.borradorPrimerGallo === "object"
+          ) {
+            setBorradorPrimerGallo(parsed.borradorPrimerGallo);
           }
         }
       } catch {
@@ -138,7 +183,9 @@ function ContenidoPaginaInscripcionBalanza({
         eventoId: eventoActualId,
         vista,
         galponPreseleccionadaId,
+        galponPreseleccionadaPagoId,
         borradorDuenio,
+        borradorPrimerGallo,
       };
       window.sessionStorage.setItem(
         CLAVE_ESTADO_INSCRIPCION_BALANZA,
@@ -152,33 +199,54 @@ function ContenidoPaginaInscripcionBalanza({
     eventoActualId,
     vista,
     galponPreseleccionadaId,
+    galponPreseleccionadaPagoId,
     borradorDuenio,
+    borradorPrimerGallo,
   ]);
 
   const refrescarDatos = useCallback(async (eventoId: number) => {
     try {
-      const [listaGalpones, listaGallos, listaElegibilidad] = await Promise.all([
-        apiGallera.obtenerGalpones(eventoId),
-        apiGallera.obtenerGallos(eventoId),
-        apiGallera
-          .obtenerElegibilidadGallos(eventoId)
-          .catch(() => [] as ElegibilidadGallo[]),
-      ]);
-      if (referenciaEventoActualId.current !== eventoId) return;
+      let advertenciaCarga: string | null = null;
+      const [listaGalpones, listaGallos, listaElegibilidad, datosPagos] =
+        await Promise.all([
+          apiGallera.obtenerGalpones(eventoId),
+          apiGallera.obtenerGallos(eventoId),
+          apiGallera
+            .obtenerElegibilidadGallos(eventoId)
+            .catch(() => {
+              advertenciaCarga =
+                "No se pudo actualizar la elegibilidad completa de los gallos.";
+              return [] as ElegibilidadGallo[];
+            }),
+          apiGallera
+            .obtenerResumenPagosInscripcion(eventoId)
+            .catch(() => {
+              advertenciaCarga =
+                "No se pudo cargar el historial de pagos de inscripción.";
+              return null as ResumenPagosInscripcion | null;
+            }),
+        ]);
+      if (referenciaEventoActualId.current !== eventoId) return null;
+      if (advertenciaCarga) {
+        setAvisoGlobal({ tipo: "error", texto: advertenciaCarga });
+      }
       setGalpones(listaGalpones);
       setGallos(listaGallos);
       setElegibilidadGallos(listaElegibilidad);
+      setResumenPagos(datosPagos);
       setEventoDatosCargadosId(eventoId);
       setError(null);
       setEventoErrorId(null);
+      return { listaGalpones, listaGallos, datosPagos };
     } catch (err: unknown) {
-      if (referenciaEventoActualId.current !== eventoId) return;
+      if (referenciaEventoActualId.current !== eventoId) return null;
       setError(
         err instanceof Error
           ? err.message
           : "No se pudieron cargar los datos de inscripción y balanza."
       );
       setEventoErrorId(eventoId);
+      return null;
     }
   }, []);
 
@@ -200,17 +268,34 @@ function ContenidoPaginaInscripcionBalanza({
       }
 
       try {
-        const [listaGalpones, listaGallos, listaElegibilidad] = await Promise.all([
-          apiGallera.obtenerGalpones(eventoId),
-          apiGallera.obtenerGallos(eventoId),
-          apiGallera
-            .obtenerElegibilidadGallos(eventoId)
-            .catch(() => [] as ElegibilidadGallo[]),
-        ]);
+        let advertenciaCarga: string | null = null;
+        const [listaGalpones, listaGallos, listaElegibilidad, datosPagos] =
+          await Promise.all([
+            apiGallera.obtenerGalpones(eventoId),
+            apiGallera.obtenerGallos(eventoId),
+            apiGallera
+              .obtenerElegibilidadGallos(eventoId)
+              .catch(() => {
+                advertenciaCarga =
+                  "No se pudo actualizar la elegibilidad completa de los gallos.";
+                return [] as ElegibilidadGallo[];
+              }),
+            apiGallera
+              .obtenerResumenPagosInscripcion(eventoId)
+              .catch(() => {
+                advertenciaCarga =
+                  "No se pudo cargar el historial de pagos de inscripción.";
+                return null as ResumenPagosInscripcion | null;
+              }),
+          ]);
         if (!cancelado) {
+          if (advertenciaCarga) {
+            setAvisoGlobal({ tipo: "error", texto: advertenciaCarga });
+          }
           setGalpones(listaGalpones);
           setGallos(listaGallos);
           setElegibilidadGallos(listaElegibilidad);
+          setResumenPagos(datosPagos);
           setEventoDatosCargadosId(eventoId);
           setError(null);
           setEventoErrorId(null);
@@ -235,6 +320,50 @@ function ContenidoPaginaInscripcionBalanza({
     };
   }, [eventoActualId]);
 
+  const abrirTicketParaGalpon = useCallback(
+    (
+      galpon: Galpon,
+      listaPagos: PagoInscripcion[] = pagosRegistrados,
+      listaGallos: GalloCombate[] = gallos,
+      pagoSeleccionadoInicialId?: number | null
+    ) => {
+      const pagosGalpon = listaPagos.filter((p) => p.galponId === galpon.id);
+      const anillosGalpon = listaGallos
+        .filter((g) => g.galponId === galpon.id)
+        .map((g) => g.numeroAnillo);
+      setContextoTicket({
+        galpon,
+        pagos: pagosGalpon,
+        pagoSeleccionadoInicialId: pagoSeleccionadoInicialId ?? null,
+        anillosGalpon,
+      });
+    },
+    [pagosRegistrados, gallos]
+  );
+
+  const abrirTicketParaPago = useCallback(
+    (pago: PagoInscripcion) => {
+      const galpon = galpones.find((g) => g.id === pago.galponId) ?? null;
+      const pagosGalpon = pagosRegistrados.filter(
+        (p) => p.galponId === pago.galponId
+      );
+      const anillosGalpon =
+        pago.anillosGallos && pago.anillosGallos.length > 0
+          ? pago.anillosGallos
+          : gallos
+              .filter((g) => g.galponId === pago.galponId)
+              .map((g) => g.numeroAnillo);
+      setContextoTicket({
+        galpon,
+        pagos: pagosGalpon.length > 0 ? pagosGalpon : [pago],
+        pagoSeleccionadoInicialId: pago.id,
+        anillosGalpon,
+      });
+    },
+    [galpones, pagosRegistrados, gallos]
+  );
+
+  // Flujo 3 pasos: Paso 1 -> Paso 2 -> Paso 3 (Pagos)
   const manejarContinuarAPesajeNuevoDuenio = (datos: BorradorDuenio) => {
     setBorradorDuenio(datos);
     setGalponPreseleccionadaId(null);
@@ -242,39 +371,118 @@ function ContenidoPaginaInscripcionBalanza({
     setVista("balanza");
   };
 
+  const manejarContinuarAPagosNuevoDuenio = (gallo: BorradorPrimerGallo) => {
+    setBorradorPrimerGallo(gallo);
+    setGalponPreseleccionadaPagoId(null);
+    setVista("pagos");
+  };
+
   const manejarIrAPesajeConGalpon = (galpon: Galpon) => {
     setBorradorDuenio(null);
+    setBorradorPrimerGallo(null);
     setGalponPreseleccionadaId(galpon.id);
     setClaveEnfoqueAnillo((n) => n + 1);
     setVista("balanza");
   };
 
+  const manejarIrAPagosConGalpon = (galpon: Galpon) => {
+    setBorradorDuenio(null);
+    setBorradorPrimerGallo(null);
+    setGalponPreseleccionadaPagoId(galpon.id);
+    setVista("pagos");
+  };
+
   const manejarSeleccionarGalponEnPesaje = (galponId: number | null) => {
     setBorradorDuenio(null);
+    setBorradorPrimerGallo(null);
     setGalponPreseleccionadaId(galponId);
+  };
+
+  const manejarSeleccionarGalponEnPagos = (galponId: number | null) => {
+    setGalponPreseleccionadaPagoId(galponId);
   };
 
   const manejarEditarDuenioBorrador = () => {
     setVista("inscripcion");
   };
 
-  const manejarCancelarPesajeYReiniciar = () => {
+  const manejarVolverAPesajeDesdePagos = () => {
+    setVista("balanza");
+  };
+
+  const manejarCancelarProcesoYReiniciar = () => {
     setBorradorDuenio(null);
+    setBorradorPrimerGallo(null);
     setGalponPreseleccionadaId(null);
+    setGalponPreseleccionadaPagoId(null);
     setClaveReinicioInscripcion((n) => n + 1);
+    setClaveReinicioPesaje((n) => n + 1);
     setVista("inscripcion");
   };
 
-  const manejarRegistrarGalpon = async (
-    datos: PeticionRegistrarGalpon
-  ): Promise<Galpon | undefined> => {
-    if (!eventoActual) return undefined;
-    const galponCreada = await apiGallera.registrarGalpon(datos);
-    await refrescarDatos(eventoActual.id);
+  // Paso 3: finaliza registro del dueño + primer gallo + pago en una sola transacción
+  const manejarFinalizarInscripcionConPago = async (
+    pagoInicial: PeticionPagoInicialInscripcion
+  ) => {
+    if (!eventoActual || !borradorDuenio || !borradorPrimerGallo) return;
+
+    const galponCreada = await apiGallera.registrarGalpon({
+      eventoId: eventoActual.id,
+      nombreGalpon: borradorDuenio.nombreGalpon,
+      nombreDuenio: borradorDuenio.nombreDuenio,
+      documentoIdentidad: borradorDuenio.documentoIdentidad,
+      telefono: borradorDuenio.telefono,
+      ciudad: borradorDuenio.ciudad,
+      pais: borradorDuenio.pais,
+      fotoUrl: borradorDuenio.fotoUrl,
+      gallosIniciales: [borradorPrimerGallo],
+      pagoInicial,
+    });
+
+    const actualizado = await refrescarDatos(eventoActual.id);
     setBorradorDuenio(null);
+    setBorradorPrimerGallo(null);
     setGalponPreseleccionadaId(null);
+    setGalponPreseleccionadaPagoId(null);
     setClaveReinicioInscripcion((n) => n + 1);
-    return galponCreada;
+    setClaveReinicioPesaje((n) => n + 1);
+
+    const pagosActuales = actualizado?.datosPagos?.pagos ?? [];
+    const gallosActuales = actualizado?.listaGallos ?? [];
+    const pagoEmitido = pagosActuales.find(
+      (p) => p.galponId === galponCreada.id
+    );
+
+    setAvisoGlobal({
+      tipo: "ok",
+      texto: `Inscripción y pago registrados para "${galponCreada.nombreGalpon}"${
+        pagoEmitido ? ` (${pagoEmitido.codigoTicket})` : ""
+      }.`,
+      accion: {
+        etiqueta: "Ver ticket",
+        alEjecutar: () =>
+          abrirTicketParaGalpon(
+            galponCreada,
+            pagosActuales,
+            gallosActuales,
+            pagoEmitido?.id ?? null
+          ),
+      },
+    });
+  };
+
+  // Paso 3: cobro para un dueño ya registrado (gallos adicionales o pendientes)
+  const manejarRegistrarPagoExistente = async (datos: {
+    eventoId: number;
+    galponId: number;
+    cantidadGallos: number;
+    metodoPago: MetodoPagoInscripcion;
+    numeroComprobante?: string;
+  }): Promise<PagoInscripcion | undefined> => {
+    if (!eventoActual) return undefined;
+    const pagoCreado = await apiGallera.registrarPagoInscripcion(datos);
+    await refrescarDatos(eventoActual.id);
+    return pagoCreado;
   };
 
   const manejarCambiarSuspensionGalpon = async (
@@ -292,6 +500,9 @@ function ContenidoPaginaInscripcionBalanza({
     await apiGallera.eliminarGalpon(id);
     if (galponPreseleccionadaId === id) {
       setGalponPreseleccionadaId(null);
+    }
+    if (galponPreseleccionadaPagoId === id) {
+      setGalponPreseleccionadaPagoId(null);
     }
     await refrescarDatos(eventoActual.id);
   };
@@ -350,7 +561,7 @@ function ContenidoPaginaInscripcionBalanza({
 
   useEffect(() => {
     if (!avisoGlobal) return;
-    const temporizador = window.setTimeout(() => setAvisoGlobal(null), 5000);
+    const temporizador = window.setTimeout(() => setAvisoGlobal(null), 6000);
     return () => window.clearTimeout(temporizador);
   }, [avisoGlobal]);
 
@@ -375,116 +586,192 @@ function ContenidoPaginaInscripcionBalanza({
         ? {
             tipo: avisoGlobal.tipo === "error" ? "error" : "exito",
             texto: avisoGlobal.texto,
+            acciones: avisoGlobal.accion ? [avisoGlobal.accion] : undefined,
             alCerrar: () => setAvisoGlobal(null),
           }
         : null
   );
 
+  const tarifaEvento =
+    resumenPagos?.tarifaInscripcionSoles ??
+    eventoActual?.tarifaInscripcionSoles ??
+    0;
+
   return (
     <section className="ib-shell" aria-label="Inscripción y balanza">
-        {!eventoActual ? (
-          <div className="ib-empty">
-            <h2>Sin evento activo</h2>
-            <p>Seleccione o cree un evento para iniciar el registro.</p>
-          </div>
-        ) : (
-          <>
-            <header className="ib-topbar" style={{ position: "relative" }}>
-              <nav
-                className="ib-tabs"
-                role="tablist"
-                aria-label="Funciones de inscripción y balanza"
+      {!eventoActual ? (
+        <div className="ib-empty">
+          <h2>Sin evento activo</h2>
+          <p>Seleccione o cree un evento para iniciar el registro.</p>
+        </div>
+      ) : (
+        <>
+          <header className="ib-topbar" style={{ position: "relative" }}>
+            <nav
+              className="ib-tabs"
+              role="tablist"
+              aria-label="Funciones de inscripción, balanza y pagos"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={vista === "inscripcion"}
+                onClick={() => setVista("inscripcion")}
+                className={`ib-tab ${
+                  vista === "inscripcion" ? "is-active" : ""
+                }`}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={vista === "inscripcion"}
-                  onClick={() => setVista("inscripcion")}
-                  className={`ib-tab ${
-                    vista === "inscripcion" ? "is-active" : ""
-                  }`}
-                >
-                  <span>Inscripción</span>
-                  <span className="ib-tab-count">{galpones.length}</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={vista === "balanza"}
-                  onClick={() => setVista("balanza")}
-                  className={`ib-tab ${vista === "balanza" ? "is-active" : ""}`}
-                >
-                  <span>Pesaje y sanidad</span>
-                  <span className="ib-tab-count">{gallos.length}</span>
-                </button>
-              </nav>
-
-              <div className="ib-topbar-right">
-                {vista === "balanza" && (
+                <span>Inscripción</span>
+                <span className="ib-tab-count">{galpones.length}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={vista === "balanza"}
+                onClick={() => setVista("balanza")}
+                className={`ib-tab ${vista === "balanza" ? "is-active" : ""}`}
+              >
+                <span>Pesaje y sanidad</span>
+                <span className="ib-tab-count">{gallos.length}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={vista === "pagos"}
+                onClick={() => setVista("pagos")}
+                className={`ib-tab ${vista === "pagos" ? "is-active" : ""}`}
+              >
+                <span>Pagos</span>
+                <span className="ib-tab-count">{pagosRegistrados.length}</span>
+                {borradorDuenio && borradorPrimerGallo && (
                   <span
-                    className="ib-tolerancia"
-                    title="Tolerancia de peso del evento"
-                  >
-                    Tolerancia ±{eventoActual.toleranciaPesoGramos} g
-                  </span>
+                    className="ib-tab-dot"
+                    title="Registro pendiente de pago"
+                    aria-hidden="true"
+                  />
                 )}
-              </div>
-            </header>
+              </button>
+            </nav>
 
-            <div className="ib-content">
-              {cargando || eventoDatosCargadosId !== eventoActual.id ? (
-                errorDelEventoActual ? (
-                  <div className="ib-empty" role="alert">
-                    <p>Error al cargar los datos. Reintente.</p>
-                  </div>
-                ) : (
-                  <EsqueletoCarga
-                    variante="operativo"
-                    mensaje="Cargando inscripción y balanza..."
-                  />
-                )
-              ) : vista === "inscripcion" ? (
-                <div className="ib-vista-wrap">
-                  <InscripcionExpress
-                    key={claveReinicioInscripcion}
-                    galpones={galpones}
-                    gallos={gallos}
-                    esDuenio={esDuenio}
-                    borradorInicial={borradorDuenio}
-                    alContinuarAPesajeNuevoDuenio={
-                      manejarContinuarAPesajeNuevoDuenio
-                    }
-                    alAgregarOtroGalloAGalpon={manejarIrAPesajeConGalpon}
-                    alCambiarSuspensionGalpon={manejarCambiarSuspensionGalpon}
-                    alEliminarGalpon={manejarEliminarGalpon}
-                  />
-                </div>
-              ) : (
-                <div className="ib-vista-wrap ib-balanza-wrap tema-operativo balanza-pagina">
-                  <PesajeFiltroSanitario
-                    eventoId={eventoActual.id}
-                    galpones={galpones}
-                    gallos={gallos}
-                    elegibilidadGallos={elegibilidadGallos}
-                    esDuenio={esDuenio}
-                    borradorDuenio={borradorDuenio}
-                    galponPreseleccionadaId={galponPreseleccionadaId}
-                    claveEnfoqueAnillo={claveEnfoqueAnillo}
-                    alEditarBorradorDuenio={manejarEditarDuenioBorrador}
-                    alCancelarYVolverInicio={manejarCancelarPesajeYReiniciar}
-                    alSeleccionarGalpon={manejarSeleccionarGalponEnPesaje}
-                    alRegistrarGalponConPrimerGallo={manejarRegistrarGalpon}
-                    alRegistrarGallo={manejarRegistrarGallo}
-                    alReingresarGallo={manejarReingresarGallo}
-                    alEliminarGallo={manejarEliminarGallo}
-                    alNotificarMensaje={notificarEnBarraSuperior}
-                  />
-                </div>
+            <div className="ib-topbar-right">
+              {vista === "balanza" && (
+                <span
+                  className="ib-tolerancia"
+                  title="Tolerancia de peso del evento"
+                >
+                  Tolerancia ±{eventoActual.toleranciaPesoGramos} g
+                </span>
+              )}
+              {vista === "pagos" && (
+                <span
+                  className="ib-tolerancia"
+                  title="Tarifa oficial por inscripción de cada gallo"
+                >
+                  Tarifa {formatearSolesInscripcion(tarifaEvento)} / gallo
+                </span>
               )}
             </div>
-          </>
-        )}
+          </header>
 
-      </section>
+          <div className="ib-content">
+            {cargando || eventoDatosCargadosId !== eventoActual.id ? (
+              errorDelEventoActual ? (
+                <div className="ib-empty" role="alert">
+                  <p>Error al cargar los datos. Reintente.</p>
+                </div>
+              ) : (
+                <EsqueletoCarga
+                  variante="operativo"
+                  mensaje="Cargando inscripción y balanza..."
+                />
+              )
+            ) : vista === "inscripcion" ? (
+              <div className="ib-vista-wrap">
+                <InscripcionExpress
+                  key={claveReinicioInscripcion}
+                  galpones={galpones}
+                  gallos={gallos}
+                  pagos={pagosRegistrados}
+                  esDuenio={esDuenio}
+                  borradorInicial={borradorDuenio}
+                  alContinuarAPesajeNuevoDuenio={
+                    manejarContinuarAPesajeNuevoDuenio
+                  }
+                  alAgregarOtroGalloAGalpon={manejarIrAPesajeConGalpon}
+                  alIrAPagosConGalpon={manejarIrAPagosConGalpon}
+                  alVerTicketGalpon={(galpon) => abrirTicketParaGalpon(galpon)}
+                  alCambiarSuspensionGalpon={manejarCambiarSuspensionGalpon}
+                  alEliminarGalpon={manejarEliminarGalpon}
+                />
+              </div>
+            ) : vista === "balanza" ? (
+              <div className="ib-vista-wrap ib-balanza-wrap tema-operativo balanza-pagina">
+                <PesajeFiltroSanitario
+                  key={claveReinicioPesaje}
+                  eventoId={eventoActual.id}
+                  galpones={galpones}
+                  gallos={gallos}
+                  elegibilidadGallos={elegibilidadGallos}
+                  esDuenio={esDuenio}
+                  borradorDuenio={borradorDuenio}
+                  borradorPrimerGallo={borradorPrimerGallo}
+                  galponPreseleccionadaId={galponPreseleccionadaId}
+                  claveEnfoqueAnillo={claveEnfoqueAnillo}
+                  alEditarBorradorDuenio={manejarEditarDuenioBorrador}
+                  alCancelarYVolverInicio={manejarCancelarProcesoYReiniciar}
+                  alSeleccionarGalpon={manejarSeleccionarGalponEnPesaje}
+                  alContinuarAPagosNuevoDuenio={
+                    manejarContinuarAPagosNuevoDuenio
+                  }
+                  alRegistrarGallo={manejarRegistrarGallo}
+                  alReingresarGallo={manejarReingresarGallo}
+                  alEliminarGallo={manejarEliminarGallo}
+                  alNotificarMensaje={notificarEnBarraSuperior}
+                />
+              </div>
+            ) : (
+              <div className="ib-vista-wrap">
+                <PagosInscripcion
+                  key={`${galponPreseleccionadaPagoId ?? "none"}-${
+                    borradorPrimerGallo?.numeroAnillo ?? "sin-borrador"
+                  }`}
+                  eventoId={eventoActual.id}
+                  tarifaInscripcionSoles={tarifaEvento}
+                  galpones={galpones}
+                  gallos={gallos}
+                  pagos={pagosRegistrados}
+                  totalRecaudadoSoles={resumenPagos?.totalRecaudadoSoles ?? 0}
+                  borradorDuenio={borradorDuenio}
+                  borradorPrimerGallo={borradorPrimerGallo}
+                  galponPreseleccionadaId={galponPreseleccionadaPagoId}
+                  alSeleccionarGalpon={manejarSeleccionarGalponEnPagos}
+                  alVolverAPesaje={manejarVolverAPesajeDesdePagos}
+                  alCancelarRegistroNuevo={manejarCancelarProcesoYReiniciar}
+                  alFinalizarInscripcionConPago={
+                    manejarFinalizarInscripcionConPago
+                  }
+                  alRegistrarPagoExistente={manejarRegistrarPagoExistente}
+                  alAbrirTicketPago={abrirTicketParaPago}
+                  alNotificarMensaje={notificarEnBarraSuperior}
+                />
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {contextoTicket && eventoActual && (
+        <ModalTicketInscripcion
+          key={`${contextoTicket.galpon?.id ?? "g"}-${
+            contextoTicket.pagoSeleccionadoInicialId ?? "init"
+          }`}
+          contexto={contextoTicket}
+          nombreEvento={eventoActual.nombre}
+          tarifaInscripcionSoles={tarifaEvento}
+          alCerrar={() => setContextoTicket(null)}
+          alIrACobrar={manejarIrAPagosConGalpon}
+        />
+      )}
+    </section>
   );
 }

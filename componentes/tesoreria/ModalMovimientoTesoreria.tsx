@@ -217,9 +217,15 @@ export function ModalMovimientoTesoreria({
                   autoFocus
                   type="number"
                   min="0.01"
+                  max="1000000"
                   step="0.01"
                   inputMode="decimal"
                   value={monto}
+                  onKeyDown={(ev) => {
+                    if (["e", "E", "+", "-"].includes(ev.key)) {
+                      ev.preventDefault();
+                    }
+                  }}
                   onChange={(ev) => setMonto(ev.target.value)}
                   placeholder="0.00"
                   className={`${clasesCampo} pl-10 tabular-nums`}

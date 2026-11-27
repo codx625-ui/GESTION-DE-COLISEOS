@@ -9,6 +9,7 @@ import {
   useAutenticacion,
   obtenerRutaPorRol,
 } from "@/contexto/AutenticacionContexto";
+import { ProtectorRuta } from "@/componentes/comunes/ProtectorRuta";
 import { apiGallera } from "@/servicios/apiServicio";
 import { useTorneoEnVivo } from "@/servicios/useTorneoEnVivo";
 import {
@@ -635,10 +636,15 @@ export default function PaginaPanelDirectivo() {
   };
 
   return (
-    <section
-      className="pg-dashboard"
-      aria-label="Auditoría financiera y operativa en tiempo real"
+    <ProtectorRuta
+      rolesPermitidos={["Duenio"]}
+      tituloModulo="la Auditoría Operativa y Financiera"
+      permitirOperacionAdministrador
     >
+      <section
+        className="pg-dashboard"
+        aria-label="Auditoría financiera y operativa en tiempo real"
+      >
       {!eventoEnVista ? (
         <div className="pg-vacio">
           <IconoEscudo className="pg-vacio-icono" />
@@ -1435,6 +1441,11 @@ export default function PaginaPanelDirectivo() {
 
       <style>{`
         .pg-dashboard {
+          --pg-alto-cabecera: 36px;
+          --pg-alto-fila: 48px;
+          --pg-max-tabla: calc(
+            var(--pg-alto-cabecera) + 6 * var(--pg-alto-fila) + 2px
+          );
           --pg-superficie: #ffffff;
           --pg-superficie-suave: #f8fafc;
           --pg-superficie-hover: #f1f5f9;
@@ -1461,8 +1472,8 @@ export default function PaginaPanelDirectivo() {
           gap: 12px;
           width: 100%;
           min-width: 0;
-          height: calc(100dvh - 108px);
-          overflow: hidden;
+          height: auto;
+          overflow: visible;
           color: var(--pg-texto);
         }
 
@@ -1487,13 +1498,6 @@ export default function PaginaPanelDirectivo() {
           --pg-alerta-texto: #e5c994;
           --pg-scroll-thumb: #333947;
           --pg-modal-sombra: 0 14px 36px rgba(0, 0, 0, 0.54);
-        }
-
-        @media (min-width: 640px) {
-          html,
-          body {
-            overflow: hidden;
-          }
         }
 
         .pg-dashboard *,
@@ -1556,7 +1560,7 @@ export default function PaginaPanelDirectivo() {
 
         /* Panel principal */
         .pg-aud-panel {
-          flex: 1;
+          flex: 0 0 auto;
           min-height: 0;
           display: flex;
           flex-direction: column;
@@ -1854,11 +1858,11 @@ export default function PaginaPanelDirectivo() {
           flex-shrink: 0;
         }
 
-        /* Tabla principal (compartida entre Auditoría y Eventos) */
+        /* Tabla principal (compartida entre Auditoría y Eventos): caja fija de 6 filas con scroll */
         .pg-tabla-envoltura {
-          flex: 1;
-          min-height: 0;
           width: 100%;
+          height: var(--pg-max-tabla);
+          max-height: var(--pg-max-tabla);
           overflow-y: auto;
           overflow-x: auto;
           border: 1px solid var(--pg-borde);
@@ -1889,10 +1893,12 @@ export default function PaginaPanelDirectivo() {
           position: sticky;
           top: 0;
           z-index: 1;
-          padding: 9px 12px;
+          height: var(--pg-alto-cabecera);
+          padding: 0 12px;
           text-align: left;
           font-size: 10.5px;
           font-weight: 600;
+          line-height: 1.2;
           text-transform: uppercase;
           letter-spacing: 0.04em;
           color: var(--pg-suave);
@@ -1901,8 +1907,10 @@ export default function PaginaPanelDirectivo() {
           white-space: nowrap;
         }
         .pg-tabla tbody td {
-          padding: 9px 12px;
+          height: var(--pg-alto-fila);
+          padding: 6px 12px;
           text-align: left;
+          line-height: 1.25;
           border-bottom: 1px solid var(--pg-borde);
           vertical-align: middle;
         }
@@ -1914,9 +1922,6 @@ export default function PaginaPanelDirectivo() {
         }
         .pg-tabla tbody tr.pg-fila-actual {
           background: var(--pg-superficie-suave);
-        }
-        .pg-tabla tbody tr:last-child td {
-          border-bottom: 0;
         }
 
         .pg-hora {
@@ -1972,6 +1977,7 @@ export default function PaginaPanelDirectivo() {
           display: flex;
           flex-direction: column;
           gap: 1px;
+          line-height: 1.25;
         }
         .pg-operacion-der {
           align-items: flex-end;
@@ -2045,7 +2051,7 @@ export default function PaginaPanelDirectivo() {
         }
 
         .pg-aud-vacio {
-          flex: 1;
+          height: var(--pg-max-tabla);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -2260,7 +2266,7 @@ export default function PaginaPanelDirectivo() {
           }
           .pg-aud-movil {
             display: flex;
-            max-height: 60dvh;
+            max-height: min(60dvh, 560px);
           }
           .pg-rol-modal {
             left: 0;
@@ -2272,6 +2278,7 @@ export default function PaginaPanelDirectivo() {
           }
         }
       `}</style>
-    </section>
+      </section>
+    </ProtectorRuta>
   );
 }

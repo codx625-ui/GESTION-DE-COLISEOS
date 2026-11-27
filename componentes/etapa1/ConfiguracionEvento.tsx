@@ -109,6 +109,8 @@ interface PropiedadesConfiguracion {
     porcentajeComisionApuesta: number;
     porcentajeComisionEmpate: number;
     porcentajePozoPremios: number;
+    duracionVentanaApuestasSegundos?: number;
+    abrirVentanaApuestasAlIniciar?: boolean;
   }) => Promise<void>;
   alActualizarTarifas?: (datos: {
     precioEntradaTaquillaSoles: number;
@@ -174,8 +176,15 @@ export function ConfiguracionEvento({
     evento?.porcentajeComisionEmpate ?? 5
   );
   const [porcentajePozoPremios, setPorcentajePozoPremios] = useState(
-    evento?.porcentajePozoPremios ?? 70
+    evento?.porcentajePozoPremios ?? 50
   );
+  const [duracionVentanaMinutos, setDuracionVentanaMinutos] = useState(
+    evento?.duracionVentanaApuestasSegundos
+      ? Math.max(5, Math.min(10, Math.round(evento.duracionVentanaApuestasSegundos / 60)))
+      : 5
+  );
+  const [abrirVentanaApuestasAlIniciar, setAbrirVentanaApuestasAlIniciar] =
+    useState(evento?.abrirVentanaApuestasAlIniciar ?? true);
 
   const [guardando, setGuardando] = useState(false);
   const [cambiandoEstado, setCambiandoEstado] = useState(false);
@@ -229,7 +238,11 @@ export function ConfiguracionEvento({
                 : !Number.isFinite(tarifaInscripcionSoles) ||
                     tarifaInscripcionSoles < 0
                   ? "El costo de inscripción no puede ser negativo"
-                  : null;
+                  : !Number.isFinite(duracionVentanaMinutos) ||
+                      duracionVentanaMinutos < 5 ||
+                      duracionVentanaMinutos > 10
+                    ? "La ventana de apuestas debe durar entre 5 y 10 minutos"
+                    : null;
 
     const errorTaquilla =
       !Number.isFinite(precioEntradaTaquillaSoles) ||
@@ -256,15 +269,15 @@ export function ConfiguracionEvento({
       !Number.isFinite(porcentajePozoPremios) ||
       porcentajePozoPremios < 1 ||
       porcentajePozoPremios > 100
-        ? "Asigna al pozo de premios un valor entre 1% y 100%"
+        ? "Asigna al premio del torneo un porcentaje entre 1% y 100%"
         : !Number.isFinite(porcentajeComisionApuesta) ||
             porcentajeComisionApuesta < 0 ||
             porcentajeComisionApuesta > 100
-          ? "La comisión por apuesta ganada debe estar entre 0% y 100%"
+          ? "La comisión por peleas ganadas debe estar entre 0% y 100%"
           : !Number.isFinite(porcentajeComisionEmpate) ||
               porcentajeComisionEmpate < 0 ||
               porcentajeComisionEmpate > 100
-            ? "La comisión por empate debe estar entre 0% y 100%"
+            ? "La comisión por empate o pelea nula debe estar entre 0% y 100%"
             : null;
 
     return {
@@ -282,6 +295,7 @@ export function ConfiguracionEvento({
     tiempoLimiteMinutos,
     toleranciaPesoGramos,
     tarifaInscripcionSoles,
+    duracionVentanaMinutos,
     precioEntradaTaquillaSoles,
     precioEntradaNinoSoles,
     precioEntradaEstandarSoles,
@@ -429,6 +443,8 @@ export function ConfiguracionEvento({
         porcentajeComisionApuesta,
         porcentajeComisionEmpate,
         porcentajePozoPremios,
+        duracionVentanaApuestasSegundos: duracionVentanaMinutos * 60,
+        abrirVentanaApuestasAlIniciar,
       });
       setMensajeExito("Torneo creado correctamente.");
     } catch (err: unknown) {
@@ -895,12 +911,67 @@ export function ConfiguracionEvento({
                       min={0}
                       step={1}
                       value={tarifaInscripcionSoles}
-                      onChange={(e) =>
-                        setTarifaInscripcionSoles(Number(e.target.value))
-                      }
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setTarifaInscripcionSoles(Number.isFinite(val) ? val : 0);
+                    }}
                       className="cfg-input cfg-num has-prefix"
                     />
                   </div>
+                </div>
+              </div>
+
+              <div className="cfg-grid-2" style={{ marginTop: 12 }}>
+                <div className="cfg-field">
+                  <div className="cfg-label-row">
+                    <label htmlFor="cfg-ventana-apuestas" className="cfg-label">
+                      Ventana de apuestas (min) <span className="cfg-req">*</span>
+                    </label>
+                    <span className="cfg-inline-hint">
+                      {duracionVentanaMinutos * 60}s (5 a 10 min)
+                    </span>
+                  </div>
+                  <select
+                    id="cfg-ventana-apuestas"
+                    value={duracionVentanaMinutos}
+                    onChange={(e) =>
+                      setDuracionVentanaMinutos(Number(e.target.value) || 5)
+                    }
+                    className="cfg-input cfg-num"
+                  >
+                    {[5, 6, 7, 8, 9, 10].map((min) => (
+                      <option key={min} value={min}>
+                        {min} minutos ({min * 60}s)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="cfg-field">
+                  <span className="cfg-label">Apertura automática de apuestas</span>
+                  <label
+                    htmlFor="cfg-abrir-ventana-iniciar"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      minHeight: 40,
+                      cursor: esSoloLectura ? "not-allowed" : "pointer",
+                      fontSize: 13,
+                    }}
+                  >
+                    <input
+                      id="cfg-abrir-ventana-iniciar"
+                      type="checkbox"
+                      checked={abrirVentanaApuestasAlIniciar}
+                      onChange={(e) =>
+                        setAbrirVentanaApuestasAlIniciar(e.target.checked)
+                      }
+                    />
+                    <span>
+                      Abrir ventana automáticamente al iniciar la pelea
+                    </span>
+                  </label>
                 </div>
               </div>
             </fieldset>
@@ -1081,10 +1152,10 @@ export function ConfiguracionEvento({
             >
               <div className="cfg-section-head">
                 <div>
-                  <h3>Distribución de pozo y comisiones</h3>
+                  <h3>Distribución del premio y comisiones por pelea</h3>
                   <p>
-                    Reparto sobre inscripciones y retención operativa en
-                    apuestas.
+                    Define qué porcentaje del total de inscripciones va al
+                    premio y la comisión del coliseo en apuestas.
                   </p>
                 </div>
 
@@ -1109,10 +1180,11 @@ export function ConfiguracionEvento({
               <div className="cfg-split-box">
                 <div className="cfg-split-labels">
                   <span>
-                    Pozo de premios: <strong>{porcentajePozoPremios}%</strong>
+                    Para el premio (total de inscripciones):{" "}
+                    <strong>{porcentajePozoPremios}%</strong>
                   </span>
                   <span>
-                    Organización: <strong>{porcentajeCasa}%</strong>
+                    Para la organización: <strong>{porcentajeCasa}%</strong>
                   </span>
                 </div>
                 <div className="cfg-split-bar" aria-hidden="true">
@@ -1130,9 +1202,15 @@ export function ConfiguracionEvento({
 
               <div className="cfg-grid-3">
                 <div className="cfg-card">
-                  <label htmlFor="cfg-pozo" className="cfg-card-title">
-                    Pozo premios <span className="cfg-req">*</span>
-                  </label>
+                  <div className="cfg-card-head">
+                    <label htmlFor="cfg-pozo" className="cfg-card-title">
+                      Premio del torneo (pozo) <span className="cfg-req">*</span>
+                    </label>
+                    <p className="cfg-card-desc">
+                      Porcentaje de todo lo recaudado en inscripciones destinado
+                      al premio.
+                    </p>
+                  </div>
                   <div className="cfg-input-wrap">
                     <input
                       id="cfg-pozo"
@@ -1155,12 +1233,18 @@ export function ConfiguracionEvento({
                 </div>
 
                 <div className="cfg-card">
-                  <label
-                    htmlFor="cfg-comision-ganada"
-                    className="cfg-card-title"
-                  >
-                    Apuesta ganada
-                  </label>
+                  <div className="cfg-card-head">
+                    <label
+                      htmlFor="cfg-comision-ganada"
+                      className="cfg-card-title"
+                    >
+                      Comisión por peleas ganadas
+                    </label>
+                    <p className="cfg-card-desc">
+                      Retención del coliseo sobre las apuestas cuando hay gallo
+                      ganador.
+                    </p>
+                  </div>
                   <div className="cfg-input-wrap">
                     <input
                       id="cfg-comision-ganada"
@@ -1179,12 +1263,18 @@ export function ConfiguracionEvento({
                 </div>
 
                 <div className="cfg-card">
-                  <label
-                    htmlFor="cfg-comision-empate"
-                    className="cfg-card-title"
-                  >
-                    Empate / Nula
-                  </label>
+                  <div className="cfg-card-head">
+                    <label
+                      htmlFor="cfg-comision-empate"
+                      className="cfg-card-title"
+                    >
+                      Comisión por empate / nula
+                    </label>
+                    <p className="cfg-card-desc">
+                      Retención del coliseo en peleas que quedan tablas, empate
+                      o nulas.
+                    </p>
+                  </div>
                   <div className="cfg-input-wrap">
                     <input
                       id="cfg-comision-empate"
@@ -1297,12 +1387,12 @@ export function ConfiguracionEvento({
               </strong>
             </div>
             <div className="cfg-summary-row">
-              <span>Pozo / Comis.</span>
+              <span>Premio / Comis.</span>
               <strong
                 className={!mostrarFinanzasEnResumen ? "is-placeholder" : ""}
               >
                 {mostrarFinanzasEnResumen
-                  ? `${porcentajePozoPremios}% · ${porcentajeComisionApuesta}%`
+                  ? `${porcentajePozoPremios}% · ${porcentajeComisionApuesta}% / ${porcentajeComisionEmpate}%`
                   : VACIO}
               </strong>
             </div>
@@ -1815,6 +1905,7 @@ export function ConfiguracionEvento({
         .cfg-card {
           display: flex;
           flex-direction: column;
+          justify-content: space-between;
           gap: 9px;
           padding: 12px 14px;
           border-radius: 12px;
@@ -1822,6 +1913,11 @@ export function ConfiguracionEvento({
           background: var(--cfg-surface);
         }
         .cfg-card.is-required { border-color: var(--cfg-accent-soft); }
+        .cfg-card-head {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+        }
         .cfg-card-top {
           display: flex;
           align-items: center;
@@ -1832,6 +1928,12 @@ export function ConfiguracionEvento({
           font-size: 12.5px;
           font-weight: 700;
           color: var(--cfg-text);
+        }
+        .cfg-card-desc {
+          margin: 0;
+          font-size: 11.5px;
+          line-height: 1.35;
+          color: var(--cfg-muted);
         }
         .cfg-pill-state {
           font-size: 10px;
@@ -1854,7 +1956,9 @@ export function ConfiguracionEvento({
         }
         .cfg-split-labels {
           display: flex;
+          flex-wrap: wrap;
           justify-content: space-between;
+          gap: 4px 12px;
           font-size: 12px;
           color: var(--cfg-muted);
         }

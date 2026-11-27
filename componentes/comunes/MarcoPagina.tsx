@@ -2,7 +2,6 @@
 
 import { ReactNode, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BarraRolesAdministrador } from "@/componentes/BarraRolesAdministrador";
 import { EsqueletoCarga } from "@/componentes/comunes/EsqueletoCarga";
 import { useAutenticacion } from "@/contexto/AutenticacionContexto";
 import { useModoAdministrador } from "@/contexto/ModoAdministradorContexto";
@@ -23,6 +22,9 @@ export function MarcoPagina({ children }: { children: ReactNode }) {
   const esPantallaTv =
     rutaActual === "/tv" || Boolean(rutaActual?.startsWith("/tv/"));
   const esPortadaPublica = rutaActual === "/";
+  const esPantallaLimpiarBd =
+    rutaActual === "/limpiar-bd" ||
+    Boolean(rutaActual?.startsWith("/limpiar-bd/"));
   const esDirectivo = Boolean(estaListo && sesion && esRolDirectivo(sesion.rol));
   const esDuenio = sesion?.rol === "Duenio";
   const rutaExcluida = esRutaExcluidaDeModo(rutaActual);
@@ -58,14 +60,15 @@ export function MarcoPagina({ children }: { children: ReactNode }) {
     router,
   ]);
 
-  if (esPantallaTv || esPortadaPublica) return <>{children}</>;
+  if (esPantallaTv || esPortadaPublica || esPantallaLimpiarBd) {
+    return <>{children}</>;
+  }
 
   const esperandoSincronizacionModo =
     esDirectivo && !rutaExcluida && (!modoListo || !rutaCompatible);
 
   return (
     <div className="marco-pagina">
-      <BarraRolesAdministrador />
       {esperandoSincronizacionModo ? (
         <EsqueletoCarga
           variante="tablero"

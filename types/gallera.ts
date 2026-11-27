@@ -183,6 +183,16 @@ export interface PeticionGalloInicial {
   motivoObservacion?: string;
 }
 
+export type MetodoPagoInscripcion = "Efectivo" | "Yape" | "Plin" | "Tarjeta";
+
+export interface PeticionPagoInicialInscripcion {
+  cantidadGallos: number;
+  metodoPago: MetodoPagoInscripcion;
+  numeroComprobante?: string;
+  observaciones?: string;
+  claveIdempotencia?: string;
+}
+
 export interface PeticionRegistrarGalpon {
   eventoId: number;
   nombreGalpon: string;
@@ -193,6 +203,50 @@ export interface PeticionRegistrarGalpon {
   pais: string;
   fotoUrl?: string;
   gallosIniciales: PeticionGalloInicial[];
+  pagoInicial?: PeticionPagoInicialInscripcion;
+}
+
+export interface PeticionRegistrarPagoInscripcion {
+  eventoId: number;
+  galponId: number;
+  cantidadGallos: number;
+  metodoPago: MetodoPagoInscripcion;
+  numeroComprobante?: string;
+  observaciones?: string;
+  claveIdempotencia?: string;
+}
+
+export interface PagoInscripcion {
+  id: number;
+  eventoId: number;
+  galponId: number;
+  codigoTicket: string;
+  cantidadGallos: number;
+  tarifaUnitariaSoles: number;
+  totalSoles: number;
+  metodoPago: string;
+  numeroComprobante?: string | null;
+  nombrePagador: string;
+  observaciones?: string | null;
+  fechaPago: string;
+  nombreUsuarioCobrador: string;
+  nombreGalpon: string;
+  nombreDuenio: string;
+  documentoIdentidad?: string | null;
+  telefono?: string | null;
+  ciudad: string;
+  pais: string;
+  anillosGallos: string[];
+}
+
+export interface ResumenPagosInscripcion {
+  eventoId: number;
+  tarifaInscripcionSoles: number;
+  totalPagos: number;
+  totalGallosPagados: number;
+  totalRecaudadoSoles: number;
+  recaudacionPorMetodo: Record<string, number>;
+  pagos: PagoInscripcion[];
 }
 
 export interface GalloCombate {
@@ -1677,4 +1731,143 @@ export interface ResumenPortadaPublica {
   eventoDestacadoEnVivo?: EventoPortadaPublica | null;
   peleaDestacadaEnVivo?: PeleaPortadaPublica | null;
   eventosCartelera: EventoPortadaPublica[];
+}
+
+export interface EventoResumenDepuracion {
+  id: number;
+  numeroEvento: number;
+  nombre: string;
+  fecha: string;
+  estado: string;
+  empresaNombre: string;
+}
+
+export interface UsuarioEliminadoDepuracion {
+  usuarioId: number;
+  nombreUsuario: string;
+  nombreCompleto: string;
+  rolEtiqueta: string;
+  nombreEmpresa: string;
+  motivo: string;
+}
+
+export interface EmpresaEliminadaDepuracion {
+  empresaId: number;
+  nombreComercial: string;
+  codigoColiseo: string;
+  motivo: string;
+}
+
+export interface DesgloseTablasDepuracion {
+  eventos: number;
+  galpones: number;
+  gallos: number;
+  peleas: number;
+  dictamenes: number;
+  reingresos: number;
+  ventasTaquilla: number;
+  ventanasApuesta: number;
+  pactosApuesta: number;
+  aportesApuesta: number;
+  emparejamientosApuesta: number;
+  aperturasCaja: number;
+  movimientosTesoreria: number;
+  cortesCaja: number;
+  bitacoraTesoreria: number;
+  registrosAuditoria: number;
+  usuarios: number;
+  empresas: number;
+}
+
+export interface DetalleActaDepuracion {
+  eventosEliminados: EventoResumenDepuracion[];
+  eventosConservados: EventoResumenDepuracion[];
+  usuariosEliminados: UsuarioEliminadoDepuracion[];
+  empresasEliminadas: EmpresaEliminadaDepuracion[];
+  desglose: DesgloseTablasDepuracion;
+}
+
+export interface ActaDepuracionDatos {
+  id: number;
+  codigoActa: string;
+  ambito: "Empresa" | "Plataforma" | string;
+  tipoOperacion: string;
+  tipoOperacionEtiqueta: string;
+  empresaId?: number | null;
+  nombreEmpresa: string;
+  codigoColiseo: string;
+  rucEmpresa?: string | null;
+  ejecutadoPorUsuario: string;
+  ejecutadoPorNombre: string;
+  ejecutadoPorRol: string;
+  motivo: string;
+  fechaEjecucionUtc: string;
+  totalEventosAntes: number;
+  totalEventosEliminados: number;
+  totalEventosConservados: number;
+  totalUsuariosEliminados: number;
+  totalEmpresasEliminadas: number;
+  totalRegistrosEliminados: number;
+  totalTaquillaEliminadaSoles: number;
+  totalComisionesEliminadasSoles: number;
+  totalMovimientosNetoSoles: number;
+  huellaSha256: string;
+  detalle: DetalleActaDepuracion;
+}
+
+export interface PreviaDepuracionEmpresa {
+  empresaId: number;
+  nombreEmpresa: string;
+  codigoColiseo: string;
+  limiteEventosPermitidos: number;
+  totalEventosActuales: number;
+  eventosExcedentes: number;
+  excedeLimite: boolean;
+  eventosConservar: EventoResumenDepuracion[];
+  eventosEliminarPorRetencion: EventoResumenDepuracion[];
+  eventosCerradosEliminables: EventoResumenDepuracion[];
+  conteoEstimadoRetencion: DesgloseTablasDepuracion;
+  totalRegistrosEstimadosRetencion: number;
+  totalTaquillaEliminableSoles: number;
+  totalComisionesEliminablesSoles: number;
+}
+
+export interface SugerenciaCuentaInexistente {
+  usuarioId: number;
+  nombreCompleto: string;
+  nombreUsuario: string;
+  correoElectronico?: string | null;
+  rolEtiqueta: string;
+  empresaId: number;
+  nombreEmpresa: string;
+  codigoColiseo: string;
+  razonSugerencia: string;
+  razonEtiqueta: string;
+  ultimoAcceso?: string | null;
+  diasSinActividad: number;
+  eliminableDirectamente: boolean;
+}
+
+export interface SugerenciaEmpresaDepuracion {
+  empresaId: number;
+  nombreComercial: string;
+  codigoColiseo: string;
+  ciudad: string;
+  activa: boolean;
+  totalEventos: number;
+  eventosExcedentesSobreDos: number;
+  totalUsuarios: number;
+  diasSinActividad: number;
+  esEmpresaAbandonada: boolean;
+  razonSugerencia: string;
+}
+
+export interface ResumenSugerenciasPlataforma {
+  limiteEventosPorEmpresa: number;
+  diasUmbralInactividad: number;
+  totalSugerenciasPendientes: number;
+  fechaConsulta: string;
+  cuentasSugeridasEliminar: SugerenciaCuentaInexistente[];
+  empresasAbandonadasSugeridas: SugerenciaEmpresaDepuracion[];
+  empresasConExcesoEventos: SugerenciaEmpresaDepuracion[];
 }

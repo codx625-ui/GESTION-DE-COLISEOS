@@ -26,20 +26,13 @@ interface PropiedadesCajaTesoreria {
   alAnular: (movimientoId: number, motivo: string) => Promise<void>;
 }
 
-const CATEGORIAS_INGRESO = [
-  "Entrega de fondos",
-  "Aporte de organizacion",
-  "Venta de boletos",
-  "Otro ingreso",
-];
+import {
+  CATEGORIAS_EGRESO_TESORERIA,
+  CATEGORIAS_INGRESO_TESORERIA,
+} from "@/servicios/utilidadesTesoreria";
 
-const CATEGORIAS_EGRESO = [
-  "Pago a proveedor",
-  "Pago de servicio",
-  "Premio",
-  "Pago de personal",
-  "Otro egreso",
-];
+const CATEGORIAS_INGRESO = CATEGORIAS_INGRESO_TESORERIA;
+const CATEGORIAS_EGRESO = CATEGORIAS_EGRESO_TESORERIA;
 
 const METODOS_PAGO = ["Efectivo", "Transferencia", "Yape o Plin", "Tarjeta", "Otro"];
 
@@ -172,7 +165,7 @@ export function CajaTesoreria({
 }: PropiedadesCajaTesoreria) {
   // Contexto: este componente no debe tener scroll interno para evitar deformación
   const [tipo, setTipo] = useState<TipoMovimientoTesoreria>("Ingreso");
-  const [categoria, setCategoria] = useState(CATEGORIAS_INGRESO[0]);
+  const [categoria, setCategoria] = useState<string>(CATEGORIAS_INGRESO[0]);
   const [concepto, setConcepto] = useState("");
   const [monto, setMonto] = useState("");
   const [metodoPago, setMetodoPago] = useState("Efectivo");
@@ -335,7 +328,15 @@ export function CajaTesoreria({
     ];
 
     const contenido = filas
-      .map((fila) => fila.map((valor) => `"${String(valor).replace(/"/g, '""')}"`).join(";"))
+      .map((fila) =>
+        fila
+          .map((valor) => {
+            const crudo = String(valor ?? "");
+            const seguro = /^[\t\r ]*[=+\-@]/.test(crudo) ? `'${crudo}` : crudo;
+            return `"${seguro.replace(/"/g, '""')}"`;
+          })
+          .join(";")
+      )
       .join("\r\n");
     const blob = new Blob([`\uFEFF${contenido}`], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);

@@ -4,13 +4,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { FormEvent } from "react";
 import {
   IconoBasura,
-  IconoCheck,
   IconoMas,
-  IconoRecibo,
 } from "@/componentes/comunes/Iconos";
 import type {
   ApostadorFrecuente,
-  AporteApuesta,
   PactoApuesta,
   PeticionRegistrarPactoGrupal,
   ResumenApuestasPelea,
@@ -115,7 +112,6 @@ interface PropiedadesFormularioPactoGrupal {
   alRegistrarPactoGrupal: (
     datos: PeticionRegistrarPactoGrupal
   ) => Promise<PactoApuesta | null>;
-  alAbrirTicket: (aporte: AporteApuesta) => void;
   alReportarErrorValidacion: (mensaje: string) => void;
   alCambiarEstadoAccion?: (estado: EstadoAccionFormularioPacto) => void;
   alCambiarMensajeContextual?: (
@@ -132,7 +128,6 @@ export function FormularioPactoGrupal({
   notas = "",
   alLimpiarNotas,
   alRegistrarPactoGrupal,
-  alAbrirTicket,
   alReportarErrorValidacion,
   alCambiarEstadoAccion,
   alCambiarMensajeContextual,
@@ -143,7 +138,6 @@ export function FormularioPactoGrupal({
   const [azules, setAzules] = useState<FilaParticipanteGrupal[]>(() =>
     crearPuestosIniciales()
   );
-  const [ultimoPacto, setUltimoPacto] = useState<PactoApuesta | null>(null);
   const hidratadoGrupalRef = useRef<string | null>(null);
   const contadorFilasRef = useRef<number>(CANTIDAD_PUESTOS_POR_DEFECTO * 2);
   const listaRojoRef = useRef<HTMLDivElement | null>(null);
@@ -386,12 +380,16 @@ export function FormularioPactoGrupal({
         return `Falta el nombre del apostador en el puesto #${i + 1} de la esquina ${etiqueta}.`;
       }
       const m = Number(f.montoSoles);
-      if (!Number.isFinite(m) || m <= 0) {
-        return `El monto del puesto #${i + 1} (${etiqueta}) debe ser mayor a cero.`;
+      if (!Number.isFinite(m) || m < 1 || m > 1000000) {
+        return `El monto del puesto #${i + 1} (${etiqueta}) debe estar entre S/ 1.00 y S/ 1,000,000.00.`;
       }
       const dni = f.documentoIdentidad.trim();
       if (dni.length > 0 && (dni.length !== 8 || !/^\d+$/.test(dni))) {
         return `Puesto #${i + 1} (${etiqueta}): el DNI debe tener 8 dígitos.`;
+      }
+      const tel = f.telefono.trim();
+      if (tel.length > 0 && !/^9\d{8}$/.test(tel)) {
+        return `Puesto #${i + 1} (${etiqueta}): el celular debe tener 9 dígitos y empezar con 9.`;
       }
     }
 
@@ -481,7 +479,6 @@ export function FormularioPactoGrupal({
 
     if (creado) {
       claveIdempotenciaRef.current = generarClaveIdempotencia();
-      setUltimoPacto(creado);
       setRojos(crearPuestosIniciales());
       setAzules(crearPuestosIniciales());
       alLimpiarNotas?.();
@@ -630,6 +627,11 @@ export function FormularioPactoGrupal({
                       aria-label={`Monto puesto #${idx + 1} grupo ${lado}`}
                       placeholder="0.00"
                       value={fila.montoSoles}
+                      onKeyDown={(e) => {
+                        if (["e", "E", "+", "-"].includes(e.key)) {
+                          e.preventDefault();
+                        }
+                      }}
                       onChange={(e) =>
                         actualizarFila(lado, fila.claveLocal, {
                           montoSoles: e.target.value,
@@ -655,6 +657,54 @@ export function FormularioPactoGrupal({
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={8}
+                    aria-label={`DNI puesto #${idx + 1} grupo ${lado}`}
+                    placeholder="DNI (8 díg.)"
+                    value={fila.documentoIdentidad}
+                    onChange={(e) =>
+                      actualizarFila(lado, fila.claveLocal, {
+                        documentoIdentidad: e.target.value
+                          .replace(/\D/g, "")
+                          .slice(0, 8),
+                      })
+                    }
+                    className="ap-campo h-8 rounded-lg px-2 font-mono text-[11px]"
+                  />
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={9}
+                    aria-label={`Celular puesto #${idx + 1} grupo ${lado}`}
+                    placeholder="9XXXXXXXX"
+                    value={fila.telefono}
+                    onChange={(e) =>
+                      actualizarFila(lado, fila.claveLocal, {
+                        telefono: e.target.value
+                          .replace(/\D/g, "")
+                          .slice(0, 9),
+                      })
+                    }
+                    className="ap-campo h-8 rounded-lg px-2 font-mono text-[11px]"
+                  />
+                  <input
+                    type="text"
+                    maxLength={80}
+                    aria-label={`Comprobante puesto #${idx + 1} grupo ${lado}`}
+                    placeholder="Comprobante"
+                    value={fila.numeroComprobante}
+                    onChange={(e) =>
+                      actualizarFila(lado, fila.claveLocal, {
+                        numeroComprobante: e.target.value,
+                      })
+                    }
+                    className="ap-campo h-8 rounded-lg px-2 text-[11px]"
+                  />
                 </div>
               </div>
 
@@ -685,53 +735,11 @@ export function FormularioPactoGrupal({
   };
 
   return (
-    <div className="space-y-4">
-      {ultimoPacto && (
-        <div
-          role="status"
-          className="space-y-2 rounded-xl border border-emerald-500/35 bg-emerald-950/30 px-3.5 py-2.5 text-xs"
-        >
-          <div className="flex items-center gap-2">
-            <IconoCheck className="h-4 w-4 shrink-0 text-emerald-400" />
-            <span>
-              <strong>Pacto grupal {ultimoPacto.codigoPacto}</strong> registrado
-              ({ultimoPacto.aportesRojos.length} Rojo vs{" "}
-              {ultimoPacto.aportesAzules.length} Azul) · Pozo{" "}
-              <strong className="font-mono">
-                {formatearSoles(ultimoPacto.pozoTotalSoles)}
-              </strong>
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {[...ultimoPacto.aportesRojos, ...ultimoPacto.aportesAzules].map(
-              (ap) => (
-                <button
-                  key={ap.id}
-                  type="button"
-                  onClick={() => alAbrirTicket(ap)}
-                  className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold text-white ${
-                    ap.lado === "Rojo"
-                      ? "bg-red-600 hover:bg-red-500"
-                      : "bg-sky-600 hover:bg-sky-500"
-                  }`}
-                >
-                  <IconoRecibo className="h-3 w-3" />
-                  <span>
-                    {ap.nombreApostador} ({formatearSoles(ap.montoAportadoSoles)})
-                  </span>
-                </button>
-              )
-            )}
-          </div>
-        </div>
-      )}
-
-      <form id={idFormulario} onSubmit={manejarEnvio} className="space-y-4">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {renderizarColumna("Rojo", rojos, totalRojo, pelea.nombreGalponRoja)}
-          {renderizarColumna("Azul", azules, totalAzul, pelea.nombreGalponAzul)}
-        </div>
-      </form>
-    </div>
+    <form id={idFormulario} onSubmit={manejarEnvio} className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {renderizarColumna("Rojo", rojos, totalRojo, pelea.nombreGalponRoja)}
+        {renderizarColumna("Azul", azules, totalAzul, pelea.nombreGalponAzul)}
+      </div>
+    </form>
   );
 }

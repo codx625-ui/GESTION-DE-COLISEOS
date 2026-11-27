@@ -96,7 +96,6 @@ export function PanelCortesCajaTesoreria({
     return () => window.removeEventListener("keydown", manejarTecla);
   }, [corteAclarando, guardandoAclaracion]);
 
-  const cajaAbierta = previa?.estadoCaja === "Abierta";
   const efectivoEsperado = previa?.efectivoEsperadoSoles ?? 0;
 
   const totalContadorBilletes = useMemo(() => {
@@ -181,7 +180,7 @@ export function PanelCortesCajaTesoreria({
       setMostrarContador(false);
       setMensaje(
         tipoCorte === "Cierre"
-          ? "Corte de cierre registrado. La caja quedó cerrada y el arqueo se guardó en el historial."
+          ? "Corte de cierre registrado correctamente en el historial."
           : "Corte parcial registrado correctamente en el historial."
       );
     } catch (err: unknown) {
@@ -318,7 +317,7 @@ export function PanelCortesCajaTesoreria({
       </div>
 
       {/* Formulario de corte */}
-      {puedeOperar && !eventoFinalizado && cajaAbierta ? (
+      {puedeOperar && !eventoFinalizado && (
         <form
           onSubmit={manejarRegistrarCorte}
           aria-label="Registrar corte de caja"
@@ -382,10 +381,10 @@ export function PanelCortesCajaTesoreria({
               }`}
             >
               <strong className="block text-xs font-black uppercase">
-                Corte de cierre de turno
+                Corte de cierre del evento
               </strong>
               <span className="text-[11px] opacity-85">
-                Registra el arqueo final y cierra la sesión actual de caja.
+                Registra el arqueo final de efectivo de la tesorería del evento.
               </span>
             </button>
           </div>
@@ -509,19 +508,11 @@ export function PanelCortesCajaTesoreria({
               {guardando
                 ? "Guardando..."
                 : tipoCorte === "Cierre"
-                  ? "Confirmar corte y cerrar caja"
+                  ? "Confirmar corte de cierre"
                   : "Registrar corte parcial"}
             </button>
           </div>
         </form>
-      ) : (
-        !eventoFinalizado &&
-        puedeOperar && (
-          <div className="tesoreria-aviso rounded-2xl border border-amber-900/60 bg-amber-950/25 p-4 text-xs text-amber-200">
-            La caja no se encuentra abierta. Abra su caja desde la pestaña{" "}
-            <strong>Ingresos o Egresos</strong> para registrar un nuevo corte.
-          </div>
-        )
       )}
 
       {/* Historial inmutable de cortes */}

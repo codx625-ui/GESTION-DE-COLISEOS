@@ -17,9 +17,9 @@ import {
   GalloCombate,
   HistorialTesoreriaPaginado,
   PeleaCombate,
-  PeticionAbrirCajaTesoreria,
   PeticionAceptarInvitacion,
   PeticionAclararCorteCaja,
+  PeticionAbrirCajaTesoreria,
   PeticionActualizarEmpresa,
   PeticionActualizarMiPerfil,
   PeticionActualizarUsuario,
@@ -37,11 +37,16 @@ import {
   PeticionAnularPactoApuesta,
   PeticionRegistrarAporteApuesta,
   PeticionRegistrarPactoDirecto,
+  PeticionRegistrarPactoDuenios,
   PeticionRegistrarPactoGrupal,
+  PeticionConfirmarCustodiaPacto,
   PeticionReingresoGallo,
   PactoApuesta,
   PeticionRegistrarCorteCaja,
   PeticionRegistrarGalpon,
+  PeticionRegistrarPagoInscripcion,
+  PagoInscripcion,
+  ResumenPagosInscripcion,
   PeticionSincronizarClerk,
   PeticionVentaTaquilla,
   PreviaCorteCaja,
@@ -83,11 +88,37 @@ import {
   HistorialBitacoraPlataformaPaginado,
   ListadoDueniosPlataforma,
   ResumenPortadaPublica,
+  PreviaDepuracionEmpresa,
+  ActaDepuracionDatos,
+  ResumenSugerenciasPlataforma,
 } from "@/types/gallera";
 import { obtenerModoAdministradorActual } from "@/contexto/ModoAdministradorContexto";
 
-export const URL_BASE_API =
+export const URL_BASE_API_CRUDA =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5269/api";
+
+function resolverUrlBaseApi(urlCruda: string): string {
+  const limpia = urlCruda.trim().replace(/\/+$/, "");
+  if (typeof window !== "undefined" && process.env.NODE_ENV === "production") {
+    try {
+      const parsed = new URL(limpia);
+      const esLocal =
+        parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+      if (parsed.protocol !== "https:" && !esLocal) {
+        throw new Error(
+          "La URL pública de la API en producción debe utilizar HTTPS."
+        );
+      }
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("HTTPS")) {
+        throw error;
+      }
+    }
+  }
+  return limpia;
+}
+
+export const URL_BASE_API = resolverUrlBaseApi(URL_BASE_API_CRUDA);
 
 export class ErrorApi extends Error {
   readonly estadoHttp: number;
@@ -175,6 +206,7 @@ function esRutaOperativaProtegida(ruta: string): boolean {
     normalizada.startsWith("/taquilla") ||
     normalizada.startsWith("/galpones") ||
     normalizada.startsWith("/gallos") ||
+    normalizada.startsWith("/pagos-inscripcion") ||
     normalizada.startsWith("/cotejo") ||
     normalizada.startsWith("/peleas") ||
     normalizada.startsWith("/apuestas") ||
@@ -309,7 +341,16 @@ async function peticion<T>(ruta: string, opciones?: RequestInit): Promise<T> {
         contenidoError = JSON.parse(cuerpoError);
       } catch (error: unknown) {
         if (!(error instanceof SyntaxError)) throw error;
-        mensajeError = cuerpoError.split(/\r?\n/, 1)[0].trim() || mensajeError;
+        const primeraLinea = cuerpoError.split(/\r?\n/, 1)[0].trim();
+        const pareceTrazaOTecnico =
+          primeraLinea.startsWith("<") ||
+          /[a-zA-Z]:\\|\/(Users|home|var|app)\/|System\.|Exception:| at\s+/.test(
+            primeraLinea
+          );
+        mensajeError =
+          !pareceTrazaOTecnico && primeraLinea.length > 0 && primeraLinea.length <= 220
+            ? primeraLinea
+            : mensajeError;
         esJson = false;
       }
 
@@ -656,12 +697,9 @@ export const apiGallera = {
   obtenerEstadoCajaTesoreria: (eventoId: number) =>
     peticion<EstadoCajaTesoreriaResumen>(`/tesoreria/eventos/${eventoId}/caja`),
   abrirCajaTesoreria: (eventoId: number, datos: PeticionAbrirCajaTesoreria) =>
-    peticion<AperturaCajaTesoreria>(`/tesoreria/eventos/${eventoId}/caja/abrir`, {
+    peticion<AperturaCajaTesoreria>(`/tesoreria/eventos/${eventoId}/aperturas`, {
       method: "POST",
-      body: JSON.stringify({
-        ...datos,
-        claveIdempotencia: datos.claveIdempotencia || generarClaveIdempotencia(),
-      }),
+      body: JSON.stringify(datos),
     }),
   obtenerResumenTesoreria: (eventoId: number) =>
     peticion<ResumenTesoreria>(`/tesoreria/eventos/${eventoId}/movimientos`),
@@ -780,7 +818,21 @@ export const apiGallera = {
   obtenerGalpones: (eventoId?: number) =>
     peticion<Galpon[]>(`/galpones${eventoId ? `?eventoId=${eventoId}` : ""}`),
   registrarGalpon: (datos: PeticionRegistrarGalpon) =>
-    peticion<Galpon>("/galpones", { method: "POST", body: JSON.stringify(datos) }),
+    peticion<Galpon>("/galpones", {
+      method: "POST",
+      body: JSON.stringify(
+        datos.pagoInicial
+          ? {
+              ...datos,
+              pagoInicial: {
+                ...datos.pagoInicial,
+                claveIdempotencia:
+                  datos.pagoInicial.claveIdempotencia || generarClaveIdempotencia(),
+              },
+            }
+          : datos
+      ),
+    }),
   cambiarSuspensionGalpon: (
     id: number,
     datos: { suspendida: boolean; motivo?: string }
@@ -790,6 +842,18 @@ export const apiGallera = {
       body: JSON.stringify(datos),
     }),
   eliminarGalpon: (id: number) => peticion<void>(`/galpones/${id}`, { method: "DELETE" }),
+
+  // Pagos de Inscripción (exclusivo Mesa de Inscripción y Balanza / Directivos en modo editor)
+  obtenerResumenPagosInscripcion: (eventoId: number) =>
+    peticion<ResumenPagosInscripcion>(`/pagos-inscripcion?eventoId=${eventoId}`),
+  registrarPagoInscripcion: (datos: PeticionRegistrarPagoInscripcion) =>
+    peticion<PagoInscripcion>("/pagos-inscripcion", {
+      method: "POST",
+      body: JSON.stringify({
+        ...datos,
+        claveIdempotencia: datos.claveIdempotencia || generarClaveIdempotencia(),
+      }),
+    }),
 
   // Gallos
   obtenerGallos: (
@@ -917,6 +981,26 @@ export const apiGallera = {
           ...datos,
           claveIdempotencia: datos.claveIdempotencia || generarClaveIdempotencia(),
         }),
+      }
+    ),
+  registrarPactoDueniosApuesta: (
+    eventoId: number,
+    datos: PeticionRegistrarPactoDuenios
+  ) =>
+    peticion<PactoApuesta>(`/apuestas/eventos/${eventoId}/pactos-duenios`, {
+      method: "POST",
+      body: JSON.stringify(datos),
+    }),
+  confirmarCustodiaPactoApuesta: (
+    eventoId: number,
+    pactoId: number,
+    datos: PeticionConfirmarCustodiaPacto
+  ) =>
+    peticion<PactoApuesta>(
+      `/apuestas/eventos/${eventoId}/pactos/${pactoId}/confirmar-custodia`,
+      {
+        method: "POST",
+        body: JSON.stringify(datos),
       }
     ),
   registrarPactoGrupalApuesta: (
@@ -1215,4 +1299,45 @@ export const apiGallera = {
       clearTimeout(temporizador);
     }
   },
+
+  obtenerPreviaDepuracionEmpresa: () =>
+    peticion<PreviaDepuracionEmpresa>("/empresa/depuracion/previa"),
+
+  ejecutarDepuracionEmpresa: (datos: {
+    modo: "ConservarUltimosDos" | "BlanqueoEventosCerrados";
+    textoConfirmacion: string;
+    motivo?: string;
+  }) =>
+    peticion<ActaDepuracionDatos>("/empresa/depuracion/ejecutar", {
+      method: "POST",
+      body: JSON.stringify(datos),
+    }),
+
+  obtenerActasDepuracionEmpresa: () =>
+    peticion<ActaDepuracionDatos[]>("/empresa/depuracion/actas"),
+
+  obtenerSugerenciasDepuracionPlataforma: () =>
+    peticion<ResumenSugerenciasPlataforma>(
+      "/administracion-plataforma/depuracion/sugerencias"
+    ),
+
+  ejecutarDepuracionPlataforma: (datos: {
+    usuarioIdsEliminar: number[];
+    empresaIdsEliminar: number[];
+    empresaIdsRecortarADosEventos: number[];
+    textoConfirmacion: string;
+    motivo?: string;
+  }) =>
+    peticion<ActaDepuracionDatos>(
+      "/administracion-plataforma/depuracion/ejecutar",
+      {
+        method: "POST",
+        body: JSON.stringify(datos),
+      }
+    ),
+
+  obtenerActasDepuracionPlataforma: () =>
+    peticion<ActaDepuracionDatos[]>(
+      "/administracion-plataforma/depuracion/actas"
+    ),
 };

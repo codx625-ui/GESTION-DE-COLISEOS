@@ -1,24 +1,16 @@
 "use client";
 
-import { IconoCandado, IconoRecibo } from "@/componentes/comunes/Iconos";
-import {
-  formatearFechaHoraLimaTesoreria,
-  formatearSolesTesoreria,
-} from "@/servicios/utilidadesTesoreria";
-import type {
-  ResumenTesoreria,
-  TotalesSistemaLectura,
-} from "@/types/gallera";
+import { IconoRecibo } from "@/componentes/comunes/Iconos";
+import { formatearSolesTesoreria } from "@/servicios/utilidadesTesoreria";
+import type { TotalesSistemaLectura } from "@/types/gallera";
 
 interface PropiedadesTotalesSistema {
   totales: TotalesSistemaLectura | null;
-  resumenCaja: ResumenTesoreria | null;
   cargando: boolean;
 }
 
 export function PanelTotalesSistemaLectura({
   totales,
-  resumenCaja,
   cargando,
 }: PropiedadesTotalesSistema) {
   if (cargando && !totales) {
@@ -28,7 +20,6 @@ export function PanelTotalesSistemaLectura({
         aria-label="Cargando totales del sistema"
         className="space-y-4"
       >
-        <div className="h-16 animate-pulse rounded-2xl bg-zinc-800/60" />
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <div
@@ -58,36 +49,8 @@ export function PanelTotalesSistemaLectura({
     );
   }
 
-  const ingresosPropiosCaja =
-    resumenCaja?.totalIngresosPropiosCajaSoles ??
-    resumenCaja?.totalIngresosSoles ??
-    0;
-  const egresosCaja = resumenCaja?.totalEgresosSoles ?? 0;
-
   return (
     <section className="tesoreria-panel-contenido space-y-5 rounded-3xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5">
-      {/* Aviso explícito de solo lectura */}
-      <div className="tesoreria-aviso flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-800/60 bg-sky-950/30 px-4 py-3 text-xs text-sky-100">
-        <div className="flex items-start gap-2.5">
-          <IconoCandado className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
-          <div>
-            <strong className="uppercase tracking-wide text-sky-200">
-              Consulta en modo solo lectura
-            </strong>
-            <p className="mt-0.5 text-sky-100/80">
-              Estos totales provienen directamente de Taquilla, Inscripciones y
-              Apuestas. Desde Tesorería únicamente se consultan como referencia
-              y no se pueden modificar ni operar esos módulos. El dinero de
-              apuestas, pozos, premios y devoluciones no está disponible para
-              egresos de Tesorería.
-            </p>
-          </div>
-        </div>
-        <span className="whitespace-nowrap rounded-full border border-sky-700/60 bg-sky-900/40 px-2.5 py-1 text-[11px] font-bold">
-          Consultado: {formatearFechaHoraLimaTesoreria(totales.fechaConsulta)}
-        </span>
-      </div>
-
       {/* Tarjetas de resumen consolidado de solo lectura */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {/* Taquilla */}
@@ -273,104 +236,6 @@ export function PanelTotalesSistemaLectura({
             </div>
           </dl>
         </article>
-      </div>
-
-      {/* Comparativo referencial entre sistema y caja propia */}
-      <div className="tesoreria-tarjeta op-tarjeta op-tarjeta-azul rounded-2xl border border-zinc-800 bg-zinc-950/85 p-4">
-        <h3 className="tesoreria-etiqueta text-xs font-black uppercase tracking-wider text-zinc-300">
-          Comparativo referencial (sistema vs caja propia de tesorería)
-        </h3>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-white/15 bg-black/20 p-3">
-            <span className="block text-[11px] text-zinc-300">
-              Bruto sistema (Taq. + Insc.)
-            </span>
-            <strong className="mt-1 block text-lg font-black tabular-nums text-white">
-              {formatearSolesTesoreria(totales.totalBrutoSistemaSoles)}
-            </strong>
-          </div>
-          <div className="rounded-xl border border-white/15 bg-black/20 p-3">
-            <span className="block text-[11px] text-zinc-300">
-              Ingresos propios en caja
-            </span>
-            <strong className="mt-1 block text-lg font-black tabular-nums text-emerald-300">
-              {formatearSolesTesoreria(ingresosPropiosCaja)}
-            </strong>
-          </div>
-          <div className="rounded-xl border border-white/15 bg-black/20 p-3">
-            <span className="block text-[11px] text-zinc-300">
-              Egresos registrados en caja
-            </span>
-            <strong className="mt-1 block text-lg font-black tabular-nums text-rose-300">
-              {formatearSolesTesoreria(egresosCaja)}
-            </strong>
-          </div>
-          <div className="rounded-xl border border-white/15 bg-black/20 p-3">
-            <span className="block text-[11px] text-zinc-300">
-              Balance referencial neto
-            </span>
-            <strong className="mt-1 block text-lg font-black tabular-nums text-white">
-              {formatearSolesTesoreria(
-                totales.balanceNetoReferencialSoles - egresosCaja
-              )}
-            </strong>
-          </div>
-        </div>
-      </div>
-
-      {/* Detalle de comisiones por pelea (solo lectura) */}
-      <div className="space-y-3">
-        <h3 className="tesoreria-titulo-seccion text-sm font-black uppercase tracking-wider text-zinc-200">
-          Detalle de comisiones de apuestas por pelea ({totales.apuestas.detallePeleas.length})
-        </h3>
-        {totales.apuestas.detallePeleas.length === 0 ? (
-          <div className="tesoreria-estado-vacio rounded-2xl border border-dashed border-zinc-700 bg-zinc-950/40 px-6 py-8 text-center text-xs text-zinc-400">
-            Aún no existen apuestas con comisiones registradas en este evento.
-          </div>
-        ) : (
-          <div className="tesoreria-tabla-contenedor overflow-x-auto rounded-2xl border border-zinc-800">
-            <table className="w-full min-w-[600px] text-left text-sm">
-              <thead className="bg-zinc-950 text-[10px] uppercase tracking-wider text-zinc-400">
-                <tr>
-                  <th className="px-4 py-2.5">Pelea</th>
-                  <th className="px-4 py-2.5">Enfrentamiento</th>
-                  <th className="px-4 py-2.5 text-right">Total apostado</th>
-                  <th className="px-4 py-2.5 text-right">Comisión coliseo</th>
-                  <th className="px-4 py-2.5 text-right">Estado en caja</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-800">
-                {totales.apuestas.detallePeleas.map((pelea) => (
-                  <tr key={pelea.peleaId}>
-                    <td className="whitespace-nowrap px-4 py-2.5 font-bold text-zinc-200">
-                      Pelea #{pelea.numeroPelea}
-                    </td>
-                    <td className="px-4 py-2.5 text-xs text-zinc-300">
-                      {pelea.nombreGalponRoja} vs {pelea.nombreGalponAzul}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-zinc-300">
-                      {formatearSolesTesoreria(pelea.totalAportadoSoles)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-right font-bold tabular-nums text-emerald-300">
-                      {formatearSolesTesoreria(pelea.comisionRetenidaSoles)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                      <span
-                        className={`tesoreria-insignia-estado rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                          pelea.conciliadaConTesoreria
-                            ? "tesoreria-estado-exito border border-emerald-700/70 bg-emerald-950/40 text-emerald-300"
-                            : "tesoreria-estado-pendiente border border-amber-700/70 bg-amber-950/40 text-amber-300"
-                        }`}
-                      >
-                        {pelea.conciliadaConTesoreria ? "En caja" : "Pendiente"}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </div>
     </section>
   );

@@ -4,7 +4,9 @@
   --foco-color: #f59e0b;
   --foco-anillo: rgba(245, 158, 11, 0.24);
   --marco-ancho-maximo: 1380px;
-  --marco-relleno: clamp(10px, 1.5vw, 18px) clamp(12px, 2vw, 24px);
+  --marco-relleno-superior: 14px;
+  --marco-relleno-inferior: clamp(10px, 1.5vw, 18px);
+  --marco-relleno: var(--marco-relleno-superior) clamp(12px, 2vw, 24px) var(--marco-relleno-inferior);
   --marco-radio: 0px;
   --marco-superficie: transparent;
   --marco-borde: transparent;
@@ -55,6 +57,10 @@ body:has(.tarjeta-acceso) {
   overflow: visible;
 }
 
+html:has(.marco-pagina):not(:has(.pagina-acceso)) {
+  scrollbar-gutter: stable;
+}
+
 body:has(.marco-pagina) {
   height: auto;
   min-height: 100dvh;
@@ -73,7 +79,8 @@ body:has(.marco-pagina) {
   min-height: 0;
   margin: var(--marco-margen-superior) auto var(--marco-margen-inferior);
   padding: var(--marco-relleno);
-  padding-inline: max(clamp(12px, 2vw, 24px), env(safe-area-inset-left, 0px));
+  padding-inline-start: max(clamp(12px, 2vw, 24px), env(safe-area-inset-left, 0px));
+  padding-inline-end: max(clamp(12px, 2vw, 24px), env(safe-area-inset-right, 0px));
   overflow: visible;
   border: 0;
   border-radius: 0;
@@ -922,8 +929,6 @@ body[data-tema="claro"] .taquilla-pantalla .taquilla-lista-ventas::-webkit-scrol
     flex-direction: column;
     min-height: 0;
     overflow: hidden;
-    padding-top: 0.75rem;
-    padding-bottom: 0.75rem;
   }
 
   body:has(.balanza-pagina) main :has(.balanza-pagina) {
@@ -950,8 +955,8 @@ body[data-tema="claro"] .taquilla-pantalla .taquilla-lista-ventas::-webkit-scrol
     flex: 1 1 0%;
     flex-direction: column;
     min-height: 0;
-    margin-block: 8px 12px;
-    padding: clamp(12px, 1.5vw, 20px);
+    margin-top: 0;
+    margin-bottom: 12px;
     overflow: hidden;
   }
 
@@ -966,8 +971,6 @@ body[data-tema="claro"] .taquilla-pantalla .taquilla-lista-ventas::-webkit-scrol
     flex-direction: column;
     min-height: 0;
     overflow: hidden;
-    padding-top: 0.75rem;
-    padding-bottom: 0.75rem;
   }
 
   body:has(.inscripcion-estatica) main :has(.inscripcion-estatica) {
@@ -999,8 +1002,6 @@ body[data-tema="claro"] .taquilla-pantalla .taquilla-lista-ventas::-webkit-scrol
     display: block;
     min-height: 0;
     overflow: visible;
-    padding-top: 1rem;
-    padding-bottom: 1rem;
   }
 
   body:has(.inscripcion-estatica) main :has(.inscripcion-estatica) {
@@ -1020,7 +1021,8 @@ body[data-tema="claro"] .taquilla-pantalla .taquilla-lista-ventas::-webkit-scrol
     display: block;
     flex: none;
     min-height: 0;
-    margin-block: 12px 20px;
+    margin-top: 0;
+    margin-bottom: 20px;
     overflow: visible;
   }
 }
@@ -1037,8 +1039,6 @@ body[data-tema="claro"] .taquilla-pantalla .taquilla-lista-ventas::-webkit-scrol
     flex-direction: column;
     min-height: 0;
     overflow: hidden;
-    padding-top: 0.75rem;
-    padding-bottom: 0.75rem;
   }
 
   body:has(.taquilla-pantalla) .taquilla-pantalla {
@@ -1535,7 +1535,7 @@ body[data-tema="oscuro"] .tema-operativo .op-campo {
 
 @media (max-width: 639px) {
   .marco-pagina {
-    --marco-margen-superior: 16px;
+    --marco-margen-superior: 0px;
     --marco-margen-inferior: 24px;
   }
 
@@ -2580,9 +2580,8 @@ body:has(.apuestas-pantalla) .aplicacion-principal {
 
 .marco-pagina:has(.apuestas-pantalla) {
   width: 100%;
-  max-width: 1380px;
+  max-width: var(--marco-ancho-maximo);
   margin: 0 auto;
-  padding: clamp(10px, 1.4vw, 16px) clamp(14px, 2vw, 24px);
   border: 0 !important;
   border-radius: 0;
   background: transparent !important;
@@ -2784,6 +2783,94 @@ body[data-tema="claro"] .apuestas-pantalla {
 
 .apuestas-pantalla .ap-scroll-puestos::-webkit-scrollbar-thumb:hover {
   background-color: rgba(161, 161, 170, 0.55);
+}
+
+.apuestas-pantalla .ap-tabla-contenedor {
+  --ap-libro-cabecera: 36px;
+  --ap-libro-fila: 56px;
+  --ap-libro-caja: calc(
+    var(--ap-libro-cabecera) + 6 * var(--ap-libro-fila)
+  );
+  height: var(--ap-libro-caja);
+  max-height: var(--ap-libro-caja);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(161, 161, 170, 0.38) transparent;
+}
+
+.apuestas-pantalla .ap-tabla-contenedor::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.apuestas-pantalla .ap-tabla-contenedor::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.apuestas-pantalla .ap-tabla-contenedor::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: rgba(161, 161, 170, 0.38);
+}
+
+.apuestas-pantalla .ap-tabla-contenedor::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(161, 161, 170, 0.58);
+}
+
+.apuestas-pantalla .ap-tabla-cabecera-fija th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  height: var(--ap-libro-cabecera);
+  padding-top: 0;
+  padding-bottom: 0;
+  background-color: var(--ap-superficie);
+  box-shadow: inset 0 -1px 0 var(--ap-borde);
+}
+
+.apuestas-pantalla .ap-tabla-libro tbody td {
+  height: var(--ap-libro-fila);
+  padding-top: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--ap-borde);
+  line-height: 1.2;
+}
+
+.apuestas-pantalla .ap-tabla-libro tbody td.ap-celda-vacia {
+  height: calc(6 * var(--ap-libro-fila));
+  border-bottom: 0;
+}
+
+.apuestas-pantalla .ap-pagos-caja {
+  --ap-pago-fila: 52px;
+  height: calc(6 * var(--ap-pago-fila));
+  max-height: calc(6 * var(--ap-pago-fila));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.apuestas-pantalla .ap-pagos-fila {
+  min-height: var(--ap-pago-fila);
+  border-bottom: 1px solid var(--ap-borde);
+}
+
+@media (min-width: 640px) {
+  .apuestas-pantalla .ap-pagos-fila {
+    height: var(--ap-pago-fila);
+  }
+}
+
+.apuestas-pantalla .ap-coincidencia {
+  background-color: rgba(245, 158, 11, 0.32);
+  color: #fef3c7;
+  border-radius: 3px;
+  padding: 0 2px;
+  font-weight: 700;
+}
+
+body[data-tema="claro"] .apuestas-pantalla .ap-coincidencia {
+  background-color: #fde68a;
+  color: #78350f;
 }
 
 .apuestas-pantalla .ap-popover {
@@ -2991,12 +3078,6 @@ body[data-tema="claro"] .ruedo-pantalla .ruedo-badge-anillo-azul {
   color: #1e40af !important;
 }
 
-body[data-tema="claro"] .ruedo-pantalla .ruedo-badge-dictamen {
-  background-color: #d1fae5 !important;
-  border-color: #6ee7b7 !important;
-  color: #065f46 !important;
-}
-
 body[data-tema="claro"] .ruedo-pantalla .ruedo-reloj-digitos {
   color: #b45309 !important;
   filter: none !important;
@@ -3097,10 +3178,6 @@ body[data-tema="claro"] .ruedo-pantalla [class*="bg-red-950"] {
 }
 
 /* Sistema visual unificado del rol Emparejamientos y Pactos (claro y oscuro) */
-.marco-pagina:has(.rol-emparejamientos) {
-  padding: clamp(14px, 1.8vw, 24px);
-}
-
 .rol-emparejamientos {
   --rol-fondo: #111317;
   --rol-superficie: #181b21;
@@ -3853,8 +3930,9 @@ body[data-tema="claro"] {
 /* Objetivos táctiles cómodos en pantallas móviles */
 @media (max-width: 639px) {
   .marco-pagina {
-    padding-inline: max(12px, env(safe-area-inset-left, 0px));
-    padding-top: 8px;
+    padding-inline-start: max(12px, env(safe-area-inset-left, 0px));
+    padding-inline-end: max(12px, env(safe-area-inset-right, 0px));
+    padding-top: 12px;
     padding-bottom: 20px;
   }
 
@@ -4058,6 +4136,55 @@ body:has(.pagina-acceso) #campo-recordar {
 
 .tarjeta-acceso .cl-formButtonPrimary:hover {
   background: #183148 !important;
+}
+
+/* Impresión limpia en 1 hoja A4 para Actas de Depuración y Blanqueo */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body:has(.hoja-reporte-depuracion) {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body:has(.hoja-reporte-depuracion) header,
+  body:has(.hoja-reporte-depuracion) nav,
+  body:has(.hoja-reporte-depuracion) .no-imprimir-depuracion {
+    display: none !important;
+  }
+
+  .capa-modal-hoja-depuracion {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .caja-modal-hoja-depuracion {
+    max-width: none !important;
+    max-height: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+
+  .cuerpo-modal-hoja-depuracion {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .hoja-reporte-depuracion {
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
 }
 
 

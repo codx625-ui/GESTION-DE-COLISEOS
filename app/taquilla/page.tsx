@@ -648,7 +648,7 @@ function ContenidoPaginaTaquilla() {
             .fila-boleto-animada { animation: none !important; }
           }
 
-          /* 1) Limpieza de superficie de página y barra superior cuando se está en Taquilla */
+          /* 1) Limpieza de superficie de página cuando se está en Taquilla */
           body:not([data-tema="claro"]):has(.taquilla-pantalla) {
             background-color: #0d0e11 !important;
             color: #f2f3f5 !important;
@@ -667,39 +667,9 @@ function ContenidoPaginaTaquilla() {
             overflow: visible !important;
           }
 
-          /* Barra superior de roles (1: Izquierda pestañas, Derecha Modo editor) */
-          body:not([data-tema="claro"]):has(.taquilla-pantalla) .bra-barra {
-            border-bottom: 0 !important;
-          }
-          body:not([data-tema="claro"]):has(.taquilla-pantalla) .bra-barra .bra-btn-rol:not(.bra-btn-rol-activo) {
-            background: transparent !important;
-            border-color: transparent !important;
-            color: #b4bbc8 !important;
-          }
-          body:not([data-tema="claro"]):has(.taquilla-pantalla) .bra-barra .bra-btn-rol:not(.bra-btn-rol-activo):hover {
-            background: rgba(255, 255, 255, 0.04) !important;
-            border-color: transparent !important;
-            color: #f2f3f5 !important;
-          }
-          body:not([data-tema="claro"]):has(.taquilla-pantalla) .bra-barra .bra-btn-rol.bra-btn-rol-activo {
-            background: #f5b53d !important;
-            border-color: transparent !important;
-            color: #1a1304 !important;
-          }
-          body:not([data-tema="claro"]):has(.taquilla-pantalla) .bra-barra .bra-btn-modo {
-            background: transparent !important;
-            border-color: #3a3f4a !important;
-            color: #f2f3f5 !important;
-          }
-          body:not([data-tema="claro"]):has(.taquilla-pantalla) .bra-barra .bra-btn-modo .bra-modo-punto {
-            background: #f5b53d !important;
-          }
-
           /* Foco de teclado: contorno #f5b53d */
           .taquilla-pantalla button:focus-visible,
-          .taquilla-pantalla input:focus-visible,
-          body:not([data-tema="claro"]):has(.taquilla-pantalla) .bra-barra a:focus-visible,
-          body:not([data-tema="claro"]):has(.taquilla-pantalla) .bra-barra button:focus-visible {
+          .taquilla-pantalla input:focus-visible {
             outline: 2px solid #f5b53d !important;
             outline-offset: 2px !important;
           }
@@ -738,6 +708,9 @@ function ContenidoPaginaTaquilla() {
             body:has(.taquilla-pantalla) .taquilla-pantalla {
               height: calc(100dvh - 6.25rem) !important;
               min-height: 36rem !important;
+            }
+            body:has(.bra-franja):has(.taquilla-pantalla) .taquilla-pantalla {
+              height: calc(100dvh - 9.5rem) !important;
             }
             body:has(.taquilla-pantalla) .taquilla-paneles {
               flex: 1 1 0% !important;

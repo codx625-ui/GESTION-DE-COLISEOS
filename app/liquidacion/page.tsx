@@ -22,19 +22,12 @@ import {
 import { ProtectorRuta } from "@/componentes/comunes/ProtectorRuta";
 import { useSincronizarMensajeCabecera } from "@/contexto/MensajesCabeceraContexto";
 import { PanelCajaTesoreria } from "@/componentes/tesoreria/PanelCajaTesoreria";
-import { PanelCortesCajaTesoreria } from "@/componentes/tesoreria/PanelCortesCajaTesoreria";
 import { PanelReportesTesoreria } from "@/componentes/tesoreria/PanelReportesTesoreria";
-import { PanelHistorialTesoreria } from "@/componentes/tesoreria/PanelHistorialTesoreria";
 import { PanelTotalesSistemaLectura } from "@/componentes/tesoreria/PanelTotalesSistemaLectura";
 import type {
   BitacoraTesoreriaRegistro,
-  CorteCajaTesoreria,
   EstadoCajaTesoreriaResumen,
-  PeticionAbrirCajaTesoreria,
-  PeticionAclararCorteCaja,
   PeticionCorregirMovimientoTesoreria,
-  PeticionRegistrarCorteCaja,
-  PreviaCorteCaja,
   ReporteConsolidadoTesoreria,
   ResumenTesoreria,
   TipoMovimientoTesoreria,
@@ -57,12 +50,18 @@ interface MetricasEntorno {
 
 const SECCIONES_TESORERIA: {
   id: SeccionTesoreria;
+  numero: string;
   etiqueta: string;
   corta: string;
 }[] = [
-  { id: "ingresos", etiqueta: "Ingresos", corta: "Ingresos" },
-  { id: "egresos", etiqueta: "Egresos", corta: "Egresos" },
-  { id: "informes", etiqueta: "Informes y descargas", corta: "Informes" },
+  { id: "ingresos", numero: "1", etiqueta: "Ingresos", corta: "Ingresos" },
+  { id: "egresos", numero: "2", etiqueta: "Egresos", corta: "Egresos" },
+  {
+    id: "informes",
+    numero: "3",
+    etiqueta: "Informes y descargas",
+    corta: "Informes",
+  },
 ];
 
 function clasificarAncho(ancho: number): NivelAncho {
@@ -185,15 +184,12 @@ function ContenidoPaginaLiquidacion() {
     useState<ResumenTesoreria | null>(null);
   const [totalesSistema, setTotalesSistema] =
     useState<TotalesSistemaLectura | null>(null);
-  const [cortesCaja, setCortesCaja] = useState<CorteCajaTesoreria[]>([]);
-  const [previaCorte, setPreviaCorte] = useState<PreviaCorteCaja | null>(null);
   const [reporte, setReporte] = useState<ReporteConsolidadoTesoreria | null>(
     null
   );
   const [historialCache, setHistorialCache] = useState<
     BitacoraTesoreriaRegistro[]
   >([]);
-  const [versionRefresco, setVersionRefresco] = useState(0);
 
   const [cargando, setCargando] = useState<boolean>(true);
   const [actualizando, setActualizando] = useState<boolean>(false);
@@ -371,8 +367,6 @@ function ContenidoPaginaLiquidacion() {
     const resultados = await Promise.allSettled([
       apiGallera.obtenerEstadoCajaTesoreria(evId),
       apiGallera.obtenerResumenTesoreria(evId),
-      apiGallera.obtenerCortesCaja(evId),
-      apiGallera.obtenerPreviaCorteCaja(evId),
       apiGallera.obtenerReporteTesoreria(evId),
       apiGallera.obtenerTotalesSistemaTesoreria(evId),
     ]);
@@ -380,20 +374,15 @@ function ContenidoPaginaLiquidacion() {
     const [
       resEstado,
       resResumen,
-      resCortes,
-      resPrevia,
       resReporte,
       resTotalesSistema,
     ] = resultados;
 
     if (resEstado.status === "fulfilled") setEstadoCaja(resEstado.value);
     if (resResumen.status === "fulfilled") setResumenTesoreria(resResumen.value);
-    if (resCortes.status === "fulfilled") setCortesCaja(resCortes.value);
-    if (resPrevia.status === "fulfilled") setPreviaCorte(resPrevia.value);
     if (resReporte.status === "fulfilled") setReporte(resReporte.value);
     if (resTotalesSistema.status === "fulfilled") setTotalesSistema(resTotalesSistema.value);
 
-    setVersionRefresco((v) => v + 1);
     setError(extraerMensajesError(resultados));
   }, []);
 
@@ -430,8 +419,6 @@ function ContenidoPaginaLiquidacion() {
             setEstadoCaja(null);
             setResumenTesoreria(null);
             setTotalesSistema(null);
-            setCortesCaja([]);
-            setPreviaCorte(null);
             setReporte(null);
             setHistorialCache([]);
             setCargando(false);
@@ -444,8 +431,6 @@ function ContenidoPaginaLiquidacion() {
       const resultados = await Promise.allSettled([
         apiGallera.obtenerEstadoCajaTesoreria(eventoActual.id),
         apiGallera.obtenerResumenTesoreria(eventoActual.id),
-        apiGallera.obtenerCortesCaja(eventoActual.id),
-        apiGallera.obtenerPreviaCorteCaja(eventoActual.id),
         apiGallera.obtenerReporteTesoreria(eventoActual.id),
         apiGallera.obtenerTotalesSistemaTesoreria(eventoActual.id),
       ]);
@@ -455,8 +440,6 @@ function ContenidoPaginaLiquidacion() {
       const [
         resEstado,
         resResumen,
-        resCortes,
-        resPrevia,
         resReporte,
         resTotalesSistema,
       ] = resultados;
@@ -465,14 +448,11 @@ function ContenidoPaginaLiquidacion() {
       setResumenTesoreria(
         resResumen.status === "fulfilled" ? resResumen.value : null
       );
-      setCortesCaja(resCortes.status === "fulfilled" ? resCortes.value : []);
-      setPreviaCorte(resPrevia.status === "fulfilled" ? resPrevia.value : null);
       setReporte(resReporte.status === "fulfilled" ? resReporte.value : null);
       setTotalesSistema(
         resTotalesSistema.status === "fulfilled" ? resTotalesSistema.value : null
       );
       setHistorialCache([]);
-      setVersionRefresco((v) => v + 1);
       setError(extraerMensajesError(resultados));
       setCargando(false);
     };
@@ -519,9 +499,15 @@ function ContenidoPaginaLiquidacion() {
     }
   };
 
-  const manejarAbrirCaja = async (datos: PeticionAbrirCajaTesoreria) => {
+  const manejarAbrirCaja = async (datos: {
+    fondoInicialEfectivoSoles: number;
+    observaciones?: string;
+    claveIdempotencia?: string;
+  }) => {
     if (!eventoActual || !sesion || !puedeOperar) {
-      throw new Error("Solo el Tesorero o Administrador puede abrir la caja.");
+      throw new Error(
+        "Solo el Tesorero o Administrador puede abrir la caja de tesorería."
+      );
     }
     await apiGallera.abrirCajaTesoreria(eventoActual.id, datos);
     await refrescarDatos(eventoActual.id);
@@ -576,33 +562,6 @@ function ContenidoPaginaLiquidacion() {
     await apiGallera.corregirMovimientoTesoreria(
       eventoActual.id,
       movimientoId,
-      datos
-    );
-    await refrescarDatos(eventoActual.id);
-  };
-
-  const manejarRegistrarCorte = async (datos: PeticionRegistrarCorteCaja) => {
-    if (!eventoActual || !sesion || !puedeOperar) {
-      throw new Error(
-        "Solo el Tesorero o Administrador puede registrar cortes de caja."
-      );
-    }
-    await apiGallera.registrarCorteCaja(eventoActual.id, datos);
-    await refrescarDatos(eventoActual.id);
-  };
-
-  const manejarAclararCorte = async (
-    corteId: number,
-    datos: PeticionAclararCorteCaja
-  ) => {
-    if (!eventoActual || !sesion || !puedeOperar) {
-      throw new Error(
-        "Solo el Tesorero o Administrador puede agregar aclaraciones de cortes."
-      );
-    }
-    await apiGallera.registrarAclaracionCorteCaja(
-      eventoActual.id,
-      corteId,
       datos
     );
     await refrescarDatos(eventoActual.id);
@@ -702,84 +661,94 @@ function ContenidoPaginaLiquidacion() {
             position: relative;
             z-index: 20;
             flex-shrink: 0;
-            display: grid;
-            grid-template-columns: minmax(0, 1fr);
-            gap: 14px;
-            padding: 18px clamp(14px, calc(var(--tes-w) * 0.018), 24px) 14px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px clamp(14px, calc(var(--tes-w) * 0.018), 24px);
             border-bottom: 1px solid #253445;
             background: #111c29;
             min-width: 0;
           }
 
-          .tes-cabecera-modulo {
+          .tes-tabs-track {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            gap: 16px;
+            gap: 4px;
+            width: fit-content;
+            max-width: 100%;
+            overflow-x: auto;
+            padding: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 0.875rem;
+            background: #1a1e28;
             min-width: 0;
+            scrollbar-width: none;
           }
 
-          .tes-cabecera-modulo h1 {
-            margin: 2px 0 0;
-            color: #f1f5f9;
-            font-size: clamp(20px, 2vw, 25px);
-            font-weight: 750;
-            letter-spacing: -0.035em;
-            line-height: 1.15;
-          }
-
-          .tes-modulo-etiqueta {
-            color: #70b8c5;
-            font-size: 10px;
-            font-weight: 800;
-            letter-spacing: 0.13em;
-            text-transform: uppercase;
-          }
-
-          .tes-modulo-descripcion {
-            margin: 5px 0 0;
-            color: #9aaabd;
-            font-size: 12px;
-            line-height: 1.45;
-          }
-
-          .tes-tabs-track {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            align-items: stretch;
-            gap: 7px;
-            padding: 0;
-            border: 0;
-            background: transparent;
-            min-width: 0;
+          .tes-tabs-track::-webkit-scrollbar {
+            display: none;
           }
 
           .tes-tab-item {
+            display: inline-flex;
+            flex-shrink: 0;
+            align-items: center;
             justify-content: center;
-            min-height: 42px;
-            border: 1px solid #293a4c;
-            background: #152231;
-            color: #a9b8c8;
+            gap: 8px;
+            height: 36px;
+            padding: 0 12px;
+            border: 0;
+            border-radius: 0.5rem;
+            background: transparent;
+            color: #9ca3af;
             font-size: 12px;
+            font-weight: 700;
+            line-height: 1;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background-color 150ms ease, color 150ms ease;
           }
 
           .tes-tab-item[aria-selected="true"] {
-            border-color: #39798a;
-            background: #1b5363;
-            box-shadow: inset 0 0 0 1px rgba(112, 184, 197, 0.16);
-            color: #f3fbfc;
+            border: 0;
+            background: #f59e0b;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+            color: #09090b;
           }
 
           .tes-tab-item:not([aria-selected="true"]):hover {
-            border-color: #426073;
-            background: #1a2a3a;
-            color: #edf4fa;
+            background: rgba(148, 163, 184, 0.08);
+            color: #f4f5f7;
+          }
+
+          .tes-tab-numero {
+            display: inline-flex;
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            background: rgba(113, 113, 122, 0.15);
+            color: currentColor;
+            opacity: 0.8;
+            font-size: 10px;
+            font-weight: 900;
+            line-height: 1;
+          }
+
+          .tes-tab-item[aria-selected="true"] .tes-tab-numero {
+            background: rgba(0, 0, 0, 0.15);
+            color: currentColor;
+            opacity: 1;
           }
 
           .tes-tab-item:focus-visible,
           .tes-barra-superior button:focus-visible,
           .tes-barra-superior select:focus-visible {
-            outline: 2px solid #70b8c5;
+            outline: 2px solid #f59e0b;
             outline-offset: 2px;
           }
 
@@ -789,6 +758,7 @@ function ContenidoPaginaLiquidacion() {
             justify-content: flex-end;
             gap: 8px;
             flex-shrink: 0;
+            margin-left: auto;
           }
 
           .tes-selector-evento {
@@ -949,27 +919,26 @@ function ContenidoPaginaLiquidacion() {
             background: #ffffff;
           }
 
-          body[data-tema="claro"] .tes-shell.tesoreria-pantalla .tes-cabecera-modulo h1 {
-            color: #16344d;
-          }
-
-          body[data-tema="claro"] .tes-shell.tesoreria-pantalla .tes-modulo-etiqueta {
-            color: #236d7e;
-          }
-
-          body[data-tema="claro"] .tes-shell.tesoreria-pantalla .tes-modulo-descripcion {
-            color: #526a7f;
+          body[data-tema="claro"] .tes-shell.tesoreria-pantalla .tes-tabs-track {
+            border-color: #e2e8f0;
+            background: #f1f5f9;
           }
 
           body[data-tema="claro"] .tes-shell.tesoreria-pantalla .tes-tab-item {
-            border-color: #d0dce7;
-            background: #f1f6fa;
-            color: #35516b;
+            border: 0;
+            background: transparent;
+            color: #475569;
+          }
+
+          body[data-tema="claro"] .tes-shell.tesoreria-pantalla .tes-tab-item:not([aria-selected="true"]):hover {
+            background: rgba(148, 163, 184, 0.14);
+            color: #0f172a;
           }
 
           body[data-tema="claro"] .tes-shell.tesoreria-pantalla .tes-tab-item[aria-selected="true"] {
-            border-color: #1b5a70;
-            background: #1b5a70;
+            border: 0;
+            background: #1b5a87;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
             color: #ffffff;
           }
 
@@ -1033,15 +1002,14 @@ function ContenidoPaginaLiquidacion() {
           }
 
           @media (max-width: 640px) {
-            .tes-cabecera-modulo {
-              align-items: flex-start;
-              flex-direction: column;
+            .tes-barra-superior {
               gap: 10px;
             }
 
             .tes-barra-acciones {
-              width: 100%;
-              justify-content: flex-start;
+              max-width: 100%;
+              min-width: 0;
+              flex-shrink: 1;
             }
 
             .tes-selector-evento {
@@ -1051,9 +1019,8 @@ function ContenidoPaginaLiquidacion() {
             }
 
             .tes-tab-item {
-              min-height: 40px;
-              padding: 7px 5px;
-              font-size: 11px;
+              padding: 0 10px;
+              font-size: 12px;
             }
           }
 
@@ -1080,12 +1047,10 @@ function ContenidoPaginaLiquidacion() {
             }
             .tes-barra-superior,
             .tes-toasts,
-            .tesoreria-panel-historial,
             .tesoreria-reporte-imprimible > .tesoreria-tarjeta:first-child,
             #panel-tesoreria-ingresos,
             #panel-tesoreria-egresos,
-            #panel-tesoreria-cortes,
-            #panel-tesoreria-informes > .tesoreria-panel-historial {
+            #panel-tesoreria-cortes {
               display: none !important;
             }
             #panel-tesoreria-informes {
@@ -1185,54 +1150,6 @@ function ContenidoPaginaLiquidacion() {
               aria-label="Secciones de tesorería"
               className="tes-barra-superior tesoreria-barra-secciones print:hidden"
             >
-              <div className="tes-cabecera-modulo">
-                <div>
-                  <span className="tes-modulo-etiqueta">Gestión financiera</span>
-                  <h1>Tesorería</h1>
-                  <p className="tes-modulo-descripcion">
-                    Consulta ingresos, administra fondos propios y descarga informes.
-                  </p>
-                </div>
-                <div className="tes-barra-acciones">
-                  {esSoloRolTesorero && eventos.length > 1 && (
-                    <select
-                      aria-label="Cambiar evento a consultar en tesorería"
-                      value={eventoActual.id}
-                      onChange={(ev) => {
-                        const id = Number(ev.target.value);
-                        if (id > 0) void seleccionarEvento(id);
-                      }}
-                      className="tes-selector-evento"
-                      title="Cambiar entre eventos activos y finalizados para consultar reportes"
-                    >
-                      {eventos.map((ev) => (
-                        <option key={ev.id} value={ev.id}>
-                          N.° {ev.numeroEvento ?? ev.id} · {ev.nombre} (
-                          {ETIQUETAS_ESTADO_EVENTO[ev.estado]})
-                        </option>
-                      ))}
-                    </select>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={manejarActualizacionManual}
-                    disabled={actualizando || cargando}
-                    aria-label="Actualizar datos de tesorería"
-                    className="op-boton-secundario inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs font-bold text-zinc-100 transition hover:border-emerald-500/40 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <IconoActualizar
-                      className={`h-3.5 w-3.5 ${
-                        actualizando ? "animate-spin" : ""
-                      }`}
-                    />
-                    <span className="tes-texto-largo">
-                      {actualizando ? "Actualizando..." : "Actualizar"}
-                    </span>
-                  </button>
-                </div>
-              </div>
-
               <div role="tablist" className="tes-tabs-track">
                 {SECCIONES_TESORERIA.map((seccion) => {
                   const activa = seccionActiva === seccion.id;
@@ -1245,17 +1162,55 @@ function ContenidoPaginaLiquidacion() {
                       aria-selected={activa}
                       aria-controls={`panel-tesoreria-${seccion.id}`}
                       onClick={() => setSeccionActiva(seccion.id)}
-                      className={`op-pestana tes-tab-item font-bold ${
-                        activa
-                          ? "op-pestana-activa"
-                          : "border-transparent text-zinc-300 hover:bg-zinc-800/90 hover:text-zinc-100"
-                      }`}
+                      className="tes-tab-item"
                     >
+                      <span className="tes-tab-numero" aria-hidden="true">
+                        {seccion.numero}
+                      </span>
                       <span className="tes-texto-largo">{seccion.etiqueta}</span>
                       <span className="tes-texto-corto">{seccion.corta}</span>
                     </button>
                   );
                 })}
+              </div>
+
+              <div className="tes-barra-acciones">
+                {esSoloRolTesorero && eventos.length > 1 && (
+                  <select
+                    aria-label="Cambiar evento a consultar en tesorería"
+                    value={eventoActual.id}
+                    onChange={(ev) => {
+                      const id = Number(ev.target.value);
+                      if (id > 0) void seleccionarEvento(id);
+                    }}
+                    className="tes-selector-evento"
+                    title="Cambiar entre eventos activos y finalizados para consultar reportes"
+                  >
+                    {eventos.map((ev) => (
+                      <option key={ev.id} value={ev.id}>
+                        N.° {ev.numeroEvento ?? ev.id} · {ev.nombre} (
+                        {ETIQUETAS_ESTADO_EVENTO[ev.estado]})
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <button
+                  type="button"
+                  onClick={manejarActualizacionManual}
+                  disabled={actualizando || cargando}
+                  aria-label="Actualizar datos de tesorería"
+                  className="op-boton-secundario inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs font-bold text-zinc-100 transition hover:border-emerald-500/40 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <IconoActualizar
+                    className={`h-3.5 w-3.5 ${
+                      actualizando ? "animate-spin" : ""
+                    }`}
+                  />
+                  <span className="tes-texto-largo">
+                    {actualizando ? "Actualizando..." : "Actualizar"}
+                  </span>
+                </button>
               </div>
             </nav>
 
@@ -1274,7 +1229,6 @@ function ContenidoPaginaLiquidacion() {
                     >
                       <PanelTotalesSistemaLectura
                         totales={totalesSistema}
-                        resumenCaja={resumenTesoreria}
                         cargando={cargando}
                       />
                       <PanelCajaTesoreria
@@ -1289,11 +1243,6 @@ function ContenidoPaginaLiquidacion() {
                         alRegistrarMovimiento={manejarRegistrarMovimiento}
                         alAnularMovimiento={manejarAnularMovimiento}
                         alCorregirMovimiento={manejarCorregirMovimiento}
-                        alIrACortes={() =>
-                          document
-                            .getElementById("panel-tesoreria-cortes")
-                            ?.scrollIntoView({ behavior: "smooth", block: "start" })
-                        }
                       />
                     </div>
                   )}
@@ -1317,24 +1266,7 @@ function ContenidoPaginaLiquidacion() {
                         alRegistrarMovimiento={manejarRegistrarMovimiento}
                         alAnularMovimiento={manejarAnularMovimiento}
                         alCorregirMovimiento={manejarCorregirMovimiento}
-                        alIrACortes={() =>
-                          document
-                            .getElementById("panel-tesoreria-cortes")
-                            ?.scrollIntoView({ behavior: "smooth", block: "start" })
-                        }
                       />
-                      <div id="panel-tesoreria-cortes" className="scroll-mt-4">
-                        <PanelCortesCajaTesoreria
-                          eventoId={eventoActual.id}
-                          cortes={cortesCaja}
-                          previa={previaCorte}
-                          puedeOperar={puedeOperar}
-                          eventoFinalizado={eventoActual.estado === "Finalizado"}
-                          nombreResponsable={nombreResponsable}
-                          alRegistrarCorte={manejarRegistrarCorte}
-                          alAclararCorte={manejarAclararCorte}
-                        />
-                      </div>
                     </div>
                   )}
 
@@ -1351,10 +1283,6 @@ function ContenidoPaginaLiquidacion() {
                         cargando={cargando}
                         alImprimir={manejarImprimirReporte}
                         alDescargarHistorialCsv={manejarDescargarHistorialCsv}
-                      />
-                      <PanelHistorialTesoreria
-                        eventoId={eventoActual.id}
-                        versionRefresco={versionRefresco}
                       />
                     </div>
                   )}

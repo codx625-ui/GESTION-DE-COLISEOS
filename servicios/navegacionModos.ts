@@ -42,6 +42,7 @@ const RUTAS_EXCLUIDAS_MODO: readonly string[] = [
   "/aceptar-invitacion",
   "/sso-callback",
   "/tv",
+  "/limpiar-bd",
 ];
 
 // Sub-rutas de solo lectura que no montan PanelGobiernoRol en ProtectorRuta

@@ -3,20 +3,18 @@
 import { useMemo, useState } from "react";
 import {
   IconoCandado,
-  IconoMas,
   IconoMenos,
   IconoRecibo,
 } from "@/componentes/comunes/Iconos";
-import { ModalAbrirCajaTesoreria } from "@/componentes/tesoreria/ModalAbrirCajaTesoreria";
 import { ModalCorregirAnularMovimiento } from "@/componentes/tesoreria/ModalCorregirAnularMovimiento";
 import { ModalHistorialMovimiento } from "@/componentes/tesoreria/ModalHistorialMovimiento";
 import { ModalMovimientoTesoreria } from "@/componentes/tesoreria/ModalMovimientoTesoreria";
 import {
-  ETIQUETAS_ESTADO_CAJA,
   ETIQUETAS_ESTADO_VIGENCIA,
   METODOS_PAGO_TESORERIA,
   formatearFechaHoraLimaTesoreria,
   formatearSolesTesoreria,
+  generarClaveIdempotenciaTesoreria,
 } from "@/servicios/utilidadesTesoreria";
 import type {
   EstadoCajaTesoreriaResumen,
@@ -35,7 +33,7 @@ interface PropiedadesPanelCaja {
   puedeOperar: boolean;
   eventoFinalizado: boolean;
   cargando: boolean;
-  alAbrirCaja: (datos: PeticionAbrirCajaTesoreria) => Promise<void>;
+  alAbrirCaja?: (datos: PeticionAbrirCajaTesoreria) => Promise<void>;
   alRegistrarMovimiento: (datos: {
     tipo: TipoMovimientoTesoreria;
     categoria: string;
@@ -54,7 +52,6 @@ interface PropiedadesPanelCaja {
     movimientoId: number,
     datos: PeticionCorregirMovimientoTesoreria
   ) => Promise<void>;
-  alIrACortes: () => void;
 }
 
 const MOVIMIENTOS_POR_PAGINA = 10;
@@ -74,11 +71,14 @@ export function PanelCajaTesoreria({
   alRegistrarMovimiento,
   alAnularMovimiento,
   alCorregirMovimiento,
-  alIrACortes,
 }: PropiedadesPanelCaja) {
-  const [modalAbrirCaja, setModalAbrirCaja] = useState(false);
   const [modalMovimiento, setModalMovimiento] =
     useState<TipoMovimientoTesoreria | null>(null);
+  const [modalAperturaAbierto, setModalAperturaAbierto] = useState(false);
+  const [fondoInicialTexto, setFondoInicialTexto] = useState("0");
+  const [observacionesApertura, setObservacionesApertura] = useState("");
+  const [abriendoCaja, setAbriendoCaja] = useState(false);
+  const [errorApertura, setErrorApertura] = useState<string | null>(null);
   const [ajusteModal, setAjusteModal] = useState<{
     modo: "corregir" | "anular";
     movimiento: MovimientoTesoreria;
@@ -94,10 +94,7 @@ export function PanelCajaTesoreria({
   >("Todos");
   const [pagina, setPagina] = useState(1);
 
-  const estadoActual =
-    estadoCaja?.estadoCaja ?? resumen?.estadoCaja ?? "SinAbrir";
-  const cajaAbierta = estadoActual === "Abierta";
-  const puedeRegistrarEnCaja = puedeOperar && !eventoFinalizado && cajaAbierta;
+  const puedeRegistrarEnCaja = puedeOperar && !eventoFinalizado;
 
   const movimientos = useMemo(
     () =>
@@ -185,118 +182,56 @@ export function PanelCajaTesoreria({
       }, 0),
     [resumen?.movimientos]
   );
+  const estadoCajaActual = estadoCaja?.estadoCaja ?? "SinAbrir";
+  const cajaAbierta = estadoCajaActual === "Abierta";
+  const puedeRegistrarConCaja = puedeRegistrarEnCaja && cajaAbierta;
+  const fondoInicialActivo =
+    estadoCaja?.aperturaActiva?.fondoInicialEfectivoSoles ?? 0;
   const ingresosVigentes = resumen?.totalIngresosSoles ?? 0;
   const egresosVigentes = resumen?.totalEgresosSoles ?? 0;
   const saldoPropioDisponible =
-    (resumen?.totalIngresosPropiosCajaSoles ?? 0) - egresosVigentes;
+    fondoInicialActivo +
+    (resumen?.totalIngresosPropiosCajaSoles ?? 0) -
+    egresosVigentes;
 
   return (
     <section className="tesoreria-panel-contenido space-y-4 rounded-3xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5">
-      {/* Barra de estado de caja y acciones directas */}
-      <div className="tesoreria-tarjeta flex flex-col gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/80 p-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`tesoreria-insignia-estado rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wide ${
-                cajaAbierta
-                  ? "tesoreria-estado-exito border border-emerald-700/70 bg-emerald-950/50 text-emerald-300"
-                  : estadoActual === "Cerrada"
-                    ? "tesoreria-estado-pendiente border border-amber-700/70 bg-amber-950/40 text-amber-300"
-                    : "tesoreria-estado-pendiente border border-zinc-700 bg-zinc-900 text-zinc-300"
-              }`}
-            >
-              {ETIQUETAS_ESTADO_CAJA[estadoActual]}
-            </span>
-            {estadoCaja?.aperturaActiva && (
-              <span className="text-xs text-zinc-400">
-                Apertura #{estadoCaja.aperturaActiva.id} ·{" "}
-                {formatearFechaHoraLimaTesoreria(
-                  estadoCaja.aperturaActiva.fechaApertura
-                )}{" "}
-                (Lima) · Fondo inicial:{" "}
-                <strong className="tabular-nums text-zinc-200">
-                  {formatearSolesTesoreria(
-                    estadoCaja.aperturaActiva.fondoInicialEfectivoSoles
-                  )}
-                </strong>
-              </span>
-            )}
-            {!cajaAbierta && estadoCaja?.ultimoCorte && (
-              <span className="text-xs text-zinc-400">
-                Último cierre:{" "}
-                {formatearFechaHoraLimaTesoreria(
-                  estadoCaja.ultimoCorte.fechaCorte
-                )}{" "}
-                (Lima) · Contado:{" "}
-                <strong className="tabular-nums text-zinc-200">
-                  {formatearSolesTesoreria(
-                    estadoCaja.ultimoCorte.efectivoContadoSoles
-                  )}
-                </strong>
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-zinc-400">
-            {eventoFinalizado
-              ? "Evento finalizado: caja y libro disponibles en modo de consulta permanente."
-              : vista === "ingresos"
-                ? "Los totales de Taquilla e Inscripciones se consultan arriba. Registre solo entregas de fondos propias ya recibidas; esos totales no se duplican en caja."
-                : cajaAbierta
-                  ? "Caja lista para registrar egresos, correcciones, anulaciones y cortes."
-                  : "Abra su caja con el fondo inicial en efectivo para comenzar a registrar egresos."}
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/75 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wide ${
+              estadoCajaActual === "Abierta"
+                ? "bg-emerald-500/15 text-emerald-300"
+                : estadoCajaActual === "Cerrada"
+                  ? "bg-zinc-800 text-zinc-300"
+                  : "bg-amber-500/15 text-amber-300"
+            }`}
+          >
+            {estadoCajaActual === "Abierta"
+              ? "Caja abierta"
+              : estadoCajaActual === "Cerrada"
+                ? "Caja cerrada"
+                : "Sin abrir"}
+          </span>
+          <span className="text-zinc-300">
+            {cajaAbierta
+              ? `Fondo inicial activo: ${formatearSolesTesoreria(fondoInicialActivo)}`
+              : "Abra la caja con el fondo inicial para habilitar ingresos y egresos."}
+          </span>
         </div>
-
-        {puedeOperar && !eventoFinalizado && (
-          <div className="flex flex-wrap items-center gap-2">
-            {!cajaAbierta ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setMensajeExito(null);
-                  setModalAbrirCaja(true);
-                }}
-                className="op-boton-primario cursor-pointer rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-zinc-950 transition hover:bg-emerald-400"
-              >
-                Abrir caja
-              </button>
-            ) : (
-              vista === "ingresos" ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMensajeExito(null);
-                    setModalMovimiento("Ingreso");
-                  }}
-                  className="op-boton-primario inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2.5 text-xs font-black uppercase tracking-wide text-zinc-950 transition hover:bg-emerald-400"
-                >
-                  <IconoMas className="h-3.5 w-3.5" />
-                  <span>Registrar entrega recibida</span>
-                </button>
-              ) : (
-                <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMensajeExito(null);
-                    setModalMovimiento("Egreso");
-                  }}
-                  className="op-boton-peligro inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2.5 text-xs font-black uppercase tracking-wide text-white transition hover:bg-rose-500"
-                >
-                  <IconoMenos className="h-3.5 w-3.5" />
-                  <span>Registrar egreso</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={alIrACortes}
-                  className="op-boton-secundario cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 px-3.5 py-2.5 text-xs font-bold text-zinc-100 transition hover:border-amber-500/50 hover:bg-zinc-700"
-                >
-                  Ir a corte de caja
-                </button>
-                </>
-              )
-            )}
-          </div>
+        {puedeRegistrarEnCaja && alAbrirCaja && !cajaAbierta && (
+          <button
+            type="button"
+            onClick={() => {
+              setErrorApertura(null);
+              setFondoInicialTexto("0");
+              setObservacionesApertura("");
+              setModalAperturaAbierto(true);
+            }}
+            className="op-boton-primario cursor-pointer rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-black uppercase tracking-wide text-zinc-950 transition hover:bg-amber-400"
+          >
+            Abrir caja
+          </button>
         )}
       </div>
 
@@ -400,6 +335,46 @@ export function PanelCajaTesoreria({
               : "Libro de egresos"}{" "}
             ({movimientosFiltrados.length})
           </h3>
+          {puedeOperar && !eventoFinalizado && (
+            <div className="flex flex-wrap items-center gap-2">
+              {vista === "ingresos" ? (
+                <button
+                  type="button"
+                  disabled={!puedeRegistrarConCaja}
+                  onClick={() => {
+                    setMensajeExito(null);
+                    setModalMovimiento("Ingreso");
+                  }}
+                  title={
+                    cajaAbierta
+                      ? undefined
+                      : "Debe abrir la caja antes de registrar ingresos"
+                  }
+                  className="op-boton-primario inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-black uppercase tracking-wide text-zinc-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <span>Registrar ingreso</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!puedeRegistrarConCaja}
+                  onClick={() => {
+                    setMensajeExito(null);
+                    setModalMovimiento("Egreso");
+                  }}
+                  title={
+                    cajaAbierta
+                      ? undefined
+                      : "Debe abrir la caja antes de registrar egresos"
+                  }
+                  className="op-boton-peligro inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-black uppercase tracking-wide text-white transition hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <IconoMenos className="h-3.5 w-3.5" />
+                  <span>Registrar egreso</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Filtros */}
@@ -478,9 +453,7 @@ export function PanelCajaTesoreria({
             <p className="mt-1 max-w-md text-xs text-zinc-400">
               {vista === "ingresos"
                 ? "Los ingresos de los módulos del sistema se consultan en el resumen de arriba. Los ingresos propios aparecerán aquí al registrarse."
-                : cajaAbierta
-                  ? "Use el botón Registrar egreso para agregar un pago a la caja propia."
-                  : "Abra su caja de tesorería para comenzar a registrar egresos."}
+                : "Use el botón Registrar egreso para agregar un pago a la caja propia."}
             </p>
           </div>
         ) : movimientosFiltrados.length === 0 ? (
@@ -826,25 +799,143 @@ export function PanelCajaTesoreria({
         )}
       </div>
 
-      {/* Modales (montados al abrir para estado inicial limpio) */}
-      {modalAbrirCaja && (
-        <ModalAbrirCajaTesoreria
-          abierto={modalAbrirCaja}
-          nombreResponsable={nombreResponsable}
-          alCerrar={() => setModalAbrirCaja(false)}
-          alConfirmar={async (datos) => {
-            await alAbrirCaja(datos);
-            setMensajeExito("Caja abierta correctamente y registrada en el historial.");
+      {modalAperturaAbierto && alAbrirCaja && (
+        <div
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onMouseDown={(ev) => {
+            if (ev.target === ev.currentTarget && !abriendoCaja) {
+              setModalAperturaAbierto(false);
+            }
           }}
-        />
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-modal-apertura-caja"
+            onSubmit={async (ev) => {
+              ev.preventDefault();
+              const fondo = Number(fondoInicialTexto);
+              if (
+                fondoInicialTexto.trim().length === 0 ||
+                !Number.isFinite(fondo) ||
+                fondo < 0 ||
+                fondo > 1000000
+              ) {
+                setErrorApertura(
+                  "Ingrese un fondo inicial válido entre S/ 0.00 y S/ 1,000,000.00."
+                );
+                return;
+              }
+              setAbriendoCaja(true);
+              setErrorApertura(null);
+              try {
+                await alAbrirCaja({
+                  fondoInicialEfectivoSoles: Math.round(fondo * 100) / 100,
+                  observaciones: observacionesApertura.trim() || undefined,
+                  claveIdempotencia: generarClaveIdempotenciaTesoreria(),
+                });
+                setModalAperturaAbierto(false);
+                setMensajeExito(
+                  `Caja abierta con fondo inicial de ${formatearSolesTesoreria(fondo)}.`
+                );
+              } catch (err: unknown) {
+                setErrorApertura(
+                  err instanceof Error
+                    ? err.message
+                    : "No se pudo abrir la caja del evento."
+                );
+              } finally {
+                setAbriendoCaja(false);
+              }
+            }}
+            className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-zinc-700 bg-zinc-950 shadow-2xl"
+          >
+            <header className="flex shrink-0 items-center justify-between border-b border-zinc-800 px-5 py-4">
+              <h3
+                id="titulo-modal-apertura-caja"
+                className="text-base font-black text-white"
+              >
+                Abrir caja de tesorería
+              </h3>
+              <button
+                type="button"
+                disabled={abriendoCaja}
+                onClick={() => setModalAperturaAbierto(false)}
+                aria-label="Cerrar modal de apertura de caja"
+                className="cursor-pointer rounded-lg border border-zinc-700 px-2.5 py-1 text-xs font-bold text-zinc-300 hover:bg-zinc-800"
+              >
+                ×
+              </button>
+            </header>
+            <div className="space-y-4 overflow-y-auto px-5 py-4">
+              {errorApertura && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-800/70 bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-200"
+                >
+                  {errorApertura}
+                </div>
+              )}
+              <label className="block text-xs font-bold uppercase tracking-wide text-zinc-400">
+                Fondo inicial en efectivo (S/)
+                <input
+                  required
+                  autoFocus
+                  type="number"
+                  min="0"
+                  max="1000000"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={fondoInicialTexto}
+                  onKeyDown={(ev) => {
+                    if (["e", "E", "+", "-"].includes(ev.key)) {
+                      ev.preventDefault();
+                    }
+                  }}
+                  onChange={(ev) => setFondoInicialTexto(ev.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm text-white tabular-nums focus:border-amber-500 focus:outline-none"
+                />
+              </label>
+              <label className="block text-xs font-bold uppercase tracking-wide text-zinc-400">
+                Observaciones (opcional)
+                <input
+                  type="text"
+                  maxLength={300}
+                  value={observacionesApertura}
+                  onChange={(ev) => setObservacionesApertura(ev.target.value)}
+                  placeholder="Ej. Efectivo entregado en caja principal"
+                  className="mt-1.5 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none"
+                />
+              </label>
+            </div>
+            <footer className="flex shrink-0 justify-end gap-2 border-t border-zinc-800 px-5 py-3.5">
+              <button
+                type="button"
+                disabled={abriendoCaja}
+                onClick={() => setModalAperturaAbierto(false)}
+                className="cursor-pointer rounded-xl border border-zinc-700 px-4 py-2 text-xs font-bold text-zinc-300 hover:bg-zinc-800"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={abriendoCaja}
+                className="op-boton-primario cursor-pointer rounded-xl bg-amber-500 px-4 py-2 text-xs font-black uppercase tracking-wide text-zinc-950 hover:bg-amber-400 disabled:opacity-50"
+              >
+                {abriendoCaja ? "Abriendo..." : "Confirmar apertura"}
+              </button>
+            </footer>
+          </form>
+        </div>
       )}
 
+      {/* Modales (montados al abrir para estado inicial limpio) */}
       {modalMovimiento !== null && (
         <ModalMovimientoTesoreria
           key={modalMovimiento}
           abierto
           tipoInicial={modalMovimiento}
-          tipoFijo={vista === "ingresos" ? "Ingreso" : "Egreso"}
+          tipoFijo={modalMovimiento}
           nombreResponsable={nombreResponsable}
           alCerrar={() => setModalMovimiento(null)}
           alRegistrar={async (datos) => {

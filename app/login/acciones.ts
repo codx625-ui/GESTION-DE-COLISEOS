@@ -5,33 +5,21 @@ import { RespuestaLogin } from "@/types/gallera";
 // URL de la API del backend (reutiliza la misma variable que el cliente)
 const URL_API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5269/api";
 
-/*
- * ============================================================================
- * AVISO DE DESARROLLO:
- * Los accesos rápidos se deben eliminar al pasar a producción.
- * Antes del despliegue final, borrar este archivo completo
- * (frontend/app/login/acciones.ts) y sus referencias en TarjetaInicioSesion.tsx.
- * ============================================================================
- */
-
-// Mapa temporal de credenciales de acceso rápido por rol (solo desarrollo).
-// Los accesos rápidos se deben eliminar al pasar a producción.
-const CREDENCIALES_RAPIDAS: Record<string, { usuario: string; clave: string; codigoColiseo?: string }> =
-  {
-    PropietarioPlataforma:         { usuario: "propietario", clave: "propietario123", codigoColiseo: "PLATAFORMA" },
-    Duenio:                        { usuario: "duenio",    clave: "duenio123"    },
-    Administrador:                 { usuario: "admin",     clave: "admin123"     },
-    Tesorero:                      { usuario: "tesoreria", clave: "tesoreria123" },
-    JuezPelea:                     { usuario: "juez",      clave: "juez123"      },
-    OperadorEmparejamientosPactos: { usuario: "operador",  clave: "operador123"  },
-    MesaInscripcionBalanza:        { usuario: "mesa",      clave: "mesa123"      },
-    OperadorApuestas:              { usuario: "apuestas",  clave: "apuestas123"  },
-    Taquilla:                      { usuario: "taquilla",  clave: "taquilla123"  },
-  };
+// Acceso rápido únicamente para entorno local de desarrollo mediante variables de entorno.
+const ROLES_DESARROLLO: Record<string, { envPrefix: string; codigoDefecto?: string }> = {
+  PropietarioPlataforma: { envPrefix: "PROPIETARIO", codigoDefecto: "PLATAFORMA" },
+  Duenio: { envPrefix: "DUENIO" },
+  Administrador: { envPrefix: "ADMIN" },
+  Tesorero: { envPrefix: "TESORERIA" },
+  JuezPelea: { envPrefix: "JUEZ" },
+  OperadorEmparejamientosPactos: { envPrefix: "OPERADOR" },
+  MesaInscripcionBalanza: { envPrefix: "MESA" },
+  OperadorApuestas: { envPrefix: "APUESTAS" },
+  Taquilla: { envPrefix: "TAQUILLA" },
+};
 
 /**
- * Acción de servidor para acceso rápido por rol mientras el sistema sigue en desarrollo.
- * Los accesos rápidos se deben eliminar al pasar a producción.
+ * Acción de servidor para acceso rápido únicamente en entorno de desarrollo local.
  */
 export async function accionLoginRapido(
   rol: string
@@ -40,17 +28,26 @@ export async function accionLoginRapido(
     return null;
   }
 
-  const cred = CREDENCIALES_RAPIDAS[rol];
-  if (!cred) return null;
+  const configRol = ROLES_DESARROLLO[rol];
+  if (!configRol) return null;
+
+  const usuario = process.env[`DEV_RAPIDO_${configRol.envPrefix}_USUARIO`]?.trim();
+  const clave = process.env[`DEV_RAPIDO_${configRol.envPrefix}_CLAVE`]?.trim();
+  if (!usuario || !clave) {
+    return null;
+  }
 
   try {
     const respuesta = await fetch(`${URL_API}/autenticacion/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        codigoColiseo: cred.codigoColiseo ?? "COL-PRINCIPAL",
-        nombreUsuario: cred.usuario,
-        clave: cred.clave,
+        codigoColiseo:
+          process.env[`DEV_RAPIDO_${configRol.envPrefix}_CODIGO`]?.trim() ??
+          configRol.codigoDefecto ??
+          "COL-PRINCIPAL",
+        nombreUsuario: usuario,
+        clave,
       }),
       cache: "no-store",
     });

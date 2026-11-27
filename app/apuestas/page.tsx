@@ -838,25 +838,6 @@ function ContenidoPaginaApuestas() {
                 </div>
               )}
 
-            {!enCuentaRegresivaApuestas &&
-              peleaActiva &&
-              peleaActiva.estadoPelea === "Programada" &&
-              peleaActiva.ventanaApuestas &&
-              (peleaActiva.ventanaApuestas.estado === "CerradaPorTiempo" ||
-                peleaActiva.ventanaApuestas.estado === "CerradaManual") && (
-                <div
-                  role="status"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/45 bg-amber-950/35 px-4 py-2.5 text-xs text-amber-100"
-                >
-                  <span className="font-bold text-amber-300">
-                    Apuestas cerradas · Pelea #{peleaActiva.numeroPelea}
-                  </span>
-                  <span className="text-amber-100/85">
-                    El plazo de apuestas concluyó. Esperando inicio del combate en ruedo.
-                  </span>
-                </div>
-              )}
-
             {/* Barra superior limpia sin cajas envolventes redundantes */}
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <nav
@@ -999,7 +980,6 @@ function ContenidoPaginaApuestas() {
                     alLimpiarExito={() => setMensajeExito(null)}
                     alRegistrarPactoDirecto={manejarRegistrarPactoDirecto}
                     alRegistrarPactoGrupal={manejarRegistrarPactoGrupal}
-                    alAbrirTicket={setTicketModalAporte}
                     alReportarErrorValidacion={(msg) => setError(msg)}
                     alCancelarRegistro={() => {
                       setError(null);

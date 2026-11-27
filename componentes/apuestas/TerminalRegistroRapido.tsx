@@ -7,7 +7,6 @@ import {
 } from "@/componentes/comunes/Iconos";
 import type {
   ApostadorFrecuente,
-  AporteApuesta,
   PactoApuesta,
   PeticionRegistrarPactoDirecto,
   PeticionRegistrarPactoGrupal,
@@ -37,7 +36,6 @@ interface PropiedadesTerminalRegistroRapido {
   alRegistrarPactoGrupal: (
     datos: PeticionRegistrarPactoGrupal
   ) => Promise<PactoApuesta | null>;
-  alAbrirTicket: (aporte: AporteApuesta) => void;
   alReportarErrorValidacion: (mensaje: string) => void;
   alCancelarRegistro?: () => void;
 }
@@ -48,7 +46,6 @@ export function TerminalRegistroRapido({
   registrando,
   alRegistrarPactoDirecto,
   alRegistrarPactoGrupal,
-  alAbrirTicket,
   alReportarErrorValidacion,
   alCancelarRegistro,
 }: PropiedadesTerminalRegistroRapido) {
@@ -225,7 +222,6 @@ export function TerminalRegistroRapido({
               notas={notas}
               alLimpiarNotas={() => setNotas("")}
               alRegistrarPactoDirecto={alRegistrarPactoDirecto}
-              alAbrirTicket={alAbrirTicket}
               alReportarErrorValidacion={alReportarErrorValidacion}
               alCambiarEstadoAccion={manejarEstadoAccionPacto}
               alCambiarMensajeContextual={manejarMensajeContextual}
@@ -241,7 +237,6 @@ export function TerminalRegistroRapido({
               notas={notas}
               alLimpiarNotas={() => setNotas("")}
               alRegistrarPactoGrupal={alRegistrarPactoGrupal}
-              alAbrirTicket={alAbrirTicket}
               alReportarErrorValidacion={alReportarErrorValidacion}
               alCambiarEstadoAccion={manejarEstadoAccionPacto}
               alCambiarMensajeContextual={manejarMensajeContextual}

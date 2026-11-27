@@ -1,7 +1,20 @@
 import React from "react";
-import { GalloCombate, Galpon } from "@/types/gallera";
+import {
+  EstadoSanitarioGallo,
+  GalloCombate,
+  Galpon,
+  MetodoPagoInscripcion,
+  PagoInscripcion,
+} from "@/types/gallera";
 
 export const MAXIMO_GALLOS_POR_PERSONA = 8;
+
+export const METODOS_PAGO_INSCRIPCION: readonly MetodoPagoInscripcion[] = [
+  "Efectivo",
+  "Yape",
+  "Plin",
+  "Tarjeta",
+];
 
 export interface BorradorDuenio {
   nombreGalpon: string;
@@ -11,6 +24,41 @@ export interface BorradorDuenio {
   ciudad: string;
   pais: string;
   fotoUrl?: string;
+}
+
+export interface BorradorPrimerGallo {
+  numeroAnillo: string;
+  pesoGramos: number;
+  colorPluma: string;
+  tipoArma: string;
+  estadoSanitario: EstadoSanitarioGallo;
+  motivoObservacion?: string;
+}
+
+const formateadorMonedaPeru = new Intl.NumberFormat("es-PE", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+const formateadorFechaLima = new Intl.DateTimeFormat("es-PE", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "America/Lima",
+});
+
+export function formatearSolesInscripcion(monto: number): string {
+  const valor = Number.isFinite(monto) ? monto : 0;
+  return `S/ ${formateadorMonedaPeru.format(valor)}`;
+}
+
+export function formatearFechaPagoInscripcion(fechaIso: string): string {
+  const fecha = new Date(fechaIso);
+  return Number.isNaN(fecha.getTime())
+    ? fechaIso
+    : formateadorFechaLima.format(fecha);
 }
 
 export const COLORES_PLUMA = [
@@ -185,5 +233,74 @@ export function obtenerConteoGallosGalpon(
     enGalpon,
     enPersona,
     restantes: Math.max(0, MAXIMO_GALLOS_POR_PERSONA - usados),
+  };
+}
+
+export function contarGallosPagadosDePersonaPorDni(
+  documentoIdentidad: string | undefined,
+  galpones: Galpon[],
+  pagos: PagoInscripcion[]
+): number {
+  const dni = documentoIdentidad?.trim();
+  if (!dni) return 0;
+  const idsGalponesPersona = new Set(
+    galpones
+      .filter((t) => t.documentoIdentidad?.trim() === dni)
+      .map((t) => t.id)
+  );
+  if (idsGalponesPersona.size === 0) return 0;
+  return pagos
+    .filter((p) => idsGalponesPersona.has(p.galponId))
+    .reduce((acum, p) => acum + p.cantidadGallos, 0);
+}
+
+export function obtenerResumenPagosGalpon(
+  galpon: Galpon,
+  galpones: Galpon[],
+  gallos: GalloCombate[],
+  pagos: PagoInscripcion[]
+): {
+  gallosInscritos: number;
+  gallosPagadosGalpon: number;
+  gallosPagadosPersona: number;
+  pendientesPago: number;
+  cupoRestantePago: number;
+  totalPagadoSoles: number;
+  pagosGalpon: PagoInscripcion[];
+} {
+  const gallosInscritos = gallos.filter((g) => g.galponId === galpon.id).length;
+  const pagosGalpon = pagos.filter((p) => p.galponId === galpon.id);
+  const gallosPagadosGalpon = pagosGalpon.reduce(
+    (acum, p) => acum + p.cantidadGallos,
+    0
+  );
+  const gallosPagadosPersona = galpon.documentoIdentidad?.trim()
+    ? Math.max(
+        gallosPagadosGalpon,
+        contarGallosPagadosDePersonaPorDni(
+          galpon.documentoIdentidad,
+          galpones,
+          pagos
+        )
+      )
+    : gallosPagadosGalpon;
+  const totalPagadoSoles = pagosGalpon.reduce(
+    (acum, p) => acum + p.totalSoles,
+    0
+  );
+  const pendientesPago = Math.max(0, gallosInscritos - gallosPagadosGalpon);
+  const cupoRestantePago = Math.max(
+    0,
+    MAXIMO_GALLOS_POR_PERSONA - Math.max(gallosPagadosGalpon, gallosPagadosPersona)
+  );
+
+  return {
+    gallosInscritos,
+    gallosPagadosGalpon,
+    gallosPagadosPersona,
+    pendientesPago,
+    cupoRestantePago,
+    totalPagadoSoles,
+    pagosGalpon,
   };
 }

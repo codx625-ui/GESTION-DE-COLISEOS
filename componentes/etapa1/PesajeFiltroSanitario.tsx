@@ -5,7 +5,6 @@ import {
   ElegibilidadGallo,
   EstadoSanitarioGallo,
   GalloCombate,
-  PeticionRegistrarGalpon,
   Galpon,
 } from "@/types/gallera";
 import {
@@ -15,6 +14,7 @@ import {
 import { useSincronizarMensajeCabecera } from "@/contexto/MensajesCabeceraContexto";
 import {
   BorradorDuenio,
+  BorradorPrimerGallo,
   COLORES_PLUMA,
   MAXIMO_GALLOS_POR_PERSONA,
   TIPOS_ARMA,
@@ -33,14 +33,13 @@ interface PropiedadesPesaje {
   elegibilidadGallos?: ElegibilidadGallo[];
   esDuenio: boolean;
   borradorDuenio: BorradorDuenio | null;
+  borradorPrimerGallo: BorradorPrimerGallo | null;
   galponPreseleccionadaId: number | null;
   claveEnfoqueAnillo: number;
   alEditarBorradorDuenio: () => void;
   alCancelarYVolverInicio: () => void;
   alSeleccionarGalpon: (galponId: number | null) => void;
-  alRegistrarGalponConPrimerGallo: (
-    datos: PeticionRegistrarGalpon
-  ) => Promise<Galpon | undefined>;
+  alContinuarAPagosNuevoDuenio: (gallo: BorradorPrimerGallo) => void;
   alRegistrarGallo: (datos: {
     eventoId: number;
     galponId: number;
@@ -169,25 +168,38 @@ export function PesajeFiltroSanitario({
   elegibilidadGallos = [],
   esDuenio,
   borradorDuenio,
+  borradorPrimerGallo,
   galponPreseleccionadaId,
   claveEnfoqueAnillo,
   alEditarBorradorDuenio,
   alCancelarYVolverInicio,
   alSeleccionarGalpon,
-  alRegistrarGalponConPrimerGallo,
+  alContinuarAPagosNuevoDuenio,
   alRegistrarGallo,
   alReingresarGallo,
   alEliminarGallo,
   alNotificarMensaje,
 }: PropiedadesPesaje) {
-  const [numeroAnillo, setNumeroAnillo] = useState("");
+  const [numeroAnillo, setNumeroAnillo] = useState(
+    borradorPrimerGallo?.numeroAnillo ?? ""
+  );
   const [modoPesaje, setModoPesaje] = useState<ModoPesaje>("manual");
-  const [pesoGramos, setPesoGramos] = useState<number | "">("");
-  const [colorPluma, setColorPluma] = useState<string>(COLORES_PLUMA[0]);
-  const [tipoArma, setTipoArma] = useState<string>(TIPOS_ARMA[0]);
+  const [pesoGramos, setPesoGramos] = useState<number | "">(
+    borradorPrimerGallo?.pesoGramos ?? ""
+  );
+  const [colorPluma, setColorPluma] = useState<string>(
+    borradorPrimerGallo?.colorPluma ?? COLORES_PLUMA[0]
+  );
+  const [tipoArma, setTipoArma] = useState<string>(
+    borradorPrimerGallo?.tipoArma ?? TIPOS_ARMA[0]
+  );
   const [estadoSanitario, setEstadoSanitario] =
-    useState<EstadoSanitarioGallo>("Aprobado");
-  const [motivoObservacion, setMotivoObservacion] = useState("");
+    useState<EstadoSanitarioGallo>(
+      borradorPrimerGallo?.estadoSanitario ?? "Aprobado"
+    );
+  const [motivoObservacion, setMotivoObservacion] = useState(
+    borradorPrimerGallo?.motivoObservacion ?? ""
+  );
 
   // Buscador en tiempo real del panel de registros (reemplaza el texto superior de la derecha)
   const [busquedaRegistros, setBusquedaRegistros] = useState("");
@@ -580,7 +592,14 @@ export function PesajeFiltroSanitario({
       return;
     }
 
-    // Caso 1: dueño nuevo (Parte 1 -> Parte 2) => inscribe galpon y su primer gallo en una sola operación
+    if (estadoSanitario !== "Aprobado" && motivoObservacion.trim().length < 5) {
+      setErrorFormulario(
+        "Cuando el dictamen sanitario es Observado o Rechazado, debe indicar un motivo de al menos 5 caracteres."
+      );
+      return;
+    }
+
+    // Caso 1: dueño nuevo (Paso 1 -> Paso 2 -> Paso 3 Pagos) => pasa a Pagos para completar cobro e inscripción
     if (borradorDuenio) {
       if (restantesBorrador <= 0) {
         setErrorFormulario(
@@ -589,48 +608,17 @@ export function PesajeFiltroSanitario({
         return;
       }
 
-      setGuardando(true);
-      try {
-        await alRegistrarGalponConPrimerGallo({
-          eventoId,
-          nombreGalpon: borradorDuenio.nombreGalpon,
-          nombreDuenio: borradorDuenio.nombreDuenio,
-          documentoIdentidad: borradorDuenio.documentoIdentidad,
-          telefono: borradorDuenio.telefono,
-          ciudad: borradorDuenio.ciudad,
-          pais: borradorDuenio.pais,
-          fotoUrl: borradorDuenio.fotoUrl,
-          gallosIniciales: [
-            {
-              numeroAnillo: anilloNormalizado,
-              pesoGramos: Number(pesoGramos),
-              colorPluma,
-              tipoArma,
-              estadoSanitario,
-              motivoObservacion:
-                estadoSanitario !== "Aprobado"
-                  ? motivoObservacion.trim() || undefined
-                  : undefined,
-            },
-          ],
-        });
-
-        setNumeroAnillo("");
-        setPesoGramos("");
-        setMotivoObservacion("");
-        setBusquedaDuenio("");
-        setMensajeExito(
-          "Galpón y primer gallo inscritos correctamente."
-        );
-      } catch (err: unknown) {
-        setErrorFormulario(
-          err instanceof Error
-            ? err.message
-            : "Error al inscribir el galpón con su primer gallo."
-        );
-      } finally {
-        setGuardando(false);
-      }
+      alContinuarAPagosNuevoDuenio({
+        numeroAnillo: anilloNormalizado,
+        pesoGramos: Number(pesoGramos),
+        colorPluma,
+        tipoArma,
+        estadoSanitario,
+        motivoObservacion:
+          estadoSanitario !== "Aprobado"
+            ? motivoObservacion.trim() || undefined
+            : undefined,
+      });
       return;
     }
 
@@ -1115,6 +1103,11 @@ export function PesajeFiltroSanitario({
                         required
                         disabled={formularioBloqueado}
                         value={pesoGramos}
+                        onKeyDown={(e) => {
+                          if (["e", "E", "+", "-"].includes(e.key)) {
+                            e.preventDefault();
+                          }
+                        }}
                         onChange={(e) => {
                           if (e.target.value === "") {
                             setPesoGramos("");
@@ -1284,10 +1277,13 @@ export function PesajeFiltroSanitario({
                 {estadoSanitario !== "Aprobado" && (
                   <input
                     type="text"
+                    required
+                    minLength={5}
+                    maxLength={200}
                     disabled={formularioBloqueado}
                     value={motivoObservacion}
                     onChange={(e) => setMotivoObservacion(e.target.value)}
-                    placeholder="Motivo del dictamen sanitario..."
+                    placeholder="Motivo del dictamen sanitario (mín. 5 caracteres)..."
                     className="w-full rounded-xl px-3 py-2 text-xs text-amber-300 focus:outline-none"
                     style={{
                       backgroundColor: "#14171f",
@@ -1299,7 +1295,7 @@ export function PesajeFiltroSanitario({
                 {esInscripcionNuevoDuenio && !puedeMostrarInscribirGalpon && (
                   <p className="rounded-xl border border-transparent px-2 py-1 text-center text-[11px] text-zinc-400 m-0">
                     Complete anillo y peso válido del primer gallo para
-                    habilitar la inscripción.
+                    continuar al paso de Pagos.
                   </p>
                 )}
 
@@ -1355,14 +1351,14 @@ export function PesajeFiltroSanitario({
                     Cancelar
                   </button>
 
-                  {/* Parte 3: Acción principal (Inscribir galpón / Confirmar pesaje) */}
+                  {/* Parte 3: Acción principal (Ir a Pagos / Confirmar pesaje) */}
                   {esInscripcionNuevoDuenio ? (
                     <button
                       type="submit"
                       disabled={guardando || !puedeMostrarInscribirGalpon}
                       className="op-boton-primario h-11 w-full rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-zinc-950 font-black text-xs uppercase tracking-wider transition px-2"
                     >
-                      {guardando ? "Guardando..." : "Inscribir"}
+                      Ir a Pagos →
                     </button>
                   ) : (
                     <button

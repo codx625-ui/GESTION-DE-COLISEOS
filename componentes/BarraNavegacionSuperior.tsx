@@ -264,7 +264,9 @@ export function BarraNavegacionSuperior() {
     !sesion ||
     rutaActual === "/" ||
     rutaActual === "/tv" ||
-    Boolean(rutaActual?.startsWith("/tv/"));
+    Boolean(rutaActual?.startsWith("/tv/")) ||
+    rutaActual === "/limpiar-bd" ||
+    Boolean(rutaActual?.startsWith("/limpiar-bd/"));
 
   if (ocultarBarra) {
     return null;
@@ -1143,6 +1145,11 @@ export function BarraNavegacionSuperior() {
           50% { opacity: 0.45; transform: scale(0.86); }
         }
         .bns-pulso-centro {
+          position: absolute;
+          left: 50%;
+          top: 50%;
+          transform: translate(-50%, -50%);
+          z-index: 2;
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -1155,7 +1162,7 @@ export function BarraNavegacionSuperior() {
           font-size: 12.5px;
           line-height: 1;
           white-space: nowrap;
-          max-width: min(560px, 52vw);
+          max-width: min(560px, calc(100% - 540px));
           overflow: hidden;
           text-overflow: ellipsis;
         }
@@ -1253,7 +1260,7 @@ export function BarraNavegacionSuperior() {
         }
         @media (max-width: 767px) {
           .bns-pulso-centro-detalle { display: none; }
-          .bns-pulso-centro { padding: 0 10px; font-size: 11.5px; max-width: 44vw; }
+          .bns-pulso-centro { padding: 0 10px; font-size: 11.5px; }
           .bns-estado-pulso { max-width: 150px; }
         }
         .bns-perfil-contenedor { position: relative; }
@@ -1725,6 +1732,19 @@ export function BarraNavegacionSuperior() {
         @media (max-width: 1023px) {
           .bns-fila {
             flex-wrap: wrap;
+          }
+          .bns-fila:has(.bns-pulso-centro)::after {
+            content: "";
+            order: 2;
+            flex-basis: 100%;
+            height: 0;
+          }
+          .bns-pulso-centro {
+            position: static;
+            transform: none;
+            order: 3;
+            margin: 2px auto 0;
+            max-width: 100%;
           }
           .bns-alerta-inline {
             position: static;

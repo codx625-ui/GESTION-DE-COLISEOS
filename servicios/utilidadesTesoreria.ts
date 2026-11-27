@@ -142,13 +142,15 @@ export function generarClaveIdempotenciaTesoreria(): string {
   return `tes-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
 }
 
+function sanitizarCeldaCsv(valor: string | number | null | undefined): string {
+  const texto = String(valor ?? "");
+  const textoSeguro = /^[\t\r ]*[=+\-@]/.test(texto) ? `'${texto}` : texto;
+  return `"${textoSeguro.replace(/"/g, '""')}"`;
+}
+
 function descargarArchivoCsv(nombreArchivo: string, filas: string[][]): void {
   const contenido = filas
-    .map((fila) =>
-      fila
-        .map((celda) => `"${String(celda ?? "").replace(/"/g, '""')}"`)
-        .join(";")
-    )
+    .map((fila) => fila.map((celda) => sanitizarCeldaCsv(celda)).join(";"))
     .join("\r\n");
 
   const blob = new Blob([`\uFEFF${contenido}`], {

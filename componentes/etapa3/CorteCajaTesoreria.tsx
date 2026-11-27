@@ -88,11 +88,22 @@ export function CorteCajaTesoreria({
         : "rounded-full border border-rose-700 bg-rose-950/40 px-2.5 py-1 text-[10px] font-bold text-rose-300";
   };
 
+  const diferenciaRequiereObservacion =
+    diferenciaCalculada !== null && Math.abs(diferenciaCalculada) >= 0.01;
+
   const manejarEnvio = async (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
     const montoContado = Number(efectivo);
     if (efectivo.trim().length === 0 || !Number.isFinite(montoContado) || montoContado < 0) {
       setError("Ingrese un monto válido de efectivo contado (mayor o igual a S/ 0.00).");
+      return;
+    }
+
+    const obsLimpia = observaciones.trim();
+    if (Math.abs(montoContado - saldoSistemaSoles) >= 0.01 && obsLimpia.length < 5) {
+      setError(
+        "Cuando existe faltante o sobrante respecto al saldo del sistema, debe indicar una observación de al menos 5 caracteres."
+      );
       return;
     }
 
@@ -193,15 +204,25 @@ export function CorteCajaTesoreria({
                 step="0.01"
                 inputMode="decimal"
                 value={efectivo}
+                onKeyDown={(ev) => {
+                  if (["e", "E", "+", "-"].includes(ev.key)) ev.preventDefault();
+                }}
                 onChange={(evento) => setEfectivo(evento.target.value)}
                 placeholder="0.00"
                 className={`${clasesCampo} tabular-nums`}
               />
             </label>
             <label className={clasesEtiqueta}>
-              Observaciones <span className="font-medium normal-case text-zinc-600">(opcional)</span>
+              Observaciones{" "}
+              <span className="font-medium normal-case text-zinc-500">
+                {diferenciaRequiereObservacion
+                  ? "(obligatorio, mín. 5 caracteres)"
+                  : "(opcional)"}
+              </span>
               <input
                 maxLength={300}
+                required={diferenciaRequiereObservacion}
+                minLength={diferenciaRequiereObservacion ? 5 : undefined}
                 value={observaciones}
                 onChange={(evento) => setObservaciones(evento.target.value)}
                 placeholder="Faltante, sobrante, incidencia..."

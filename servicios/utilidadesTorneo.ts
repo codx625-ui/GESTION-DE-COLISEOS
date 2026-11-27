@@ -106,6 +106,35 @@ export function resolverUrlFoto(fotoUrl?: string | null): string | null {
   return `${URL_BASE_API}/${limpia}`;
 }
 
+export const REGEX_CELULAR_PERU = /^9\d{8}$/;
+
+/**
+ * Sanitiza la entrada de un celular peruano (+51): máximo 9 dígitos comenzando siempre con 9.
+ * Si se pega un número con prefijo internacional 51/+51 seguido de 9, retira el código de país.
+ */
+export function normalizarEntradaCelularPeru(
+  entrada: string,
+  valorPrevio: string = ""
+): string {
+  let digitos = entrada.replace(/\D/g, "");
+  if (digitos.length === 0) {
+    return "";
+  }
+
+  if (digitos.startsWith("519") && digitos.length >= 11) {
+    digitos = digitos.slice(2);
+  }
+
+  if (!digitos.startsWith("9")) {
+    if (valorPrevio.startsWith("9") && digitos.endsWith(valorPrevio)) {
+      return valorPrevio.slice(0, 9);
+    }
+    return "";
+  }
+
+  return digitos.slice(0, 9);
+}
+
 /**
  * Da formato mm:ss a una duración expresada en segundos.
  */

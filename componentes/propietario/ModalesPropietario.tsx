@@ -5,6 +5,7 @@ import type {
   PersonaRegistradaPlataforma,
   RespuestaCodigoRecuperacion,
 } from "@/types/gallera";
+import { normalizarEntradaCelularPeru } from "@/servicios/utilidadesTorneo";
 import {
   IconoAlerta,
   IconoCandado,
@@ -136,12 +137,17 @@ export function ModalEditarPersonaPlataforma({
                   type="text"
                   inputMode="numeric"
                   maxLength={9}
+                  pattern="9[0-9]{8}"
+                  title="Celular peruano de 9 dígitos que inicie con 9"
                   placeholder="9XXXXXXXX"
                   value={formulario.telefono}
                   onChange={(e) =>
                     alCambiarFormulario((prev) => ({
                       ...prev,
-                      telefono: e.target.value.replace(/\D/g, ""),
+                      telefono: normalizarEntradaCelularPeru(
+                        e.target.value,
+                        prev.telefono
+                      ),
                     }))
                   }
                 />

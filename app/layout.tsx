@@ -11,6 +11,7 @@ import { ProveedorAccionPerfil } from "@/contexto/AccionPerfilContexto";
 import { ProveedorPulsoOperativo } from "@/contexto/PulsoOperativoContexto";
 import { ProveedorTema } from "@/contexto/TemaContexto";
 import { BarraNavegacionSuperior } from "@/componentes/BarraNavegacionSuperior";
+import { BarraRolesAdministrador } from "@/componentes/BarraRolesAdministrador";
 import { AvisoGuardarAccesoRapido } from "@/componentes/autenticacion/AvisoGuardarAccesoRapido";
 import { MarcoPagina } from "@/componentes/comunes/MarcoPagina";
 
@@ -63,6 +64,7 @@ export default function RootLayout({
                     <ProveedorPulsoOperativo>
                       <ProveedorTema>
                         <BarraNavegacionSuperior />
+                        <BarraRolesAdministrador />
                         <main className="aplicacion-principal">
                           <MarcoPagina>{children}</MarcoPagina>
                         </main>

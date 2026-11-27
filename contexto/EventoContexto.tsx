@@ -173,8 +173,8 @@ export function ProveedorEvento({ children }: { children: ReactNode }) {
           if (typeof window !== "undefined") {
             localStorage.setItem(claveAlmacenamiento, ev.id.toString());
           }
-        } catch (err: unknown) {
-          console.error("Error al seleccionar evento:", err);
+        } catch {
+          // Ignorar error transitorio al validar evento almacenado
         }
       }
     },

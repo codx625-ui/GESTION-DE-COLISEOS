@@ -28,6 +28,25 @@ import { esRolDirectivo } from "@/types/gallera";
 import { IconoTv } from "@/componentes/comunes/Iconos";
 
 const ESTILOS_BARRA = `
+  .bra-franja {
+    position: relative;
+    z-index: 40;
+    flex-shrink: 0;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .bra-contenedor {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--marco-ancho-maximo, 1380px);
+    margin: 0 auto;
+    padding-inline-start: max(clamp(12px, 2vw, 24px), env(safe-area-inset-left, 0px));
+    padding-inline-end: max(clamp(12px, 2vw, 24px), env(safe-area-inset-right, 0px));
+  }
+
   .bra-barra {
     --bra-surface: #ffffff;
     --bra-btn-bg: #ffffff;
@@ -68,8 +87,8 @@ const ESTILOS_BARRA = `
     justify-content: space-between;
     gap: 14px;
     height: 54px;
-    padding: 0 2px 10px;
-    margin-bottom: 14px;
+    padding: 0 2px;
+    margin: 0;
     border-bottom: 1px solid var(--bra-border);
     color: var(--bra-text);
     width: 100%;
@@ -328,10 +347,10 @@ const ESTILOS_BARRA = `
 
   @media (max-width: 767px) {
     .bra-barra {
-      height: auto;
+      height: 50px;
       min-height: 50px;
       gap: 8px;
-      padding-bottom: 10px;
+      padding: 0 2px;
     }
     .bra-btn-rol {
       height: 32px;
@@ -346,6 +365,7 @@ const ESTILOS_BARRA = `
   }
 
   @media print {
+    .bra-franja,
     .bra-barra {
       display: none !important;
     }
@@ -468,140 +488,148 @@ export const BarraRolesAdministrador = memo(function BarraRolesAdministrador() {
     : "/tv";
 
   return (
-    <div className={`bra-barra print:hidden ${claseModoBarra}`}>
+    <div className="bra-franja print:hidden">
       <style>{ESTILOS_BARRA}</style>
+      <div className="bra-contenedor">
+        <div className={`bra-barra ${claseModoBarra}`}>
+          <nav className="bra-roles" aria-label={etiquetaNavegacion}>
+            {enlacesVisibles.map(({ ruta, coincidencias, etiqueta, Icono }) => {
+              const activo = coincideConRutas(rutaVisual, coincidencias);
+              return (
+                <Link
+                  key={ruta}
+                  href={ruta}
+                  prefetch={true}
+                  aria-current={activo ? "page" : undefined}
+                  className={`bra-btn-rol ${activo ? "bra-btn-rol-activo" : ""}`}
+                  onClick={(event) => {
+                    if (
+                      activo ||
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey ||
+                      event.button !== 0
+                    ) {
+                      return;
+                    }
+                    setMenuModoAbierto(false);
+                    setRutaOptimista(ruta);
+                  }}
+                >
+                  <Icono className="bra-icono" />
+                  <span>{etiqueta}</span>
+                </Link>
+              );
+            })}
 
-      <nav className="bra-roles" aria-label={etiquetaNavegacion}>
-        {enlacesVisibles.map(({ ruta, coincidencias, etiqueta, Icono }) => {
-          const activo = coincideConRutas(rutaVisual, coincidencias);
-          return (
             <Link
-              key={ruta}
-              href={ruta}
-              prefetch={true}
-              aria-current={activo ? "page" : undefined}
-              className={`bra-btn-rol ${activo ? "bra-btn-rol-activo" : ""}`}
-              onClick={(event) => {
-                if (
-                  activo ||
-                  event.metaKey ||
-                  event.ctrlKey ||
-                  event.shiftKey ||
-                  event.altKey ||
-                  event.button !== 0
-                ) {
-                  return;
-                }
-                setMenuModoAbierto(false);
-                setRutaOptimista(ruta);
-              }}
+              href={hrefTv}
+              prefetch={false}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bra-btn-rol bra-btn-rol-tv"
+              aria-label="Abrir Pantalla TV en una nueva pestaña"
+              title="Abrir pantalla pública del evento"
             >
-              <Icono className="bra-icono" />
-              <span>{etiqueta}</span>
+              <IconoTv className="bra-icono" />
+              <span>Pantalla TV</span>
+              <span className="bra-flecha-ext" aria-hidden="true">
+                ↗
+              </span>
             </Link>
-          );
-        })}
+          </nav>
 
-        <Link
-          href={hrefTv}
-          prefetch={false}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="bra-btn-rol bra-btn-rol-tv"
-          aria-label="Abrir Pantalla TV en una nueva pestaña"
-          title="Abrir pantalla pública del evento"
-        >
-          <IconoTv className="bra-icono" />
-          <span>Pantalla TV</span>
-          <span className="bra-flecha-ext" aria-hidden="true">
-            ↗
-          </span>
-        </Link>
-      </nav>
-
-      <div className="bra-modo" ref={menuRef}>
-        <button
-          type="button"
-          className="bra-btn-modo"
-          aria-haspopup="menu"
-          aria-expanded={menuModoAbierto}
-          onClick={() => setMenuModoAbierto((prev) => !prev)}
-        >
-          <span className="bra-modo-punto" aria-hidden="true" />
-          <span>{etiquetaModoActual}</span>
-          <span className="bra-chevron" aria-hidden="true">
-            ▾
-          </span>
-        </button>
-
-        {menuModoAbierto && (
-          <div
-            className="bra-menu"
-            role="menu"
-            aria-label="Seleccionar modo operativo"
-          >
+          <div className="bra-modo" ref={menuRef}>
             <button
               type="button"
-              role="menuitemradio"
-              aria-checked={modoAdministrador === "supervision"}
-              className={`bra-opcion ${
-                modoAdministrador === "supervision" ? "bra-opcion-activa" : ""
-              }`}
-              onClick={() => seleccionarModo("supervision")}
+              className="bra-btn-modo"
+              aria-haspopup="menu"
+              aria-expanded={menuModoAbierto}
+              onClick={() => setMenuModoAbierto((prev) => !prev)}
             >
-              <div className="bra-opcion-cab">
-                <strong>Supervisión</strong>
-                <span>Por defecto</span>
-              </div>
-              <small>
-                Auditoría y reportes en tiempo real de solo lectura por cada rol.
-              </small>
+              <span className="bra-modo-punto" aria-hidden="true" />
+              <span>{etiquetaModoActual}</span>
+              <span className="bra-chevron" aria-hidden="true">
+                ▾
+              </span>
             </button>
 
-            <button
-              type="button"
-              role="menuitemradio"
-              aria-checked={modoAdministrador === "editor"}
-              className={`bra-opcion bra-opcion-editor ${
-                modoAdministrador === "editor" ? "bra-opcion-editor-activa" : ""
-              }`}
-              onClick={() => seleccionarModo("editor")}
-            >
-              <div className="bra-opcion-cab">
-                <strong>Modo editor</strong>
-                <span>Rol activo</span>
-              </div>
-              <small>
-                {esDuenio
-                  ? "Opera directamente dentro del rol con huella hecha por el Dueño."
-                  : "Opera directamente dentro del rol con huella hecha por el Admin."}
-              </small>
-            </button>
-
-            {esDuenio && (
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={modoAdministrador === "gobierno"}
-                className={`bra-opcion bra-opcion-gobierno ${
-                  modoAdministrador === "gobierno"
-                    ? "bra-opcion-gobierno-activa"
-                    : ""
-                }`}
-                onClick={() => seleccionarModo("gobierno")}
+            {menuModoAbierto && (
+              <div
+                className="bra-menu"
+                role="menu"
+                aria-label="Seleccionar modo operativo"
               >
-                <div className="bra-opcion-cab">
-                  <strong>Modo gobierno</strong>
-                  <span>Solo Dueño</span>
-                </div>
-                <small>
-                  Congela puestos en vivo, revoca accesos al instante y blinda el
-                  evento con motivo obligatorio.
-                </small>
-              </button>
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={modoAdministrador === "supervision"}
+                  className={`bra-opcion ${
+                    modoAdministrador === "supervision"
+                      ? "bra-opcion-activa"
+                      : ""
+                  }`}
+                  onClick={() => seleccionarModo("supervision")}
+                >
+                  <div className="bra-opcion-cab">
+                    <strong>Supervisión</strong>
+                    <span>Por defecto</span>
+                  </div>
+                  <small>
+                    Auditoría y reportes en tiempo real de solo lectura por cada
+                    rol.
+                  </small>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={modoAdministrador === "editor"}
+                  className={`bra-opcion bra-opcion-editor ${
+                    modoAdministrador === "editor"
+                      ? "bra-opcion-editor-activa"
+                      : ""
+                  }`}
+                  onClick={() => seleccionarModo("editor")}
+                >
+                  <div className="bra-opcion-cab">
+                    <strong>Modo editor</strong>
+                    <span>Rol activo</span>
+                  </div>
+                  <small>
+                    {esDuenio
+                      ? "Opera directamente dentro del rol con huella hecha por el Dueño."
+                      : "Opera directamente dentro del rol con huella hecha por el Admin."}
+                  </small>
+                </button>
+
+                {esDuenio && (
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={modoAdministrador === "gobierno"}
+                    className={`bra-opcion bra-opcion-gobierno ${
+                      modoAdministrador === "gobierno"
+                        ? "bra-opcion-gobierno-activa"
+                        : ""
+                    }`}
+                    onClick={() => seleccionarModo("gobierno")}
+                  >
+                    <div className="bra-opcion-cab">
+                      <strong>Modo gobierno</strong>
+                      <span>Solo Dueño</span>
+                    </div>
+                    <small>
+                      Congela puestos en vivo, revoca accesos al instante y
+                      blinda el evento con motivo obligatorio.
+                    </small>
+                  </button>
+                )}
+              </div>
             )}
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

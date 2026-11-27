@@ -324,6 +324,9 @@ export function ProveedorAutenticacion({
       try {
         localStorage.removeItem(CLAVE_LOCAL_STORAGE);
         sessionStorage.removeItem(CLAVE_LOCAL_STORAGE);
+        sessionStorage.removeItem(CLAVE_TOKEN_INVITACION_PENDIENTE);
+        sessionStorage.removeItem("gallera_estado_inscripcion_balanza_v1");
+        localStorage.removeItem("gallera_evento_seleccionado");
       } catch {
         // Ignorar errores de almacenamiento
       }
@@ -369,7 +372,7 @@ export function ProveedorAutenticacion({
   );
 
   const aplicarSesion = useCallback(
-    (datos: RespuestaLogin, recordar: boolean = true) => {
+    (datos: RespuestaLogin, recordar: boolean = false) => {
       const rolActual = convertirRolAlModeloActual(datos.rol);
       if (!rolActual) return;
       const sesionNormalizada: RespuestaLogin = {
@@ -536,6 +539,9 @@ export function ProveedorAutenticacion({
       try {
         localStorage.removeItem(CLAVE_LOCAL_STORAGE);
         sessionStorage.removeItem(CLAVE_LOCAL_STORAGE);
+        sessionStorage.removeItem(CLAVE_TOKEN_INVITACION_PENDIENTE);
+        sessionStorage.removeItem("gallera_estado_inscripcion_balanza_v1");
+        localStorage.removeItem("gallera_evento_seleccionado");
       } catch {
         // Ignorar errores de almacenamiento
       }

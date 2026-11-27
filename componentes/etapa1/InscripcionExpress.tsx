@@ -1,9 +1,19 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { GalloCombate, Galpon } from "@/types/gallera";
+import { createPortal } from "react-dom";
+import { GalloCombate, Galpon, PagoInscripcion } from "@/types/gallera";
 import { useSincronizarMensajeCabecera } from "@/contexto/MensajesCabeceraContexto";
-import { IconoCheck, IconoEscudo } from "../comunes/Iconos";
+import {
+  REGEX_CELULAR_PERU,
+  normalizarEntradaCelularPeru,
+} from "@/servicios/utilidadesTorneo";
+import {
+  IconoBilletera,
+  IconoCheck,
+  IconoEscudo,
+  IconoTicket,
+} from "../comunes/Iconos";
 import {
   BorradorDuenio,
   MAXIMO_GALLOS_POR_PERSONA,
@@ -12,22 +22,33 @@ import {
   generarAvatar,
   normalizarTexto,
   obtenerConteoGallosGalpon,
+  obtenerResumenPagosGalpon,
   resaltarCoincidencia,
 } from "./utilidadesInscripcion";
 
 interface PropiedadesInscripcion {
   galpones: Galpon[];
   gallos: GalloCombate[];
+  pagos: PagoInscripcion[];
   esDuenio: boolean;
   borradorInicial: BorradorDuenio | null;
   alContinuarAPesajeNuevoDuenio: (datos: BorradorDuenio) => void;
   alAgregarOtroGalloAGalpon: (galpon: Galpon) => void;
+  alIrAPagosConGalpon: (galpon: Galpon) => void;
+  alVerTicketGalpon: (galpon: Galpon) => void;
   alCambiarSuspensionGalpon: (
     id: number,
     suspendida: boolean,
     motivo?: string
   ) => Promise<void>;
   alEliminarGalpon: (id: number) => Promise<void>;
+}
+
+interface MenuFlotanteGalpon {
+  galponId: number;
+  top: number;
+  right: number;
+  abrirHaciaArriba: boolean;
 }
 
 const IconoLupa = ({ className = "" }: { className?: string }) => (
@@ -92,17 +113,80 @@ const IconoBasura = ({ className = "" }: { className?: string }) => (
   </svg>
 );
 
+const IconoTresPuntos = ({ className = "" }: { className?: string }) => (
+  <svg
+    aria-hidden="true"
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    className={className}
+  >
+    <circle cx="12" cy="5" r="1.8" />
+    <circle cx="12" cy="12" r="1.8" />
+    <circle cx="12" cy="19" r="1.8" />
+  </svg>
+);
+
+async function validarYLeerFotoGalpon(archivo: File): Promise<string> {
+  const tiposPermitidos = ["image/jpeg", "image/png", "image/webp"];
+  if (!tiposPermitidos.includes(archivo.type.toLowerCase())) {
+    throw new Error("Solo se permiten imágenes JPEG, PNG o WEBP.");
+  }
+  const maximoBytes = 2 * 1024 * 1024;
+  if (archivo.size <= 0 || archivo.size > maximoBytes) {
+    throw new Error("La fotografía del galpón debe pesar como máximo 2 MB.");
+  }
+  const buffer = await archivo.slice(0, 12).arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  const esJpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const esPng =
+    bytes.length >= 4 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47;
+  const esWebp =
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50;
+
+  if (!esJpeg && !esPng && !esWebp) {
+    throw new Error("El contenido real de la imagen no corresponde a JPEG, PNG o WEBP.");
+  }
+
+  return await new Promise<string>((resolve, reject) => {
+    const lector = new FileReader();
+    lector.onload = () => {
+      if (typeof lector.result === "string" && lector.result.startsWith("data:image/")) {
+        resolve(lector.result);
+      } else {
+        reject(new Error("No se pudo procesar la fotografía seleccionada."));
+      }
+    };
+    lector.onerror = () => reject(new Error("No se pudo leer el archivo seleccionado."));
+    lector.readAsDataURL(archivo);
+  });
+}
+
 export function InscripcionExpress({
   galpones,
   gallos,
+  pagos,
   esDuenio,
   borradorInicial,
   alContinuarAPesajeNuevoDuenio,
   alAgregarOtroGalloAGalpon,
+  alIrAPagosConGalpon,
+  alVerTicketGalpon,
   alCambiarSuspensionGalpon,
   alEliminarGalpon,
 }: PropiedadesInscripcion) {
-  // Parte 1: datos completos del dueño / galpon
+  // Paso 1: datos completos del dueño / galpón
   const [nombreGalpon, setNombreGalpon] = useState(
     borradorInicial?.nombreGalpon ?? ""
   );
@@ -112,15 +196,21 @@ export function InscripcionExpress({
   const [documentoIdentidad, setDocumentoIdentidad] = useState(
     borradorInicial?.documentoIdentidad ?? ""
   );
-  const [telefono, setTelefono] = useState(borradorInicial?.telefono ?? "");
+  const [telefono, setTelefono] = useState(() =>
+    normalizarEntradaCelularPeru(borradorInicial?.telefono ?? "")
+  );
+  const [avisoPrefijoCelular, setAvisoPrefijoCelular] = useState(false);
   const [ciudad, setCiudad] = useState(borradorInicial?.ciudad ?? "");
+  const [fotoUrl, setFotoUrl] = useState<string | undefined>(
+    borradorInicial?.fotoUrl
+  );
 
-  // Selección y acciones por clic en la lista de dueños
-  const [galponSeleccionadaId, setGalponSeleccionadaId] = useState<number | null>(
+  // Menú contextual de 3 puntos y modales de confirmación
+  const [menuFlotante, setMenuFlotante] = useState<MenuFlotanteGalpon | null>(
     null
   );
   const [accionConfirmacion, setAccionConfirmacion] = useState<{
-    galponId: number;
+    galpon: Galpon;
     tipo: "suspender" | "eliminar";
   } | null>(null);
   const [motivoSuspensionTexto, setMotivoSuspensionTexto] = useState("");
@@ -131,6 +221,7 @@ export function InscripcionExpress({
   // Buscador de dueños
   const [busqueda, setBusqueda] = useState("");
   const refBusqueda = useRef<HTMLInputElement>(null);
+  const refMenuFlotante = useRef<HTMLDivElement>(null);
 
   const [errorFormulario, setErrorFormulario] = useState<string | null>(null);
   const [mensajeExito, setMensajeExito] = useState<string | null>(null);
@@ -174,29 +265,62 @@ export function InscripcionExpress({
         if (accionConfirmacion) {
           setAccionConfirmacion(null);
           setMotivoSuspensionTexto("");
-        } else if (galponSeleccionadaId !== null) {
-          setGalponSeleccionadaId(null);
+        } else if (menuFlotante) {
+          setMenuFlotante(null);
         }
       }
     };
     document.addEventListener("keydown", alPresionarTecla);
     return () => document.removeEventListener("keydown", alPresionarTecla);
-  }, [accionConfirmacion, galponSeleccionadaId]);
+  }, [accionConfirmacion, menuFlotante]);
+
+  // Cierra el menú flotante al hacer clic fuera o redimensionar
+  useEffect(() => {
+    if (!menuFlotante) return;
+    const alClicFuera = (e: PointerEvent) => {
+      const target = e.target;
+      if (!(target instanceof Node)) return;
+      if (refMenuFlotante.current?.contains(target)) return;
+      if (
+        target instanceof Element &&
+        target.closest("[data-ie-menu-trigger='true']")
+      ) {
+        return;
+      }
+      setMenuFlotante(null);
+    };
+    const alRedimensionar = () => setMenuFlotante(null);
+    document.addEventListener("pointerdown", alClicFuera);
+    window.addEventListener("resize", alRedimensionar);
+    return () => {
+      document.removeEventListener("pointerdown", alClicFuera);
+      window.removeEventListener("resize", alRedimensionar);
+    };
+  }, [menuFlotante]);
 
   const [desplazandoLista, setDesplazandoLista] = useState(false);
   const temporizadorScrollRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
+  const temporizadorAvisoCelularRef = useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
 
   useEffect(() => {
     return () => {
       if (temporizadorScrollRef.current) {
         clearTimeout(temporizadorScrollRef.current);
       }
+      if (temporizadorAvisoCelularRef.current) {
+        clearTimeout(temporizadorAvisoCelularRef.current);
+      }
     };
   }, []);
 
   const manejarScrollLista = () => {
+    if (menuFlotante) {
+      setMenuFlotante(null);
+    }
     setDesplazandoLista(true);
     if (temporizadorScrollRef.current) {
       clearTimeout(temporizadorScrollRef.current);
@@ -216,11 +340,11 @@ export function InscripcionExpress({
     return mapa;
   }, [gallos]);
 
-  // Validaciones de Parte 1 (datos completos del dueño)
+  // Validaciones de Paso 1 (datos completos del dueño)
   const documentoLimpio = documentoIdentidad.trim();
   const celularLimpio = telefono.trim();
   const dniValido = /^[0-9]{8}$/.test(documentoLimpio);
-  const celularValido = /^9[0-9]{8}$/.test(celularLimpio);
+  const celularValido = REGEX_CELULAR_PERU.test(celularLimpio);
 
   const datosDuenioCompletos =
     nombreGalpon.trim().length > 0 &&
@@ -276,6 +400,29 @@ export function InscripcionExpress({
     refBusqueda.current?.focus();
   };
 
+  const abrirOTogglearMenuGalpon = (
+    galponId: number,
+    boton: HTMLButtonElement
+  ) => {
+    if (menuFlotante?.galponId === galponId) {
+      setMenuFlotante(null);
+      return;
+    }
+
+    const rect = boton.getBoundingClientRect();
+    const alturaEstimadaMenu = esDuenio ? 228 : 188;
+    const espacioAbajo = window.innerHeight - rect.bottom;
+    const abrirHaciaArriba =
+      espacioAbajo < alturaEstimadaMenu && rect.top > alturaEstimadaMenu;
+
+    setMenuFlotante({
+      galponId,
+      top: abrirHaciaArriba ? rect.top - 6 : rect.bottom + 6,
+      right: Math.max(12, window.innerWidth - rect.right),
+      abrirHaciaArriba,
+    });
+  };
+
   const manejarContinuarAPesaje = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorFormulario(null);
@@ -313,7 +460,7 @@ export function InscripcionExpress({
       telefono: celularLimpio,
       ciudad: ciudad.trim(),
       pais: "Perú",
-      fotoUrl: undefined,
+      fotoUrl,
     });
   };
 
@@ -352,9 +499,6 @@ export function InscripcionExpress({
     setProcesandoAccionId(galpon.id);
     try {
       await alEliminarGalpon(galpon.id);
-      if (galponSeleccionadaId === galpon.id) {
-        setGalponSeleccionadaId(null);
-      }
       setAccionConfirmacion(null);
       setMensajeExito(`Galpón "${galpon.nombreGalpon}" eliminado`);
     } catch (err: unknown) {
@@ -366,10 +510,27 @@ export function InscripcionExpress({
     }
   };
 
+  const galponMenuActivo = useMemo(() => {
+    if (!menuFlotante) return null;
+    return galpones.find((g) => g.id === menuFlotante.galponId) ?? null;
+  }, [menuFlotante, galpones]);
+
+  const infoMenuActivo = useMemo(() => {
+    if (!galponMenuActivo) return null;
+    const conteo = obtenerConteoGallosGalpon(galponMenuActivo, galpones, gallos);
+    const resumenPagos = obtenerResumenPagosGalpon(
+      galponMenuActivo,
+      galpones,
+      gallos,
+      pagos
+    );
+    return { conteo, resumenPagos };
+  }, [galponMenuActivo, galpones, gallos, pagos]);
+
   return (
     <div className="ie-shell">
       <div className="ie-grid">
-        {/* ───────── Tarjeta izquierda: Parte 1 - Datos completos del dueño ───────── */}
+        {/* ───────── Tarjeta izquierda: Paso 1 - Datos completos del dueño ───────── */}
         <form
           onSubmit={manejarContinuarAPesaje}
           className="ie-card ie-form-card"
@@ -384,6 +545,7 @@ export function InscripcionExpress({
                 id="nombreGalpon"
                 type="text"
                 required
+                maxLength={100}
                 placeholder="Ej. Galpón San Isidro"
                 value={nombreGalpon}
                 onChange={(e) => setNombreGalpon(e.target.value)}
@@ -399,6 +561,7 @@ export function InscripcionExpress({
                 id="nombreDuenio"
                 type="text"
                 required
+                maxLength={100}
                 placeholder="Ej. Carlos Mendoza"
                 value={nombreDuenio}
                 onChange={(e) => setNombreDuenio(e.target.value)}
@@ -442,24 +605,60 @@ export function InscripcionExpress({
                     {telefono.length}/9
                   </span>
                 </div>
-                <div className="ie-phone">
+                <div
+                  className={`ie-phone ${avisoPrefijoCelular ? "is-warn" : ""}`}
+                >
                   <span className="ie-phone-code">+51</span>
                   <input
                     id="telefono"
                     type="tel"
                     inputMode="numeric"
                     maxLength={9}
+                    pattern="9[0-9]{8}"
+                    title="Celular peruano de 9 dígitos que inicie con 9"
                     required
                     placeholder="987654321"
                     value={telefono}
-                    onChange={(e) =>
-                      setTelefono(
-                        e.target.value.replace(/[^0-9]/g, "").slice(0, 9)
-                      )
-                    }
+                    onChange={(e) => {
+                      const valorCrudo = e.target.value;
+                      const digitosCrudos = valorCrudo.replace(/\D/g, "");
+                      const nuevo = normalizarEntradaCelularPeru(
+                        valorCrudo,
+                        telefono
+                      );
+                      setTelefono(nuevo);
+
+                      const intentoPrefijoInvalido =
+                        digitosCrudos.length > 0 &&
+                        !digitosCrudos.startsWith("9") &&
+                        !(
+                          digitosCrudos.startsWith("519") &&
+                          digitosCrudos.length >= 11
+                        );
+
+                      if (intentoPrefijoInvalido) {
+                        setAvisoPrefijoCelular(true);
+                        if (temporizadorAvisoCelularRef.current) {
+                          clearTimeout(temporizadorAvisoCelularRef.current);
+                        }
+                        temporizadorAvisoCelularRef.current = setTimeout(() => {
+                          setAvisoPrefijoCelular(false);
+                        }, 2500);
+                      } else {
+                        if (temporizadorAvisoCelularRef.current) {
+                          clearTimeout(temporizadorAvisoCelularRef.current);
+                        }
+                        setAvisoPrefijoCelular(false);
+                      }
+                    }}
                     className="ie-phone-input ie-num"
                   />
                 </div>
+                {avisoPrefijoCelular && (
+                  <span className="ie-field-hint" role="status">
+                    Debe tener 9 dígitos e iniciar con 9
+                  </span>
+                )}
               </div>
             </div>
 
@@ -498,6 +697,7 @@ export function InscripcionExpress({
                   id="ciudad"
                   type="text"
                   required
+                  maxLength={100}
                   placeholder="Ej. Trujillo"
                   value={ciudad}
                   onChange={(e) => setCiudad(e.target.value)}
@@ -519,9 +719,48 @@ export function InscripcionExpress({
                 />
               </div>
             </div>
+
+            <div className="ie-field">
+              <div className="ie-label-row">
+                <label htmlFor="fotoGalpon" className="ie-label">
+                  Foto o insignia del galpón (opcional)
+                </label>
+                {fotoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setFotoUrl(undefined)}
+                    className="ie-counter cursor-pointer underline"
+                  >
+                    Quitar imagen
+                  </button>
+                )}
+              </div>
+              <input
+                id="fotoGalpon"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={async (e) => {
+                  const archivo = e.target.files?.[0];
+                  if (!archivo) return;
+                  try {
+                    const dataUrl = await validarYLeerFotoGalpon(archivo);
+                    setErrorFormulario(null);
+                    setFotoUrl(dataUrl);
+                  } catch (err: unknown) {
+                    setFotoUrl(undefined);
+                    setErrorFormulario(
+                      err instanceof Error
+                        ? err.message
+                        : "Archivo de imagen no válido."
+                    );
+                    e.target.value = "";
+                  }
+                }}
+                className="ie-input"
+              />
+            </div>
           </div>
 
-          {/* En Parte 1 NO aparece "Inscribir galpon": pasa a Parte 2 (Pesaje y sanidad) para pesar el primer gallo */}
           <div className="ie-footer-stack">
             <button
               type="submit"
@@ -534,10 +773,10 @@ export function InscripcionExpress({
           </div>
         </form>
 
-        {/* ───────── Tarjeta derecha: Dueños registrados (clic -> acciones) ───────── */}
+        {/* ───────── Tarjeta derecha: Dueños registrados con menú de 3 puntos y ticket ───────── */}
         <section
           className="ie-card ie-list-card"
-          aria-label="Dueños y galpones registradas"
+          aria-label="Dueños y galpones registrados"
           style={{
             border: "none",
             borderLeft: "1px solid rgba(255, 255, 255, 0.08)",
@@ -605,7 +844,7 @@ export function InscripcionExpress({
                 </h4>
                 <p>
                   {galpones.length === 0
-                    ? "Complete los datos del dueño y pase a Pesaje y sanidad para registrar su primer gallo."
+                    ? "Complete los datos del dueño, pese su primer gallo y finalice el cobro en Pagos."
                     : `Ningún dueño coincide con "${consultaLimpia}".`}
                 </p>
                 {consultaLimpia && (
@@ -624,16 +863,21 @@ export function InscripcionExpress({
                 onScroll={manejarScrollLista}
               >
                 {galponesFiltradas.map((galpon) => {
-                  const conteo = obtenerConteoGallosGalpon(galpon, galpones, gallos);
+                  const conteo = obtenerConteoGallosGalpon(
+                    galpon,
+                    galpones,
+                    gallos
+                  );
+                  const resumenPagos = obtenerResumenPagosGalpon(
+                    galpon,
+                    galpones,
+                    gallos,
+                    pagos
+                  );
                   const totalGallos = conteo.enGalpon;
                   const tieneGallos = totalGallos > 0;
                   const cupoLleno = conteo.restantes <= 0;
-                  const estaSeleccionada = galponSeleccionadaId === galpon.id;
-                  const estaProcesando = procesandoAccionId === galpon.id;
-                  const confirmacionActual =
-                    accionConfirmacion?.galponId === galpon.id
-                      ? accionConfirmacion.tipo
-                      : null;
+                  const menuAbierto = menuFlotante?.galponId === galpon.id;
 
                   const extra = [
                     galpon.documentoIdentidad
@@ -648,258 +892,126 @@ export function InscripcionExpress({
                     <li
                       key={galpon.id}
                       className={`ie-item-card ${
-                        estaSeleccionada ? "is-selected" : ""
+                        menuAbierto ? "is-selected" : ""
                       } ${galpon.suspendida ? "is-suspended" : ""}`}
                     >
-                      <button
-                        type="button"
-                        aria-expanded={estaSeleccionada}
-                        onClick={() => {
-                          setAccionConfirmacion(null);
-                          setMotivoSuspensionTexto("");
-                          setGalponSeleccionadaId((prev) =>
-                            prev === galpon.id ? null : galpon.id
-                          );
-                        }}
-                        className="ie-item-trigger"
-                      >
-                        <div className="ie-item-left">
-                          <div className="ie-item-avatar">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={
-                                galpon.fotoUrl ||
-                                generarAvatar(galpon.nombreDuenio)
-                              }
-                              alt={galpon.nombreDuenio}
-                              onError={(e) => {
-                                e.currentTarget.src = generarAvatar(
-                                  galpon.nombreDuenio
-                                );
-                              }}
-                            />
-                          </div>
-
-                          <div className="ie-item-info">
-                            <div className="ie-item-top">
-                              <h4>
-                                {resaltarCoincidencia(
-                                  galpon.nombreGalpon,
-                                  consultaLimpia
-                                )}
-                              </h4>
-                              <span className="ie-item-city">
-                                {resaltarCoincidencia(
-                                  `${galpon.ciudad}, ${galpon.pais}`,
-                                  consultaLimpia
-                                )}
-                              </span>
-                              {galpon.suspendida && (
-                                <span className="ie-badge-suspended">
-                                  Suspendida
-                                </span>
-                              )}
-                            </div>
-                            <p className="ie-item-sub">
-                              <span>
-                                {resaltarCoincidencia(
-                                  galpon.nombreDuenio,
-                                  consultaLimpia
-                                )}
-                              </span>
-                              {extra && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="ie-num">
-                                    {resaltarCoincidencia(extra, consultaLimpia)}
-                                  </span>
-                                </>
-                              )}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="ie-item-right">
-                          <span
-                            className={`ie-gallos-badge ${
-                              tieneGallos ? "is-active" : ""
-                            } ${cupoLleno ? "is-full" : ""}`}
-                            title={`${conteo.enPersona} de ${MAXIMO_GALLOS_POR_PERSONA} gallos permitidos`}
-                          >
-                            {totalGallos}/{MAXIMO_GALLOS_POR_PERSONA}{" "}
-                            {totalGallos === 1 ? "gallo" : "gallos"}
-                          </span>
-                          <span
-                            className={`ie-chevron ${
-                              estaSeleccionada ? "is-open" : ""
-                            }`}
-                            aria-hidden="true"
-                          >
-                            ▾
-                          </span>
-                        </div>
-                      </button>
-
-                      {estaSeleccionada && (
-                        <div className="ie-item-actions-panel">
-                          {galpon.suspendida && galpon.motivoSuspension && (
-                            <p className="ie-suspend-note">
-                              Motivo de suspensión: {galpon.motivoSuspension}
-                            </p>
-                          )}
-
-                          <div className="ie-action-buttons">
-                            {/* Lleva directo a la Parte 2 (Pesaje y sanidad) con este dueño seleccionado */}
-                            <button
-                              type="button"
-                              disabled={
-                                estaProcesando ||
-                                Boolean(galpon.suspendida) ||
-                                cupoLleno
-                              }
-                              onClick={() => alAgregarOtroGalloAGalpon(galpon)}
-                              title={
-                                galpon.suspendida
-                                  ? "No se pueden agregar gallos mientras el galpón esté suspendido"
-                                  : cupoLleno
-                                    ? `Límite máximo de ${MAXIMO_GALLOS_POR_PERSONA} gallos alcanzado`
-                                    : "Ir a Pesaje y sanidad para agregar otro gallo a este dueño"
-                              }
-                              className="ie-act-btn is-primary"
-                            >
-                              <IconoMas className="ie-svg-sm" />
-                              <span>
-                                {cupoLleno
-                                  ? "Límite 8/8 alcanzado"
-                                  : "Agregar otro gallo"}
-                              </span>
-                            </button>
-
-                            {galpon.suspendida ? (
-                              <button
-                                type="button"
-                                disabled={estaProcesando}
-                                onClick={() =>
-                                  void ejecutarSuspension(galpon, false)
+                      <div className="ie-item-row">
+                        <button
+                          type="button"
+                          onClick={() => alVerTicketGalpon(galpon)}
+                          className="ie-item-trigger ie-item-main"
+                          title="Ver ticket de inscripción"
+                        >
+                          <div className="ie-item-left">
+                            <div className="ie-item-avatar">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={
+                                  galpon.fotoUrl ||
+                                  generarAvatar(galpon.nombreDuenio)
                                 }
-                                className="ie-act-btn is-restore"
-                              >
-                                <IconoCheck className="ie-svg-sm" />
-                                <span>
-                                  {estaProcesando ? "Reactivando..." : "Reactivar"}
-                                </span>
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={estaProcesando}
-                                onClick={() => {
-                                  setMotivoSuspensionTexto("");
-                                  setAccionConfirmacion(
-                                    confirmacionActual === "suspender"
-                                      ? null
-                                      : { galponId: galpon.id, tipo: "suspender" }
+                                alt={galpon.nombreDuenio}
+                                onError={(e) => {
+                                  e.currentTarget.src = generarAvatar(
+                                    galpon.nombreDuenio
                                   );
                                 }}
-                                className="ie-act-btn is-warn"
-                              >
-                                <IconoPausa className="ie-svg-sm" />
-                                <span>Suspender</span>
-                              </button>
-                            )}
+                              />
+                            </div>
 
-                            {/* Solo el rol Dueño tiene poder para eliminar */}
-                            {esDuenio && (
-                              <button
-                                type="button"
-                                disabled={estaProcesando}
-                                onClick={() =>
-                                  setAccionConfirmacion(
-                                    confirmacionActual === "eliminar"
-                                      ? null
-                                      : { galponId: galpon.id, tipo: "eliminar" }
-                                  )
-                                }
-                                className="ie-act-btn is-danger"
-                              >
-                                <IconoBasura className="ie-svg-sm" />
-                                <span>Eliminar</span>
-                              </button>
-                            )}
+                            <div className="ie-item-info">
+                              <div className="ie-item-top">
+                                <h4>
+                                  {resaltarCoincidencia(
+                                    galpon.nombreGalpon,
+                                    consultaLimpia
+                                  )}
+                                </h4>
+                                <span className="ie-item-city">
+                                  {resaltarCoincidencia(
+                                    `${galpon.ciudad}, ${galpon.pais}`,
+                                    consultaLimpia
+                                  )}
+                                </span>
+                                {galpon.suspendida && (
+                                  <span
+                                    className="ie-badge-suspended"
+                                    title={galpon.motivoSuspension || undefined}
+                                  >
+                                    Suspendida
+                                  </span>
+                                )}
+                              </div>
+                              <p className="ie-item-sub">
+                                <span>
+                                  {resaltarCoincidencia(
+                                    galpon.nombreDuenio,
+                                    consultaLimpia
+                                  )}
+                                </span>
+                                {extra && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="ie-num">
+                                      {resaltarCoincidencia(
+                                        extra,
+                                        consultaLimpia
+                                      )}
+                                    </span>
+                                  </>
+                                )}
+                              </p>
+                            </div>
                           </div>
 
-                          {confirmacionActual === "suspender" && (
-                            <div className="ie-confirm-box is-warn">
-                              <input
-                                type="text"
-                                value={motivoSuspensionTexto}
-                                onChange={(e) =>
-                                  setMotivoSuspensionTexto(e.target.value)
-                                }
-                                placeholder="Motivo de suspensión (opcional)..."
-                                className="ie-confirm-input"
-                              />
-                              <div className="ie-confirm-btns">
-                                <button
-                                  type="button"
-                                  disabled={estaProcesando}
-                                  onClick={() =>
-                                    void ejecutarSuspension(galpon, true)
-                                  }
-                                  className="ie-confirm-ok is-warn"
-                                >
-                                  {estaProcesando
-                                    ? "Suspendiendo..."
-                                    : "Confirmar suspensión"}
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={estaProcesando}
-                                  onClick={() => {
-                                    setAccionConfirmacion(null);
-                                    setMotivoSuspensionTexto("");
-                                  }}
-                                  className="ie-confirm-cancel"
-                                >
-                                  Cancelar
-                                </button>
-                              </div>
-                            </div>
-                          )}
+                          <div className="ie-item-right">
+                            {resumenPagos.pagosGalpon.length > 0 &&
+                            resumenPagos.pendientesPago === 0 ? (
+                              <span
+                                className="ie-pago-badge is-paid"
+                                title="Inscripción pagada — clic para ver ticket"
+                              >
+                                Pagado
+                              </span>
+                            ) : resumenPagos.pendientesPago > 0 ? (
+                              <span
+                                className="ie-pago-badge is-pending"
+                                title={`${resumenPagos.pendientesPago} gallo(s) pendiente(s) de pago`}
+                              >
+                                Pend. {resumenPagos.pendientesPago}
+                              </span>
+                            ) : null}
 
-                          {esDuenio && confirmacionActual === "eliminar" && (
-                            <div className="ie-confirm-box is-danger">
-                              <p className="ie-confirm-text">
-                                ¿Eliminar definitivamente a{" "}
-                                <strong>{galpon.nombreGalpon}</strong> y sus{" "}
-                                {totalGallos}{" "}
-                                {totalGallos === 1 ? "gallo" : "gallos"}? (Solo
-                                permitido si no tienen peleas registradas.)
-                              </p>
-                              <div className="ie-confirm-btns">
-                                <button
-                                  type="button"
-                                  disabled={estaProcesando}
-                                  onClick={() => void ejecutarEliminacion(galpon)}
-                                  className="ie-confirm-ok is-danger"
-                                >
-                                  {estaProcesando
-                                    ? "Eliminando..."
-                                    : "Sí, eliminar"}
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={estaProcesando}
-                                  onClick={() => setAccionConfirmacion(null)}
-                                  className="ie-confirm-cancel"
-                                >
-                                  Cancelar
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
+                            <span
+                              className={`ie-gallos-badge ${
+                                tieneGallos ? "is-active" : ""
+                              } ${cupoLleno ? "is-full" : ""}`}
+                              title={`${conteo.enPersona} de ${MAXIMO_GALLOS_POR_PERSONA} gallos permitidos`}
+                            >
+                              {totalGallos}/{MAXIMO_GALLOS_POR_PERSONA}{" "}
+                              {totalGallos === 1 ? "gallo" : "gallos"}
+                            </span>
+                          </div>
+                        </button>
+
+                        {/* Botón clásico de 3 puntos al extremo derecho de la fila */}
+                        <button
+                          type="button"
+                          data-ie-menu-trigger="true"
+                          aria-haspopup="menu"
+                          aria-expanded={menuAbierto}
+                          aria-label={`Opciones de ${galpon.nombreGalpon}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            abrirOTogglearMenuGalpon(galpon.id, e.currentTarget);
+                          }}
+                          className={`ie-menu-trigger ${
+                            menuAbierto ? "is-open" : ""
+                          }`}
+                        >
+                          <IconoTresPuntos className="h-4 w-4" />
+                        </button>
+                      </div>
                     </li>
                   );
                 })}
@@ -908,6 +1020,254 @@ export function InscripcionExpress({
           </div>
         </section>
       </div>
+
+      {/* Menú flotante de opciones de 3 puntos (portal para evitar recorte en listas con scroll) */}
+      {menuFlotante &&
+        galponMenuActivo &&
+        infoMenuActivo &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={refMenuFlotante}
+            role="menu"
+            aria-label={`Opciones para ${galponMenuActivo.nombreGalpon}`}
+            className="ie-options-menu"
+            style={{
+              position: "fixed",
+              top: menuFlotante.top,
+              right: menuFlotante.right,
+              transform: menuFlotante.abrirHaciaArriba
+                ? "translateY(-100%)"
+                : undefined,
+            }}
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuFlotante(null);
+                alVerTicketGalpon(galponMenuActivo);
+              }}
+              className="ie-menu-item"
+            >
+              <IconoTicket className="ie-svg-sm" />
+              <span>Ver ticket</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              disabled={
+                procesandoAccionId === galponMenuActivo.id ||
+                Boolean(galponMenuActivo.suspendida) ||
+                infoMenuActivo.resumenPagos.cupoRestantePago <= 0
+              }
+              onClick={() => {
+                setMenuFlotante(null);
+                alIrAPagosConGalpon(galponMenuActivo);
+              }}
+              className="ie-menu-item"
+            >
+              <IconoBilletera className="ie-svg-sm" />
+              <span>
+                {infoMenuActivo.resumenPagos.pendientesPago > 0
+                  ? `Cobrar pago (${infoMenuActivo.resumenPagos.pendientesPago} pend.)`
+                  : "Registrar pago"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              disabled={
+                procesandoAccionId === galponMenuActivo.id ||
+                Boolean(galponMenuActivo.suspendida) ||
+                infoMenuActivo.conteo.restantes <= 0
+              }
+              onClick={() => {
+                setMenuFlotante(null);
+                alAgregarOtroGalloAGalpon(galponMenuActivo);
+              }}
+              className="ie-menu-item"
+            >
+              <IconoMas className="ie-svg-sm" />
+              <span>
+                {infoMenuActivo.conteo.restantes <= 0
+                  ? "Límite 8/8 alcanzado"
+                  : "Agregar otro gallo"}
+              </span>
+            </button>
+
+            <div className="ie-menu-sep" role="separator" />
+
+            {galponMenuActivo.suspendida ? (
+              <button
+                type="button"
+                role="menuitem"
+                disabled={procesandoAccionId === galponMenuActivo.id}
+                onClick={() => {
+                  setMenuFlotante(null);
+                  void ejecutarSuspension(galponMenuActivo, false);
+                }}
+                className="ie-menu-item is-restore"
+              >
+                <IconoCheck className="ie-svg-sm" />
+                <span>Reactivar</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                role="menuitem"
+                disabled={procesandoAccionId === galponMenuActivo.id}
+                onClick={() => {
+                  setMenuFlotante(null);
+                  setMotivoSuspensionTexto("");
+                  setAccionConfirmacion({
+                    galpon: galponMenuActivo,
+                    tipo: "suspender",
+                  });
+                }}
+                className="ie-menu-item is-warn"
+              >
+                <IconoPausa className="ie-svg-sm" />
+                <span>Suspender</span>
+              </button>
+            )}
+
+            {esDuenio && (
+              <button
+                type="button"
+                role="menuitem"
+                disabled={procesandoAccionId === galponMenuActivo.id}
+                onClick={() => {
+                  setMenuFlotante(null);
+                  setAccionConfirmacion({
+                    galpon: galponMenuActivo,
+                    tipo: "eliminar",
+                  });
+                }}
+                className="ie-menu-item is-danger"
+              >
+                <IconoBasura className="ie-svg-sm" />
+                <span>Eliminar</span>
+              </button>
+            )}
+          </div>,
+          document.body
+        )}
+
+      {/* Modal compacto de confirmación para Suspender o Eliminar */}
+      {accionConfirmacion && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-xs"
+          onClick={() => {
+            if (procesandoAccionId === null) {
+              setAccionConfirmacion(null);
+              setMotivoSuspensionTexto("");
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-confirmacion-galpon"
+            className="ie-modal-confirm"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header className="ie-modal-head">
+              <h3 id="titulo-confirmacion-galpon">
+                {accionConfirmacion.tipo === "suspender"
+                  ? "Suspender galpón"
+                  : "Eliminar galpón"}
+              </h3>
+              <button
+                type="button"
+                disabled={procesandoAccionId !== null}
+                onClick={() => {
+                  setAccionConfirmacion(null);
+                  setMotivoSuspensionTexto("");
+                }}
+                aria-label="Cerrar ventana"
+                className="ie-modal-close"
+              >
+                ✕
+              </button>
+            </header>
+
+            <div className="ie-modal-body">
+              {accionConfirmacion.tipo === "suspender" ? (
+                <>
+                  <p className="ie-modal-desc">
+                    Se suspenderá temporalmente a{" "}
+                    <strong>{accionConfirmacion.galpon.nombreGalpon}</strong> (
+                    {accionConfirmacion.galpon.nombreDuenio}).
+                  </p>
+                  <label htmlFor="ie-motivo-susp" className="ie-label">
+                    Motivo de suspensión (opcional)
+                  </label>
+                  <input
+                    id="ie-motivo-susp"
+                    type="text"
+                    maxLength={300}
+                    value={motivoSuspensionTexto}
+                    onChange={(e) => setMotivoSuspensionTexto(e.target.value)}
+                    placeholder="Ej. Observación de mesa o retiro temporal..."
+                    className="ie-input"
+                  />
+                </>
+              ) : (
+                <p className="ie-modal-desc">
+                  ¿Eliminar definitivamente a{" "}
+                  <strong>{accionConfirmacion.galpon.nombreGalpon}</strong> y sus
+                  gallos registrados? Solo está permitido si no tienen peleas
+                  programadas.
+                </p>
+              )}
+            </div>
+
+            <footer className="ie-modal-foot">
+              <button
+                type="button"
+                disabled={procesandoAccionId !== null}
+                onClick={() => {
+                  setAccionConfirmacion(null);
+                  setMotivoSuspensionTexto("");
+                }}
+                className="ie-confirm-cancel"
+              >
+                Cancelar
+              </button>
+              {accionConfirmacion.tipo === "suspender" ? (
+                <button
+                  type="button"
+                  disabled={procesandoAccionId !== null}
+                  onClick={() =>
+                    void ejecutarSuspension(accionConfirmacion.galpon, true)
+                  }
+                  className="ie-confirm-ok is-warn"
+                >
+                  {procesandoAccionId !== null
+                    ? "Suspendiendo..."
+                    : "Confirmar suspensión"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={procesandoAccionId !== null}
+                  onClick={() =>
+                    void ejecutarEliminacion(accionConfirmacion.galpon)
+                  }
+                  className="ie-confirm-ok is-danger"
+                >
+                  {procesandoAccionId !== null
+                    ? "Eliminando..."
+                    : "Sí, eliminar"}
+                </button>
+              )}
+            </footer>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

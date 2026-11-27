@@ -4,20 +4,18 @@ import React, { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   IconoBillete,
-  IconoCheck,
   IconoIntercambio,
-  IconoRecibo,
   IconoTarjeta,
   IconoTelefono,
 } from "@/componentes/comunes/Iconos";
 import type {
   ApostadorFrecuente,
-  AporteApuesta,
   PactoApuesta,
   PeticionRegistrarPactoDirecto,
   ResumenApuestasPelea,
 } from "@/types/gallera";
 import { CampoApostadorAutocompletado } from "./CampoApostadorAutocompletado";
+import { normalizarEntradaCelularPeru } from "@/servicios/utilidadesTorneo";
 import {
   type EstadoAccionFormularioPacto,
   type MensajeContextualApuesta,
@@ -69,7 +67,6 @@ interface PropiedadesFormularioPactoDirecto {
   alRegistrarPactoDirecto: (
     datos: PeticionRegistrarPactoDirecto
   ) => Promise<PactoApuesta | null>;
-  alAbrirTicket: (aporte: AporteApuesta) => void;
   alReportarErrorValidacion: (mensaje: string) => void;
   alCambiarEstadoAccion?: (estado: EstadoAccionFormularioPacto) => void;
   alCambiarMensajeContextual?: (
@@ -208,12 +205,17 @@ function TarjetaParticipanteDirecto({
             type="tel"
             inputMode="numeric"
             maxLength={9}
-            placeholder="9 dígitos"
+            pattern="9[0-9]{8}"
+            title="Celular peruano de 9 dígitos que inicie con 9"
+            placeholder="9XXXXXXXX"
             value={participante.telefono}
             onChange={(e) =>
               alCambiar({
                 ...participante,
-                telefono: e.target.value.replace(/\D/g, ""),
+                telefono: normalizarEntradaCelularPeru(
+                  e.target.value,
+                  participante.telefono
+                ),
               })
             }
             className="ap-campo h-9 w-full rounded-xl px-3 font-mono text-xs"
@@ -276,7 +278,6 @@ export function FormularioPactoDirecto({
   notas = "",
   alLimpiarNotas,
   alRegistrarPactoDirecto,
-  alAbrirTicket,
   alReportarErrorValidacion,
   alCambiarEstadoAccion,
   alCambiarMensajeContextual,
@@ -284,7 +285,6 @@ export function FormularioPactoDirecto({
   const [rojo, setRojo] = useState<EstadoParticipante>(PARTICIPANTE_VACIO);
   const [azul, setAzul] = useState<EstadoParticipante>(PARTICIPANTE_VACIO);
   const [montoParejo, setMontoParejo] = useState("");
-  const [ultimoPacto, setUltimoPacto] = useState<PactoApuesta | null>(null);
 
   const claveIdempotenciaRef = useRef<string>(generarClaveIdempotencia());
   const campoRojoRef = useRef<HTMLInputElement>(null);
@@ -457,7 +457,6 @@ export function FormularioPactoDirecto({
 
     if (pactoCreado) {
       claveIdempotenciaRef.current = generarClaveIdempotencia();
-      setUltimoPacto(pactoCreado);
       setRojo(PARTICIPANTE_VACIO);
       setAzul(PARTICIPANTE_VACIO);
       setMontoParejo("");
@@ -467,150 +466,104 @@ export function FormularioPactoDirecto({
   };
 
   return (
-    <div className="space-y-4">
-      {ultimoPacto && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-emerald-950/30 px-3.5 py-2.5 text-xs"
+    <form id={idFormulario} onSubmit={manejarEnvio} className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <TarjetaParticipanteDirecto
+          esquina="Roja"
+          nombreGalpon={pelea.nombreGalponRoja}
+          participante={rojo}
+          alCambiar={setRojo}
+          apostadoresFrecuentes={apostadoresFrecuentes}
+          participanteOpuesto={azul}
+          inputRef={campoRojoRef}
+        />
+        <TarjetaParticipanteDirecto
+          esquina="Azul"
+          nombreGalpon={pelea.nombreGalponAzul}
+          participante={azul}
+          alCambiar={setAzul}
+          apostadoresFrecuentes={apostadoresFrecuentes}
+          participanteOpuesto={rojo}
+        />
+      </div>
+
+      {/* Monto libre compacto + 6 montos rápidos en una sola línea armónica */}
+      <div>
+        <label
+          htmlFor="campo-monto-pacto-directo"
+          className="ap-texto-sec mb-1.5 block text-[11px] font-bold uppercase tracking-wider"
         >
-          <div className="flex items-center gap-2">
-            <IconoCheck className="h-4 w-4 shrink-0 text-emerald-400" />
-            <span>
-              <strong>{ultimoPacto.codigoPacto}</strong> ·{" "}
-              <strong className="text-red-400">
-                {ultimoPacto.aportesRojos[0]?.nombreApostador}
-              </strong>{" "}
-              vs{" "}
-              <strong className="text-sky-400">
-                {ultimoPacto.aportesAzules[0]?.nombreApostador}
-              </strong>{" "}
-              ({formatearSoles(ultimoPacto.pozoTotalSoles)})
+          Monto por esquina *
+        </label>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative w-full shrink-0 sm:w-36 md:w-40">
+            <span className="ap-texto-sec pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-xs font-black">
+              S/
             </span>
+            <input
+              id="campo-monto-pacto-directo"
+              type="number"
+              inputMode="decimal"
+              step="0.01"
+              min="1"
+              max="1000000"
+              required
+              placeholder="0.00"
+              value={montoParejo}
+              onChange={(e) => setMontoParejo(e.target.value)}
+              className="ap-campo h-10 w-full rounded-xl pl-8 pr-3 font-mono text-sm font-black"
+            />
           </div>
-          <div className="flex items-center gap-1.5">
-            {ultimoPacto.aportesRojos[0] && (
-              <button
-                type="button"
-                onClick={() => alAbrirTicket(ultimoPacto.aportesRojos[0])}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-red-500"
-              >
-                <IconoRecibo className="h-3 w-3" />
-                <span>Ticket Rojo</span>
-              </button>
-            )}
-            {ultimoPacto.aportesAzules[0] && (
-              <button
-                type="button"
-                onClick={() => alAbrirTicket(ultimoPacto.aportesAzules[0])}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-sky-500"
-              >
-                <IconoRecibo className="h-3 w-3" />
-                <span>Ticket Azul</span>
-              </button>
-            )}
+
+          <div
+            role="group"
+            aria-label="Montos rápidos en soles"
+            className="ap-grilla-fija grid flex-1 grid-cols-3 gap-1.5 sm:grid-cols-6"
+          >
+            {MONTOS_RAPIDOS_APUESTAS.map((valor) => {
+              const seleccionado = montosValidos && montoRojoNum === valor;
+              return (
+                <button
+                  key={valor}
+                  type="button"
+                  aria-pressed={seleccionado}
+                  onClick={() => setMontoParejo(String(valor))}
+                  className={`ap-opcion-pago inline-flex h-10 cursor-pointer items-center justify-center rounded-xl px-1.5 font-mono text-xs font-bold tabular-nums whitespace-nowrap ${
+                    seleccionado ? "ap-segmento-activo shadow-xs" : ""
+                  }`}
+                >
+                  S/ {valor}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {montosValidos && (
+        <div className="ap-suave ap-grilla-fija grid grid-cols-3 gap-2 rounded-xl px-3.5 py-2.5 text-xs">
+          <div>
+            <span className="ap-texto-sec">Pozo: </span>
+            <strong className="font-mono text-emerald-400">
+              {formatearSoles(pozoTotal)}
+            </strong>
+          </div>
+          <div>
+            <span className="ap-texto-sec">
+              Com. ({pelea.porcentajeComisionApuesta}%):{" "}
+            </span>
+            <strong className="font-mono text-amber-400">
+              {formatearSoles(comisionEstimada)}
+            </strong>
+          </div>
+          <div>
+            <span className="ap-texto-sec">Ganador: </span>
+            <strong className="font-mono text-emerald-400">
+              {formatearSoles(premioNetoGanador)}
+            </strong>
           </div>
         </div>
       )}
-
-      <form id={idFormulario} onSubmit={manejarEnvio} className="space-y-4">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <TarjetaParticipanteDirecto
-            esquina="Roja"
-            nombreGalpon={pelea.nombreGalponRoja}
-            participante={rojo}
-            alCambiar={setRojo}
-            apostadoresFrecuentes={apostadoresFrecuentes}
-            participanteOpuesto={azul}
-            inputRef={campoRojoRef}
-          />
-          <TarjetaParticipanteDirecto
-            esquina="Azul"
-            nombreGalpon={pelea.nombreGalponAzul}
-            participante={azul}
-            alCambiar={setAzul}
-            apostadoresFrecuentes={apostadoresFrecuentes}
-            participanteOpuesto={rojo}
-          />
-        </div>
-
-        {/* Monto libre compacto + 6 montos rápidos en una sola línea armónica */}
-        <div>
-          <label
-            htmlFor="campo-monto-pacto-directo"
-            className="ap-texto-sec mb-1.5 block text-[11px] font-bold uppercase tracking-wider"
-          >
-            Monto por esquina *
-          </label>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative w-full shrink-0 sm:w-36 md:w-40">
-              <span className="ap-texto-sec pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-xs font-black">
-                S/
-              </span>
-              <input
-                id="campo-monto-pacto-directo"
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="1"
-                max="1000000"
-                required
-                placeholder="0.00"
-                value={montoParejo}
-                onChange={(e) => setMontoParejo(e.target.value)}
-                className="ap-campo h-10 w-full rounded-xl pl-8 pr-3 font-mono text-sm font-black"
-              />
-            </div>
-
-            <div
-              role="group"
-              aria-label="Montos rápidos en soles"
-              className="ap-grilla-fija grid flex-1 grid-cols-3 gap-1.5 sm:grid-cols-6"
-            >
-              {MONTOS_RAPIDOS_APUESTAS.map((valor) => {
-                const seleccionado = montosValidos && montoRojoNum === valor;
-                return (
-                  <button
-                    key={valor}
-                    type="button"
-                    aria-pressed={seleccionado}
-                    onClick={() => setMontoParejo(String(valor))}
-                    className={`ap-opcion-pago inline-flex h-10 cursor-pointer items-center justify-center rounded-xl px-1.5 font-mono text-xs font-bold tabular-nums whitespace-nowrap ${
-                      seleccionado ? "ap-segmento-activo shadow-xs" : ""
-                    }`}
-                  >
-                    S/ {valor}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {montosValidos && (
-          <div className="ap-suave ap-grilla-fija grid grid-cols-3 gap-2 rounded-xl px-3.5 py-2.5 text-xs">
-            <div>
-              <span className="ap-texto-sec">Pozo: </span>
-              <strong className="font-mono text-emerald-400">
-                {formatearSoles(pozoTotal)}
-              </strong>
-            </div>
-            <div>
-              <span className="ap-texto-sec">
-                Com. ({pelea.porcentajeComisionApuesta}%):{" "}
-              </span>
-              <strong className="font-mono text-amber-400">
-                {formatearSoles(comisionEstimada)}
-              </strong>
-            </div>
-            <div>
-              <span className="ap-texto-sec">Ganador: </span>
-              <strong className="font-mono text-emerald-400">
-                {formatearSoles(premioNetoGanador)}
-              </strong>
-            </div>
-          </div>
-        )}
-      </form>
-    </div>
+    </form>
   );
 }

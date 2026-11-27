@@ -53,6 +53,8 @@ export default function PaginaConfiguracion() {
     porcentajeComisionApuesta: number;
     porcentajeComisionEmpate: number;
     porcentajePozoPremios: number;
+    duracionVentanaApuestasSegundos?: number;
+    abrirVentanaApuestasAlIniciar?: boolean;
   }) => {
     const nuevo = await apiGallera.crearEvento(datos);
     await recargarEventos();

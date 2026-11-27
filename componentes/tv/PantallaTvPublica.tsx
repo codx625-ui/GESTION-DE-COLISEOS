@@ -8,26 +8,15 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
-import {
-  IconoCruz,
-  IconoTv,
-} from "@/componentes/comunes/Iconos";
+import { IconoTv } from "@/componentes/comunes/Iconos";
 import { EscenarioCampeonTv } from "@/componentes/tv/EscenarioCampeonTv";
 import { EscenarioDueloTv } from "@/componentes/tv/EscenarioDueloTv";
 import { PanelProximosCombatesTv } from "@/componentes/tv/PanelProximosCombatesTv";
 import { PanelRankingMotoGpTv } from "@/componentes/tv/PanelRankingMotoGpTv";
 import { VisorCodigoQrSeguro } from "@/componentes/tv/VisorCodigoQrSeguro";
 import { apiGallera, ErrorApi, URL_BASE_API } from "@/servicios/apiServicio";
-import {
-  ETIQUETAS_MOTIVO_FIN,
-  ETIQUETAS_RESULTADO_PELEA,
-  formatearDuracion,
-  obtenerGanadorVisual,
-} from "@/servicios/utilidadesTorneo";
-import type {
-  DatosTvPublico,
-  PeleaTvPublica,
-} from "@/types/gallera";
+import { formatearDuracion } from "@/servicios/utilidadesTorneo";
+import type { DatosTvPublico } from "@/types/gallera";
 
 type EstadoSseTv = "enVivo" | "reconectando" | "respaldo";
 type TipoAlertaSonora = "inicio" | "fin" | "campeon" | "prueba";
@@ -161,7 +150,6 @@ export function PantallaTvPublica({
   const [estadoSse, setEstadoSse] = useState<EstadoSseTv>("reconectando");
   const [segundosRelojLocal, setSegundosRelojLocal] = useState<number>(0);
   const [segundosVentanaLocal, setSegundosVentanaLocal] = useState<number>(0);
-  const [bannerResultado, setBannerResultado] = useState<PeleaTvPublica | null>(null);
 
   const origenNavegador = useSyncExternalStore(
     suscribirVacio,
@@ -172,7 +160,6 @@ export function PantallaTvPublica({
   const anclaRelojRef = useRef<AnclaReloj | null>(null);
   const anclaVentanaRef = useRef<AnclaVentanaApuestas | null>(null);
   const ultimoIdFinalizadoVistoRef = useRef<number | null>(null);
-  const temporizadorBannerRef = useRef<number | null>(null);
   const primerSnapshotRef = useRef<boolean>(false);
   const estadoPeleaAnteriorRef = useRef<EstadoPeleaPrevio | null>(null);
   const sonidoActivoRef = useRef<boolean>(false);
@@ -376,17 +363,8 @@ export function PantallaTvPublica({
           (prevId !== null && prevId !== ultimaFin.id) ||
           (prevId === null && edadMs >= 0 && edadMs <= 10000);
 
-        if (recienTermino) {
-          setBannerResultado(ultimaFin);
-          if (sonidoActivoRef.current) {
-            reproducirAlertaSonora("fin");
-          }
-          if (temporizadorBannerRef.current !== null) {
-            window.clearTimeout(temporizadorBannerRef.current);
-          }
-          temporizadorBannerRef.current = window.setTimeout(() => {
-            setBannerResultado(null);
-          }, 7000);
+        if (recienTermino && sonidoActivoRef.current) {
+          reproducirAlertaSonora("fin");
         }
       }
     },
@@ -582,9 +560,6 @@ export function PantallaTvPublica({
       document.removeEventListener("visibilitychange", manejarVisibilidad);
       controlador?.abort();
       limpiarReintento();
-      if (temporizadorBannerRef.current !== null) {
-        window.clearTimeout(temporizadorBannerRef.current);
-      }
     };
   }, [codigoPublico, eventoFinalizado, procesarSnapshot]);
 
@@ -676,10 +651,6 @@ export function PantallaTvPublica({
     datosTv?.peleasOficialesConcluidas ?? datosTv?.totalPeleasFinalizadas ?? 0;
   const peleasTotales =
     datosTv?.totalPeleasOficiales ?? datosTv?.totalPeleasTorneo ?? 0;
-
-  const ganadorBanner = bannerResultado
-    ? obtenerGanadorVisual(bannerResultado)
-    : null;
 
   const ultimaPelea = datosTv?.ultimaPeleaFinalizada;
   const ranking = useMemo(
@@ -800,57 +771,6 @@ export function PantallaTvPublica({
       <style>{ESTILOS_LAYOUT_TV}</style>
 
       <div className="rol-tv-pantalla fixed inset-0 z-50 flex flex-col overflow-x-hidden overflow-y-auto select-none antialiased lg:overflow-hidden bg-[var(--tv-fondo,#030712)] text-[var(--tv-texto,#f8fafc)]">
-        {/* Banner flotante de resultado oficial */}
-        {bannerResultado && (
-          <div
-            key={bannerResultado.id}
-            role="status"
-            aria-live="polite"
-            className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex justify-center px-4"
-          >
-            <div className="tv-anim-banner pointer-events-auto relative w-full max-w-3xl overflow-hidden rounded-2xl border-2 border-[var(--tv-acento)] bg-[var(--tv-panel)] px-4 py-3.5 shadow-2xl sm:px-5">
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="rounded-md bg-[var(--tv-acento)] px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-[var(--tv-acento-texto)]">
-                    Pelea #{bannerResultado.numeroPelea}
-                  </span>
-                  <strong className="text-sm font-extrabold tracking-tight text-[var(--tv-texto)] sm:text-base">
-                    {ETIQUETAS_RESULTADO_PELEA[bannerResultado.resultado]}
-                  </strong>
-                  {ganadorBanner === "roja" && (
-                    <span className="truncate text-sm font-bold text-[var(--tv-roja-texto)]">
-                      · {bannerResultado.galloRojo?.galpon?.nombreGalpon}
-                    </span>
-                  )}
-                  {ganadorBanner === "azul" && (
-                    <span className="truncate text-sm font-bold text-[var(--tv-azul-texto)]">
-                      · {bannerResultado.galloAzul?.galpon?.nombreGalpon}
-                    </span>
-                  )}
-                  <span className="font-mono text-xs tabular-nums text-[var(--tv-texto-sec)]">
-                    {formatearDuracion(bannerResultado.duracionSegundos)} ·{" "}
-                    {ETIQUETAS_MOTIVO_FIN[bannerResultado.motivoFin]}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setBannerResultado(null)}
-                  aria-label="Ocultar aviso de resultado"
-                  className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--tv-borde)] text-[var(--tv-texto-sec)] transition hover:text-[var(--tv-texto)]"
-                >
-                  <IconoCruz className="h-3.5 w-3.5" />
-                </button>
-              </div>
-
-              <div
-                className="tv-banner-progreso absolute inset-x-0 bottom-0 h-1 bg-[var(--tv-acento)]"
-                aria-hidden="true"
-              />
-            </div>
-          </div>
-        )}
-
         {/* Escenario de 3 columnas (2 columnas en modo ceremonia para dar amplitud al podio) */}
         <main className="tv-publico-main">
           <div
@@ -873,11 +793,7 @@ export function PantallaTvPublica({
                 {hayPeleaEnEjecucion && pelea ? (
                   <EscenarioDueloTv key={pelea.id} pelea={pelea} />
                 ) : esModoCeremoniaCampeon ? (
-                  <EscenarioCampeonTv
-                    ranking={ranking}
-                    peleaMasRapida={datosTv?.peleaMasRapida}
-                    urlParaQr={urlParaQr}
-                  />
+                  <EscenarioCampeonTv ranking={ranking} />
                 ) : (
                   <div className="tv-anim-pelea flex min-h-0 flex-1 flex-col items-center justify-between gap-5 rounded-2xl border-2 border-dashed border-amber-400/35 bg-gradient-to-b from-amber-500/5 via-transparent to-blue-500/5 p-5 sm:p-7 text-center">
                     {/* ZONA SUPERIOR: MENSAJE GRANDE DE ESTADO DE APUESTAS */}

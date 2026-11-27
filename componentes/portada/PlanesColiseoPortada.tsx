@@ -19,40 +19,43 @@ const PLANES_COLISEO: readonly PlanColiseo[] = [
   {
     id: "estandar",
     nombre: "Coliseo Estándar",
-    subtitulo: "Ideal para jornadas locales y pactadas libres semanales.",
+    subtitulo:
+      "Estructura completa para jornadas locales y pactadas semanales.",
     precioMensualSoles: 190,
     precioAnualSoles: 1900,
     beneficios: [
-      "Hasta 4 eventos oficiales al mes",
-      "Taquilla, Inscripción/Balanza, Cotejo y Juez de Ruedo",
-      "Pantalla TV del evento con código QR",
-      "Soporte operativo en horario de Lima (UTC-5)",
+      "Acceso completo a los 8 roles con el Dueño como autoridad máxima",
+      "Hasta 4 eventos oficiales al mes en 1 coliseo",
+      "Taquilla, Balanza, Cotejo, Ruedo, Apuestas P2P y Tesorería",
+      "Pantalla TV con código QR y soporte en horario de Lima (UTC-5)",
     ],
   },
   {
     id: "evento-pro",
     nombre: "Evento Pro",
-    subtitulo: "Control total para coliseos con eventos, apuestas y tesorería.",
+    subtitulo:
+      "Escala sin límites con gobierno en vivo, auditoría y actas oficiales.",
     precioMensualSoles: 390,
     precioAnualSoles: 3900,
     etiquetaRecomendada: "Más popular",
     beneficios: [
-      "Eventos y galpones ilimitados todo el año",
-      "Los 8 puestos sincronizados + Modo Gobierno del Dueño",
-      "Módulo completo de Apuestas P2P y Tesorería inmutable",
-      "Auditoría en tiempo real, actas oficiales y cortes de caja",
+      "Todo lo de Coliseo Estándar, con eventos y galpones ilimitados",
+      "Modo Gobierno del Dueño: congela puestos y blinda tarifas en vivo",
+      "Auditoría en tiempo real por puesto, actas oficiales y cortes de caja",
+      "Conciliación avanzada de apuestas y tesorería inmutable",
     ],
   },
   {
     id: "circuito",
     nombre: "Circuito Multi-sede",
-    subtitulo: "Para asociaciones, campeonatos regionales y múltiples coliseos.",
+    subtitulo:
+      "Para asociaciones, campeonatos regionales y múltiples coliseos.",
     precioMensualSoles: 690,
     precioAnualSoles: 6900,
     beneficios: [
-      "Múltiples coliseos aislados bajo administración dedicada",
-      "Invitaciones masivas de personal por correo electrónico",
-      "Blindaje de eventos y revocación instantánea de TV",
+      "Todo lo de Evento Pro en múltiples coliseos aislados",
+      "Administración dedicada por sede con control centralizado del Dueño",
+      "Invitaciones masivas de personal y revocación instantánea de TV",
       "Acompañamiento prioritario en fechas de evento mayor",
     ],
   },
@@ -87,9 +90,9 @@ export function PlanesColiseoPortada() {
               Elige el plan para tu coliseo
             </h2>
             <p className="portada-seccion-desc">
-              Haz clic en cualquier plan para seleccionarlo y comparar sus
-              beneficios. Todos incluyen aislamiento de datos por empresa y
-              actualizaciones en vivo.
+              Todos los planes incluyen acceso a los 8 roles de la empresa con el
+              Dueño como autoridad máxima, aislamiento de datos y actualizaciones
+              en vivo. Elige el nivel de escala para tu coliseo.
             </p>
           </div>
 

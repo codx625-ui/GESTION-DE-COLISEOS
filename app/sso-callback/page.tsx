@@ -12,6 +12,10 @@ import {
   obtenerRutaPorRol,
   useAutenticacion,
 } from "@/contexto/AutenticacionContexto";
+import {
+  obtenerEtiquetaDispositivo,
+  obtenerOGenerarDispositivoId,
+} from "@/servicios/dispositivoServicio";
 import { apiGallera } from "@/servicios/apiServicio";
 
 export default function PaginaRetornoSsoClerk() {
@@ -70,6 +74,8 @@ export default function PaginaRetornoSsoClerk() {
         tokenClerk,
         tokenInvitacion,
         codigoColiseo: codigoRecordado,
+        dispositivoId: obtenerOGenerarDispositivoId(),
+        etiquetaDispositivo: obtenerEtiquetaDispositivo(),
         nombreCompletoDuenio: usuarioClerk?.nombreCompleto,
         correoRespaldo: usuarioClerk?.correo ?? undefined,
         fotoPerfilUrlRespaldo: usuarioClerk?.fotoUrl ?? undefined,

@@ -8,7 +8,11 @@ import { useEvento } from "@/contexto/EventoContexto";
 import { useClerkGallera } from "@/contexto/ProveedorClerkOpcional";
 import { useTema } from "@/contexto/TemaContexto";
 import { useAccionPerfil } from "@/contexto/AccionPerfilContexto";
-import { formatearFechaLima } from "@/servicios/utilidadesTorneo";
+import {
+  REGEX_CELULAR_PERU,
+  formatearFechaLima,
+  normalizarEntradaCelularPeru,
+} from "@/servicios/utilidadesTorneo";
 import {
   esRolOperativoBloqueadoEnEvento,
   type EmpresaColiseo,
@@ -32,7 +36,8 @@ type PestanaPerfil = "cuenta" | "empresa" | "seguridad" | "apariencia";
 
 const REGEX_DNI = /^\d{8}$/;
 const REGEX_RUC = /^\d{11}$/;
-const REGEX_CELULAR = /^9\d{8}$/;
+const REGEX_CELULAR = REGEX_CELULAR_PERU;
+const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const TITULOS_PESTANA: Record<
   PestanaPerfil,
@@ -308,7 +313,7 @@ export function ModalPerfilCuenta({
       setError("El celular debe tener 9 dígitos e iniciar con 9.");
       return;
     }
-    if (correo && (!correo.includes("@") || !correo.includes("."))) {
+    if (correo && !REGEX_CORREO.test(correo)) {
       setError("Ingrese un correo electrónico válido.");
       return;
     }
@@ -346,6 +351,7 @@ export function ModalPerfilCuenta({
     const nombreComercial = formEmpresa.nombreComercial.trim();
     const ruc = formEmpresa.ruc.trim();
     const telefono = formEmpresa.telefono.trim();
+    const correoContacto = formEmpresa.correoContacto.trim();
 
     if (nombreComercial.length < 3) {
       setError("El nombre comercial debe tener al menos 3 caracteres.");
@@ -357,6 +363,10 @@ export function ModalPerfilCuenta({
     }
     if (telefono && !REGEX_CELULAR.test(telefono)) {
       setError("El teléfono de la empresa debe tener 9 dígitos e iniciar con 9.");
+      return;
+    }
+    if (correoContacto && !REGEX_CORREO.test(correoContacto)) {
+      setError("El correo de contacto de la empresa no tiene un formato válido.");
       return;
     }
 
@@ -402,8 +412,8 @@ export function ModalPerfilCuenta({
       setError("Ingrese su contraseña actual.");
       return;
     }
-    if (formClave.nuevaClave.length < 6) {
-      setError("La nueva contraseña debe tener al menos 6 caracteres.");
+    if (formClave.nuevaClave.length < 6 || formClave.nuevaClave.length > 128) {
+      setError("La nueva contraseña debe tener entre 6 y 128 caracteres.");
       return;
     }
     if (formClave.nuevaClave !== formClave.confirmarClave) {
@@ -714,12 +724,17 @@ export function ModalPerfilCuenta({
                           type="text"
                           inputMode="numeric"
                           maxLength={9}
+                          pattern="9[0-9]{8}"
+                          title="Celular peruano de 9 dígitos que inicie con 9"
                           placeholder="Ej. 987654321"
                           value={formCuenta.telefono}
                           onChange={(e) =>
                             setFormCuenta((prev) => ({
                               ...prev,
-                              telefono: e.target.value.replace(/\D/g, ""),
+                              telefono: normalizarEntradaCelularPeru(
+                                e.target.value,
+                                prev.telefono
+                              ),
                             }))
                           }
                         />
@@ -873,12 +888,17 @@ export function ModalPerfilCuenta({
                           type="text"
                           inputMode="numeric"
                           maxLength={9}
+                          pattern="9[0-9]{8}"
+                          title="Celular peruano de 9 dígitos que inicie con 9"
                           placeholder="9XXXXXXXX"
                           value={formEmpresa.telefono}
                           onChange={(e) =>
                             setFormEmpresa((prev) => ({
                               ...prev,
-                              telefono: e.target.value.replace(/\D/g, ""),
+                              telefono: normalizarEntradaCelularPeru(
+                                e.target.value,
+                                prev.telefono
+                              ),
                             }))
                           }
                         />

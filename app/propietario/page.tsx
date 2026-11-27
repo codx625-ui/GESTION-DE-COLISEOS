@@ -7,10 +7,14 @@ import { useAutenticacion } from "@/contexto/AutenticacionContexto";
 import { useSincronizarMensajeCabecera } from "@/contexto/MensajesCabeceraContexto";
 import { formatearFechaLima } from "@/servicios/utilidadesTorneo";
 import type {
+  ActaDepuracionDatos,
   DuenioResumenPlataforma,
   ListadoDueniosPlataforma,
   ResumenPersonasPlataforma,
+  ResumenSugerenciasPlataforma,
 } from "@/types/gallera";
+import { ModalDepuracionPlataforma } from "@/componentes/depuracion/ModalDepuracionPlataforma";
+import { ModalHojaReporteDepuracion } from "@/componentes/depuracion/ModalHojaReporteDepuracion";
 import {
   IconoEscudo,
   IconoRotar,
@@ -38,19 +42,28 @@ export default function PaginaPanelPropietarioPlataforma() {
   const [motivoAccion, setMotivoAccion] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [errorModal, setErrorModal] = useState<string | null>(null);
+  const [sugerenciasDepuracion, setSugerenciasDepuracion] =
+    useState<ResumenSugerenciasPlataforma | null>(null);
+  const [modalDepuracionAbierto, setModalDepuracionAbierto] = useState(false);
+  const [actaReporteVisible, setActaReporteVisible] =
+    useState<ActaDepuracionDatos | null>(null);
 
   const cargarDatos = useCallback(async () => {
     setCargando(true);
     try {
-      const [resGeneral, resDuenios] = await Promise.all([
+      const [resGeneral, resDuenios, resSugerencias] = await Promise.all([
         apiGallera.obtenerResumenPlataforma(),
         apiGallera.obtenerDueniosPlataforma({
           busqueda: busqueda.trim() || undefined,
           estado: estadoFiltro === "Todos" ? undefined : estadoFiltro,
         }),
+        apiGallera
+          .obtenerSugerenciasDepuracionPlataforma()
+          .catch(() => null),
       ]);
       setResumen(resGeneral);
       setListado(resDuenios);
+      setSugerenciasDepuracion(resSugerencias);
       setError(null);
     } catch (err: unknown) {
       setError(
@@ -157,6 +170,19 @@ export default function PaginaPanelPropietarioPlataforma() {
             <button
               type="button"
               className="ppp-btn-secundario"
+              onClick={() => setModalDepuracionAbierto(true)}
+            >
+              <span>Depuración y espacio</span>
+              {(sugerenciasDepuracion?.totalSugerenciasPendientes ?? 0) > 0 && (
+                <span className="ml-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
+                  {sugerenciasDepuracion?.totalSugerenciasPendientes}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="ppp-btn-secundario"
               onClick={() => void cargarDatos()}
               disabled={cargando}
             >
@@ -167,6 +193,27 @@ export default function PaginaPanelPropietarioPlataforma() {
             </button>
           </div>
         </header>
+
+        {(sugerenciasDepuracion?.totalSugerenciasPendientes ?? 0) > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs text-amber-950 shrink-0">
+            <span>
+              Sugerencia de espacio: hay{" "}
+              <strong>{sugerenciasDepuracion?.cuentasSugeridasEliminar.length ?? 0}</strong>{" "}
+              cuenta(s) inexistentes/inactivas,{" "}
+              <strong>{sugerenciasDepuracion?.empresasAbandonadasSugeridas.length ?? 0}</strong>{" "}
+              empresa(s) abandonada(s) y{" "}
+              <strong>{sugerenciasDepuracion?.empresasConExcesoEventos.length ?? 0}</strong>{" "}
+              empresa(s) con más de 2 eventos.
+            </span>
+            <button
+              type="button"
+              onClick={() => setModalDepuracionAbierto(true)}
+              className="rounded-lg bg-amber-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-amber-700 cursor-pointer"
+            >
+              Revisar y depurar
+            </button>
+          </div>
+        )}
 
         {/* 4 métricas globales de la plataforma */}
         <section className="ppp-kpis" aria-label="Métricas generales de la plataforma">
@@ -459,6 +506,28 @@ export default function PaginaPanelPropietarioPlataforma() {
             </div>
           </div>
         )}
+
+        <ModalDepuracionPlataforma
+          abierto={modalDepuracionAbierto}
+          alCerrar={() => setModalDepuracionAbierto(false)}
+          alCompletarDepuracion={(acta) => {
+            setModalDepuracionAbierto(false);
+            setActaReporteVisible(acta);
+            setAviso(
+              `Depuración completada (${acta.codigoActa}): ${acta.totalRegistrosEliminados} registros eliminados.`
+            );
+            void cargarDatos();
+          }}
+          alVerActa={(acta) => {
+            setModalDepuracionAbierto(false);
+            setActaReporteVisible(acta);
+          }}
+        />
+
+        <ModalHojaReporteDepuracion
+          acta={actaReporteVisible}
+          alCerrar={() => setActaReporteVisible(null)}
+        />
       </div>
     </ProtectorRuta>
   );

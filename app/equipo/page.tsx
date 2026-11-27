@@ -1,11 +1,16 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { apiGallera } from "@/servicios/apiServicio";
 import { ProtectorRuta } from "@/componentes/comunes/ProtectorRuta";
 import { EsqueletoCarga } from "@/componentes/comunes/EsqueletoCarga";
 import { useAutenticacion } from "@/contexto/AutenticacionContexto";
 import { useSincronizarMensajeCabecera } from "@/contexto/MensajesCabeceraContexto";
+import {
+  REGEX_CELULAR_PERU,
+  normalizarEntradaCelularPeru,
+} from "@/servicios/utilidadesTorneo";
 import {
   NIVEL_JERARQUICO_ROL,
   ROLES_SUBORDINADOS_EMPRESA,
@@ -133,6 +138,7 @@ export default function PaginaEquipoYEmpresa() {
 
   const [guardando, setGuardando] = useState(false);
   const [errorModal, setErrorModal] = useState<string | null>(null);
+  const [accionUsuarioId, setAccionUsuarioId] = useState<number | null>(null);
   const [reenviandoId, setReenviandoId] = useState<number | null>(null);
   const [probandoCorreo, setProbandoCorreo] = useState(false);
 
@@ -320,8 +326,19 @@ export default function PaginaEquipoYEmpresa() {
     setInvitacionLista(null);
 
     const correoLimpio = formUsuario.correoElectronico.trim();
+    const regexCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     if (!usuarioEditando && invitarPorCorreo && !correoLimpio) {
       setErrorModal("Ingresa un correo electrónico para enviar la invitación.");
+      return;
+    }
+    if (correoLimpio && !regexCorreo.test(correoLimpio)) {
+      setErrorModal("El correo electrónico ingresado no tiene un formato válido.");
+      return;
+    }
+
+    const telefonoLimpio = formUsuario.telefono.trim();
+    if (telefonoLimpio && !REGEX_CELULAR_PERU.test(telefonoLimpio)) {
+      setErrorModal("El número de celular debe tener 9 dígitos e iniciar con 9.");
       return;
     }
 
@@ -352,12 +369,22 @@ export default function PaginaEquipoYEmpresa() {
           formUsuario.nombreUsuario.trim() ||
           sugerirUsuario(formUsuario.nombreCompleto, correoLimpio)
         ).toLowerCase();
-        const claveFinal = formUsuario.clave || generarClaveTemporal();
+        const claveRecortada = formUsuario.clave.trim();
+        if (
+          !invitarPorCorreo &&
+          claveRecortada.length > 0 &&
+          (claveRecortada.length < 6 || claveRecortada.length > 128)
+        ) {
+          setErrorModal("La contraseña debe tener entre 6 y 128 caracteres.");
+          setGuardando(false);
+          return;
+        }
+        const claveFinal = claveRecortada || generarClaveTemporal();
 
         const respuesta = await apiGallera.crearUsuario({
           nombreUsuario: usuarioFinal,
           nombreCompleto: formUsuario.nombreCompleto.trim(),
-          clave: formUsuario.clave.trim() || claveFinal,
+          clave: claveFinal,
           rol: formUsuario.rol,
           eventoId: eventoIdSeleccionado,
           telefono: formUsuario.telefono.trim() || undefined,
@@ -452,6 +479,10 @@ export default function PaginaEquipoYEmpresa() {
   const guardarNuevaClave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!usuarioClaveModal) return;
+    if (nuevaClave.length < 6 || nuevaClave.length > 128) {
+      setErrorModal("La contraseña debe tener entre 6 y 128 caracteres.");
+      return;
+    }
     setErrorModal(null);
     setGuardando(true);
     try {
@@ -478,6 +509,7 @@ export default function PaginaEquipoYEmpresa() {
     setError(null);
     setAviso(null);
     setInvitacionLista(null);
+    setAccionUsuarioId(usuario.id);
     try {
       await apiGallera.cambiarEstadoUsuario(usuario.id, !usuario.activo);
       setUsuarios((prev) =>
@@ -496,6 +528,8 @@ export default function PaginaEquipoYEmpresa() {
           ? err.message
           : "No se pudo cambiar el estado del trabajador."
       );
+    } finally {
+      setAccionUsuarioId(null);
     }
   };
 
@@ -503,6 +537,7 @@ export default function PaginaEquipoYEmpresa() {
     setError(null);
     setAviso(null);
     setInvitacionLista(null);
+    setAccionUsuarioId(usuario.id);
     try {
       const resp = await apiGallera.cerrarSesionesUsuario(usuario.id);
       setAviso(
@@ -515,6 +550,8 @@ export default function PaginaEquipoYEmpresa() {
           ? err.message
           : "No se pudo liberar la sesión del trabajador."
       );
+    } finally {
+      setAccionUsuarioId(null);
     }
   };
 
@@ -672,6 +709,23 @@ export default function PaginaEquipoYEmpresa() {
                   {probandoCorreo ? "Probando..." : "Probar correo"}
                 </button>
 
+                {sesion?.rol === "Duenio" && (
+                  <Link
+                    href="/limpiar-bd"
+                    className={`eqp-btn-secundario eqp-enlace-btn text-xs ${
+                      eventos.length > 2
+                        ? "!border-amber-400 !bg-amber-50 !text-amber-900"
+                        : ""
+                    }`}
+                    title="Abrir limpieza de eventos y reportes de respaldo"
+                  >
+                    <span>Limpiar BD</span>
+                    <span className="ml-1 rounded-full bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-800">
+                      {eventos.length}/2
+                    </span>
+                  </Link>
+                )}
+
                 <button
                   type="button"
                   onClick={abrirModalCrearUsuario}
@@ -826,16 +880,20 @@ export default function PaginaEquipoYEmpresa() {
                             </button>
                             <button
                               type="button"
+                              disabled={accionUsuarioId === u.id}
                               onClick={() => void liberarSesionUsuario(u)}
-                              className="eqp-btn-fila"
+                              className="eqp-btn-fila disabled:opacity-40"
                               title="Cerrar la sesión activa de este usuario para liberar su dispositivo"
                             >
-                              Liberar sesión
+                              {accionUsuarioId === u.id
+                                ? "Procesando..."
+                                : "Liberar sesión"}
                             </button>
                             <button
                               type="button"
+                              disabled={accionUsuarioId === u.id}
                               onClick={() => alternarEstadoUsuario(u)}
-                              className={`eqp-btn-fila ${
+                              className={`eqp-btn-fila disabled:opacity-40 ${
                                 u.activo ? "eqp-btn-baja" : "eqp-btn-alta"
                               }`}
                             >
@@ -1055,6 +1113,7 @@ export default function PaginaEquipoYEmpresa() {
                         <input
                           type="text"
                           required
+                          maxLength={120}
                           value={formUsuario.nombreCompleto}
                           onChange={(e) =>
                             setFormUsuario((p) => ({
@@ -1085,15 +1144,21 @@ export default function PaginaEquipoYEmpresa() {
                         </svg>
                         <input
                           type="tel"
+                          inputMode="numeric"
                           maxLength={9}
+                          pattern="9[0-9]{8}"
+                          title="Celular peruano de 9 dígitos que inicie con 9"
                           value={formUsuario.telefono}
                           onChange={(e) =>
                             setFormUsuario((p) => ({
                               ...p,
-                              telefono: e.target.value.replace(/\D/g, ""),
+                              telefono: normalizarEntradaCelularPeru(
+                                e.target.value,
+                                p.telefono
+                              ),
                             }))
                           }
-                          placeholder="9 dígitos (opcional)"
+                          placeholder="9XXXXXXXX (opcional)"
                         />
                       </div>
                     </label>
@@ -1151,6 +1216,7 @@ export default function PaginaEquipoYEmpresa() {
                               <input
                                 type="text"
                                 required={!invitarPorCorreo}
+                                maxLength={50}
                                 value={formUsuario.nombreUsuario}
                                 onChange={(e) =>
                                   setFormUsuario((p) => ({
@@ -1197,6 +1263,7 @@ export default function PaginaEquipoYEmpresa() {
                                 type={mostrarClave ? "text" : "password"}
                                 required={!invitarPorCorreo}
                                 minLength={6}
+                                maxLength={128}
                                 value={formUsuario.clave}
                                 onChange={(e) =>
                                   setFormUsuario((p) => ({
@@ -1313,6 +1380,7 @@ export default function PaginaEquipoYEmpresa() {
                           <input
                             type="email"
                             required={invitarPorCorreo}
+                            maxLength={150}
                             value={formUsuario.correoElectronico}
                             onChange={(e) =>
                               setFormUsuario((p) => ({
@@ -1523,6 +1591,7 @@ export default function PaginaEquipoYEmpresa() {
                         type={mostrarNuevaClave ? "text" : "password"}
                         required
                         minLength={6}
+                        maxLength={128}
                         value={nuevaClave}
                         onChange={(e) => setNuevaClave(e.target.value)}
                         placeholder="Ingresa la nueva contraseña"
@@ -1589,7 +1658,11 @@ export default function PaginaEquipoYEmpresa() {
 
         <style>{`
           .eqp-pagina {
-            --eq-offset: 108px;
+            --eq-alto-cabecera: 36px;
+            --eq-alto-fila: 58px;
+            --eq-max-tabla: calc(
+              var(--eq-alto-cabecera) + 6 * var(--eq-alto-fila)
+            );
             --eq-bg: #ffffff;
             --eq-bg-suave: #f6f9fc;
             --eq-bg-hover: #eef4f9;
@@ -1618,10 +1691,10 @@ export default function PaginaEquipoYEmpresa() {
             flex-direction: column;
             gap: 10px;
             width: 100%;
-            height: calc(100dvh - var(--eq-offset));
-            min-height: 460px;
+            height: auto;
+            min-height: 0;
             min-width: 0;
-            overflow: hidden;
+            overflow: visible;
             color: var(--eq-text);
           }
 
@@ -1752,9 +1825,7 @@ export default function PaginaEquipoYEmpresa() {
             display: grid;
             grid-template-columns: 262px minmax(0, 1fr);
             gap: 12px;
-            flex: 1;
-            min-height: 0;
-            overflow: hidden;
+            align-items: stretch;
           }
 
           .eqp-jerarquia,
@@ -1763,7 +1834,6 @@ export default function PaginaEquipoYEmpresa() {
             flex-direction: column;
             min-width: 0;
             min-height: 0;
-            height: 100%;
             overflow: hidden;
             border: 1px solid var(--eq-border);
             border-radius: 14px;
@@ -1809,7 +1879,7 @@ export default function PaginaEquipoYEmpresa() {
             justify-content: space-between;
             gap: 8px;
             width: 100%;
-            padding: 6px 10px;
+            padding: 5.5px 10px;
             border: 1px solid transparent;
             border-radius: 9px;
             background: var(--eq-bg-suave);
@@ -1828,6 +1898,7 @@ export default function PaginaEquipoYEmpresa() {
             display: block;
             font-size: 12px;
             font-weight: 700;
+            line-height: 1.3;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -1835,6 +1906,7 @@ export default function PaginaEquipoYEmpresa() {
           .eqp-rol-item small {
             display: block;
             font-size: 10.5px;
+            line-height: 1.3;
             color: var(--eq-muted);
           }
           .eqp-rol-item-activo,
@@ -1970,12 +2042,18 @@ export default function PaginaEquipoYEmpresa() {
             border-color: var(--eq-border-fuerte);
             color: var(--eq-text);
           }
+          .eqp-enlace-btn {
+            display: inline-flex;
+            align-items: center;
+            text-decoration: none;
+          }
           .eqp-btn-secundario:hover {
             background: var(--eq-bg-hover);
           }
 
           .eqp-estado {
-            flex: 1;
+            flex: 0 0 auto;
+            height: var(--eq-max-tabla);
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -1988,35 +2066,44 @@ export default function PaginaEquipoYEmpresa() {
           }
           .eqp-estado p { margin: 0; max-width: 380px; }
 
+          /* Tabla de personal: caja fija de 6 filas con desplazamiento interno */
           .eqp-tabla-scroll {
-            flex: 1;
-            min-height: 0;
+            flex: 0 0 auto;
+            height: var(--eq-max-tabla);
+            max-height: var(--eq-max-tabla);
             width: 100%;
             overflow: auto;
           }
           .eqp-tabla {
             width: 100%;
-            border-collapse: collapse;
+            border-collapse: separate;
+            border-spacing: 0;
             min-width: 620px;
           }
           .eqp-tabla th,
           .eqp-tabla td {
-            padding: 9px 8px;
+            padding: 6px 8px;
             border-bottom: 1px solid var(--eq-border);
             text-align: left;
             font-size: 12.5px;
+            line-height: 1.25;
             vertical-align: middle;
           }
           .eqp-tabla th {
             position: sticky;
             top: 0;
             z-index: 2;
+            height: var(--eq-alto-cabecera);
+            padding: 0 8px;
             background: var(--eq-bg);
             font-size: 10.5px;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.04em;
             color: var(--eq-muted);
+          }
+          .eqp-tabla tbody td {
+            height: var(--eq-alto-fila);
           }
           .eqp-tabla tbody tr { transition: background 0.12s ease; }
           .eqp-tabla tbody tr:hover { background: var(--eq-bg-suave); }

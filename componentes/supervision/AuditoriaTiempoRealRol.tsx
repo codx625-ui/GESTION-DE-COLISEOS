@@ -31,7 +31,20 @@ import type {
   RolUsuario,
   Galpon,
 } from "@/types/gallera";
-import { IconoBuscar } from "@/componentes/comunes/Iconos";
+import {
+  IconoBalanza,
+  IconoBillete,
+  IconoBuscar,
+  IconoDados,
+  IconoDolar,
+  IconoEscudo,
+  IconoEspadas,
+  IconoIntercambio,
+  IconoMazo,
+  IconoRecibo,
+  IconoTicket,
+  IconoUsuarios,
+} from "@/componentes/comunes/Iconos";
 import { EsqueletoCarga } from "@/componentes/comunes/EsqueletoCarga";
 import { useSincronizarMensajeCabecera } from "@/contexto/MensajesCabeceraContexto";
 
@@ -688,9 +701,11 @@ export function AuditoriaTiempoRealRol({
                           type="button"
                           role="tab"
                           aria-selected={pestana === "principal"}
+                          title="Registro de compradores y ventas"
                           onClick={() => setPestana("principal")}
                         >
-                          <span>Registro de compradores y ventas</span>
+                          <IconoTicket className="atr-tab-icono" />
+                          <span>Ventas</span>
                           <span className="atr-tab-count">
                             {ventasOrigen.length}
                           </span>
@@ -699,9 +714,11 @@ export function AuditoriaTiempoRealRol({
                           type="button"
                           role="tab"
                           aria-selected={pestana === "bitacora"}
+                          title="Auditoría del rol"
                           onClick={() => setPestana("bitacora")}
                         >
-                          <span>Auditoría del rol</span>
+                          <IconoEscudo className="atr-tab-icono" />
+                          <span>Auditoría</span>
                           <span className="atr-tab-count">
                             {datos.auditoria?.cantidadTotalRegistros ?? 0}
                           </span>
@@ -938,9 +955,11 @@ export function AuditoriaTiempoRealRol({
                           type="button"
                           role="tab"
                           aria-selected={pestana === "principal"}
+                          title="Personas y galpones"
                           onClick={() => setPestana("principal")}
                         >
-                          <span>Personas y galpones</span>
+                          <IconoUsuarios className="atr-tab-icono" />
+                          <span>Galpones</span>
                           <span className="atr-tab-count">
                             {datos.galpones.length}
                           </span>
@@ -949,9 +968,11 @@ export function AuditoriaTiempoRealRol({
                           type="button"
                           role="tab"
                           aria-selected={pestana === "balanza"}
+                          title="Pesaje y sanidad"
                           onClick={() => setPestana("balanza")}
                         >
-                          <span>Pesaje y sanidad</span>
+                          <IconoBalanza className="atr-tab-icono" />
+                          <span>Pesaje</span>
                           <span className="atr-tab-count">
                             {datos.gallos.length}
                           </span>
@@ -960,9 +981,11 @@ export function AuditoriaTiempoRealRol({
                           type="button"
                           role="tab"
                           aria-selected={pestana === "bitacora"}
+                          title="Auditoría del rol"
                           onClick={() => setPestana("bitacora")}
                         >
-                          <span>Auditoría del rol</span>
+                          <IconoEscudo className="atr-tab-icono" />
+                          <span>Auditoría</span>
                           <span className="atr-tab-count">
                             {datos.auditoria?.cantidadTotalRegistros ?? 0}
                           </span>
@@ -1226,9 +1249,11 @@ export function AuditoriaTiempoRealRol({
                       type="button"
                       role="tab"
                       aria-selected={pestana === "principal"}
+                      title="Programa de peleas"
                       onClick={() => setPestana("principal")}
                     >
-                      <span>Programa de peleas</span>
+                      <IconoEspadas className="atr-tab-icono" />
+                      <span>Peleas</span>
                       <span className="atr-tab-count">
                         {datos.peleas.length}
                       </span>
@@ -1237,9 +1262,11 @@ export function AuditoriaTiempoRealRol({
                       type="button"
                       role="tab"
                       aria-selected={pestana === "bitacora"}
+                      title="Auditoría del rol"
                       onClick={() => setPestana("bitacora")}
                     >
-                      <span>Auditoría del rol</span>
+                      <IconoEscudo className="atr-tab-icono" />
+                      <span>Auditoría</span>
                       <span className="atr-tab-count">
                         {datos.auditoria?.cantidadTotalRegistros ?? 0}
                       </span>
@@ -1425,9 +1452,11 @@ export function AuditoriaTiempoRealRol({
                       type="button"
                       role="tab"
                       aria-selected={pestana === "principal"}
+                      title="Dictámenes y tiempos"
                       onClick={() => setPestana("principal")}
                     >
-                      <span>Dictámenes y tiempos</span>
+                      <IconoMazo className="atr-tab-icono" />
+                      <span>Dictámenes</span>
                       <span className="atr-tab-count">
                         {datos.peleas.length}
                       </span>
@@ -1436,9 +1465,11 @@ export function AuditoriaTiempoRealRol({
                       type="button"
                       role="tab"
                       aria-selected={pestana === "bitacora"}
+                      title="Auditoría del rol"
                       onClick={() => setPestana("bitacora")}
                     >
-                      <span>Auditoría del rol</span>
+                      <IconoEscudo className="atr-tab-icono" />
+                      <span>Auditoría</span>
                       <span className="atr-tab-count">
                         {datos.auditoria?.cantidadTotalRegistros ?? 0}
                       </span>
@@ -1623,9 +1654,11 @@ export function AuditoriaTiempoRealRol({
                       type="button"
                       role="tab"
                       aria-selected={pestana === "principal"}
+                      title="Resumen por pelea"
                       onClick={() => setPestana("principal")}
                     >
-                      <span>Resumen por pelea</span>
+                      <IconoDados className="atr-tab-icono" />
+                      <span>Peleas</span>
                       <span className="atr-tab-count">
                         {datos.apuestas.peleas.length}
                       </span>
@@ -1634,25 +1667,31 @@ export function AuditoriaTiempoRealRol({
                       type="button"
                       role="tab"
                       aria-selected={pestana === "apostadores"}
+                      title="Libro de apostadores"
                       onClick={() => setPestana("apostadores")}
                     >
-                      <span>Libro de apostadores</span>
+                      <IconoUsuarios className="atr-tab-icono" />
+                      <span>Apostadores</span>
                     </button>
                     <button
                       type="button"
                       role="tab"
                       aria-selected={pestana === "caja"}
+                      title="Desglose de caja"
                       onClick={() => setPestana("caja")}
                     >
-                      <span>Desglose de caja</span>
+                      <IconoBillete className="atr-tab-icono" />
+                      <span>Caja</span>
                     </button>
                     <button
                       type="button"
                       role="tab"
                       aria-selected={pestana === "bitacora"}
+                      title="Auditoría del rol"
                       onClick={() => setPestana("bitacora")}
                     >
-                      <span>Auditoría del rol</span>
+                      <IconoEscudo className="atr-tab-icono" />
+                      <span>Auditoría</span>
                       <span className="atr-tab-count">
                         {datos.auditoria?.cantidadTotalRegistros ?? 0}
                       </span>
@@ -2039,16 +2078,20 @@ export function AuditoriaTiempoRealRol({
                       type="button"
                       role="tab"
                       aria-selected={pestana === "principal"}
+                      title="Estado financiero"
                       onClick={() => setPestana("principal")}
                     >
-                      <span>Estado financiero</span>
+                      <IconoDolar className="atr-tab-icono" />
+                      <span>Balance</span>
                     </button>
                     <button
                       type="button"
                       role="tab"
                       aria-selected={pestana === "movimientos"}
+                      title="Movimientos de caja"
                       onClick={() => setPestana("movimientos")}
                     >
+                      <IconoIntercambio className="atr-tab-icono" />
                       <span>Movimientos</span>
                       <span className="atr-tab-count">
                         {datos.tesoreria?.movimientos.length ?? 0}
@@ -2058,9 +2101,11 @@ export function AuditoriaTiempoRealRol({
                       type="button"
                       role="tab"
                       aria-selected={pestana === "cortes"}
+                      title="Cortes de caja"
                       onClick={() => setPestana("cortes")}
                     >
-                      <span>Cortes de caja</span>
+                      <IconoRecibo className="atr-tab-icono" />
+                      <span>Cortes</span>
                       <span className="atr-tab-count">
                         {datos.cortes.length}
                       </span>
@@ -2069,9 +2114,11 @@ export function AuditoriaTiempoRealRol({
                       type="button"
                       role="tab"
                       aria-selected={pestana === "bitacora"}
+                      title="Auditoría del rol"
                       onClick={() => setPestana("bitacora")}
                     >
-                      <span>Auditoría del rol</span>
+                      <IconoEscudo className="atr-tab-icono" />
+                      <span>Auditoría</span>
                       <span className="atr-tab-count">
                         {datos.auditoria?.cantidadTotalRegistros ?? 0}
                       </span>
@@ -2354,8 +2401,12 @@ export function AuditoriaTiempoRealRol({
 
       <style>{`
         .atr-contenedor {
-          /* Ajusta este valor según el alto de la barra de navegación superior + padding del layout */
-          --atr-viewport-offset: 132px;
+          /* Altura máxima de 6 filas visibles por formulario y opción */
+          --atr-alto-cabecera: 36px;
+          --atr-alto-fila: 50px;
+          --atr-max-cuerpo: calc(
+            var(--atr-alto-cabecera) + 6 * var(--atr-alto-fila)
+          );
 
           --atr-bg: #ffffff;
           --atr-bg-alt: #f8fafc;
@@ -2366,6 +2417,10 @@ export function AuditoriaTiempoRealRol({
           --atr-muted: #64748b;
           --atr-accent: #1d5b8c;
           --atr-accent-soft: rgba(29, 91, 140, 0.09);
+          --atr-tab-bg: #ffffff;
+          --atr-tab-hover-bg: #edf4fa;
+          --atr-tab-active-text: #ffffff;
+          --atr-tab-active-count-bg: rgba(255, 255, 255, 0.22);
           --atr-monto: #059669;
           --atr-live: #10b981;
           --atr-badge-bg: #f0fdf4;
@@ -2386,9 +2441,8 @@ export function AuditoriaTiempoRealRol({
           flex-direction: column;
           width: 100%;
           min-width: 0;
-          height: calc(100dvh - var(--atr-viewport-offset));
-          min-height: 460px;
-          overflow: hidden;
+          height: auto;
+          overflow: visible;
           color: var(--atr-text);
         }
 
@@ -2402,6 +2456,10 @@ export function AuditoriaTiempoRealRol({
           --atr-muted: #8b95a5;
           --atr-accent: #6aa9dc;
           --atr-accent-soft: rgba(106, 169, 220, 0.13);
+          --atr-tab-bg: rgba(255, 255, 255, 0.045);
+          --atr-tab-hover-bg: rgba(106, 169, 220, 0.14);
+          --atr-tab-active-text: #0b1320;
+          --atr-tab-active-count-bg: rgba(11, 19, 32, 0.2);
           --atr-monto: #22c55e;
           --atr-live: #34d399;
           --atr-badge-bg: #10241b;
@@ -2425,8 +2483,6 @@ export function AuditoriaTiempoRealRol({
 
         /* Superficie única de formulario (sin tarjetas anidadas ni fondos de color) */
         .atr-hoja {
-          flex: 1;
-          min-height: 0;
           display: flex;
           flex-direction: column;
           border: 1px solid var(--atr-border);
@@ -2443,7 +2499,7 @@ export function AuditoriaTiempoRealRol({
           justify-content: space-between;
           gap: 12px;
           flex-wrap: wrap;
-          padding: 14px 22px;
+          padding: 12px 22px;
           border-bottom: 1px solid var(--atr-border);
           background: var(--atr-bg-alt);
         }
@@ -2540,8 +2596,6 @@ export function AuditoriaTiempoRealRol({
         }
 
         .atr-bloque {
-          flex: 1;
-          min-height: 0;
           display: flex;
           flex-direction: column;
           overflow: hidden;
@@ -2556,7 +2610,7 @@ export function AuditoriaTiempoRealRol({
           background: var(--atr-bg);
         }
         .atr-resumen-item {
-          padding: 12px 22px;
+          padding: 10px 22px;
           display: flex;
           flex-direction: column;
           justify-content: center;
@@ -2623,22 +2677,23 @@ export function AuditoriaTiempoRealRol({
           white-space: nowrap;
         }
 
-        /* 3. Barra de pestañas y buscador (sin recuadro blanco al hacer clic) */
+        /* 3. Barra de botones de vista y buscador */
         .atr-herramientas {
           flex-shrink: 0;
           display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 12px;
-          padding: 0 22px;
-          min-height: 46px;
+          padding: 8px 22px;
+          min-height: 50px;
           border-bottom: 1px solid var(--atr-border);
           background: var(--atr-bg-alt);
         }
         .atr-tabs {
           display: flex;
-          align-items: stretch;
-          gap: 6px;
+          align-items: center;
+          gap: 8px;
+          padding: 2px 0;
           overflow-x: auto;
           scrollbar-width: none;
           min-width: 0;
@@ -2650,38 +2705,53 @@ export function AuditoriaTiempoRealRol({
           position: relative;
           display: inline-flex;
           align-items: center;
-          gap: 7px;
-          height: 46px;
-          padding: 0 10px;
-          border: 0;
+          gap: 6px;
+          height: 34px;
+          padding: 0 12px;
+          border: 1px solid var(--atr-border-strong);
+          border-radius: 8px;
           outline: none;
-          background: transparent;
-          color: var(--atr-muted);
+          background: var(--atr-tab-bg);
+          color: var(--atr-text);
           font-size: 12.5px;
           font-weight: 600;
+          line-height: 1;
           white-space: nowrap;
+          flex-shrink: 0;
           cursor: pointer;
-          transition: color 150ms ease;
+          transition:
+            background-color 150ms ease,
+            border-color 150ms ease,
+            color 150ms ease,
+            box-shadow 150ms ease;
         }
         .atr-tabs button:hover {
+          border-color: var(--atr-accent);
+          background: var(--atr-tab-hover-bg);
           color: var(--atr-text);
+        }
+        .atr-tabs button:focus {
+          outline: none;
         }
         .atr-tabs button:focus-visible {
-          box-shadow: inset 0 0 0 2px var(--atr-accent);
-          border-radius: 6px;
+          outline: none;
+          box-shadow: 0 0 0 2px var(--atr-bg-alt), 0 0 0 3.5px var(--atr-accent);
         }
-        .atr-tabs button[aria-selected="true"] {
-          color: var(--atr-text);
-        }
-        .atr-tabs button[aria-selected="true"]::after {
-          content: "";
-          position: absolute;
-          left: 8px;
-          right: 8px;
-          bottom: 0;
-          height: 2px;
-          border-radius: 2px 2px 0 0;
+        .atr-tabs button[aria-selected="true"],
+        .atr-tabs button[aria-selected="true"]:hover {
+          border-color: var(--atr-accent);
           background: var(--atr-accent);
+          color: var(--atr-tab-active-text);
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+        }
+        .atr-tab-icono {
+          width: 14px;
+          height: 14px;
+          flex-shrink: 0;
+          opacity: 0.82;
+        }
+        .atr-tabs button[aria-selected="true"] .atr-tab-icono {
+          opacity: 1;
         }
         .atr-tab-count {
           display: inline-flex;
@@ -2694,13 +2764,13 @@ export function AuditoriaTiempoRealRol({
           background: var(--atr-border);
           color: var(--atr-muted);
           font-size: 11px;
-          font-weight: 600;
+          font-weight: 700;
           font-variant-numeric: tabular-nums;
           transition: background-color 150ms ease, color 150ms ease;
         }
         .atr-tabs button[aria-selected="true"] .atr-tab-count {
-          background: var(--atr-accent-soft);
-          color: var(--atr-accent);
+          background: var(--atr-tab-active-count-bg);
+          color: var(--atr-tab-active-text);
         }
 
         /* Buscador */
@@ -2708,7 +2778,7 @@ export function AuditoriaTiempoRealRol({
           display: flex;
           align-items: center;
           gap: 10px;
-          padding: 6px 0;
+          padding: 0;
           flex-shrink: 0;
         }
         .atr-coincidencias-badge {
@@ -2782,7 +2852,7 @@ export function AuditoriaTiempoRealRol({
 
         .atr-select {
           height: 34px;
-          margin: 6px 0;
+          margin: 0;
           padding: 0 12px;
           border: 1px solid var(--atr-border-strong);
           border-radius: 8px;
@@ -2798,46 +2868,28 @@ export function AuditoriaTiempoRealRol({
           border-color: var(--atr-accent);
         }
 
-        /* 4. Cuerpo scrollable aislado */
+        /* 4. Cuerpo scrollable aislado: caja fija de 6 filas visibles */
         .atr-panel-cuerpo {
           position: relative;
-          flex: 1;
-          min-height: 0;
           display: flex;
           flex-direction: column;
-          padding-right: 4px;
           overflow: hidden;
-        }
-        .atr-panel-cuerpo::after {
-          content: "";
-          position: absolute;
-          left: 0;
-          right: 12px;
-          bottom: 0;
-          height: 20px;
-          pointer-events: none;
-          z-index: 3;
-          background: linear-gradient(
-            to bottom,
-            transparent 0%,
-            var(--atr-bg) 92%
-          );
         }
 
         .atr-tabla-caja,
         .atr-form-scroll {
-          flex: 1;
-          min-height: 0;
           width: 100%;
+          height: var(--atr-max-cuerpo);
+          max-height: var(--atr-max-cuerpo);
           overflow: auto;
           scrollbar-width: thin;
           scrollbar-color: var(--atr-scroll-thumb) transparent;
         }
         .atr-tabla-caja {
-          padding-bottom: 20px;
+          padding-bottom: 0;
         }
         .atr-form-scroll {
-          padding: 20px 18px 28px 22px;
+          padding: 16px 22px 20px;
         }
 
         .atr-tabla-caja::-webkit-scrollbar,
@@ -2902,7 +2954,7 @@ export function AuditoriaTiempoRealRol({
           align-items: center;
           justify-content: space-between;
           gap: 16px;
-          padding: 13px 4px;
+          padding: 11px 4px;
           border-bottom: 1px solid var(--atr-border);
           transition: background-color 150ms ease;
         }
@@ -2944,22 +2996,24 @@ export function AuditoriaTiempoRealRol({
           font-weight: 700;
         }
 
-        /* 6. Tabla ordenada con cabecera fija */
+        /* 6. Tabla ordenada con cabecera fija y altura de fila uniforme */
         .atr-tabla {
           width: 100%;
           min-width: 720px;
           border-collapse: separate;
           border-spacing: 0;
-          font-size: 13px;
+          font-size: 12.5px;
         }
         .atr-tabla thead th {
           position: sticky;
           top: 0;
           z-index: 2;
-          padding: 11px 14px;
+          height: var(--atr-alto-cabecera);
+          padding: 0 14px;
           text-align: left;
           font-size: 11px;
           font-weight: 600;
+          line-height: 1.2;
           text-transform: uppercase;
           letter-spacing: 0.05em;
           color: var(--atr-muted);
@@ -2982,14 +3036,13 @@ export function AuditoriaTiempoRealRol({
           background: var(--atr-row-hover);
         }
         .atr-tabla td {
-          padding: 13px 14px;
+          height: var(--atr-alto-fila);
+          padding: 5px 14px;
           text-align: left;
+          line-height: 1.25;
           border-bottom: 1px solid var(--atr-border);
           vertical-align: middle;
           color: var(--atr-text);
-        }
-        .atr-tabla tbody tr:last-child td {
-          border-bottom: 0;
         }
 
         .atr-celda-principal {
@@ -3023,13 +3076,16 @@ export function AuditoriaTiempoRealRol({
         }
         .atr-sub {
           display: block;
-          margin-top: 2px;
-          font-size: 11.5px;
+          margin-top: 1px;
+          font-size: 11px;
+          line-height: 1.25;
           color: var(--atr-muted);
         }
         .atr-vacio-fila {
+          height: auto !important;
           text-align: center !important;
-          padding: 40px 16px !important;
+          padding: 48px 16px !important;
+          border-bottom: 0 !important;
           color: var(--atr-muted);
         }
 
@@ -3052,6 +3108,7 @@ export function AuditoriaTiempoRealRol({
           background: var(--atr-bg-alt);
           font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
           font-size: 12px;
+          white-space: nowrap;
           color: var(--atr-text);
         }
         .atr-num-pelea {
@@ -3102,7 +3159,7 @@ export function AuditoriaTiempoRealRol({
         .atr-actor {
           display: flex;
           align-items: center;
-          flex-wrap: wrap;
+          flex-wrap: nowrap;
           gap: 6px;
         }
         .atr-pill-admin {
@@ -3208,12 +3265,13 @@ export function AuditoriaTiempoRealRol({
           }
           .atr-herramientas {
             flex-wrap: wrap;
-            padding: 0 16px;
+            padding: 8px 16px;
+            gap: 8px;
           }
           .atr-buscar-grupo {
             width: 100%;
             justify-content: space-between;
-            padding: 0 0 10px;
+            padding: 0;
           }
           .atr-buscar-wrap {
             flex: 1;
@@ -3222,7 +3280,7 @@ export function AuditoriaTiempoRealRol({
           .atr-select {
             width: 100%;
             max-width: none;
-            margin: 0 0 10px;
+            margin: 0;
           }
         }
 
@@ -3233,10 +3291,6 @@ export function AuditoriaTiempoRealRol({
             min-height: 0;
             overflow: visible;
           }
-          .atr-hoja,
-          .atr-bloque {
-            overflow: visible;
-          }
           .atr-cabecera,
           .atr-resumen-item {
             padding: 12px 16px;
@@ -3244,13 +3298,9 @@ export function AuditoriaTiempoRealRol({
           .atr-form-scroll {
             padding: 16px;
           }
-          .atr-panel-cuerpo {
-            min-height: 300px;
-            max-height: 70dvh;
-          }
           .atr-tabs button {
-            height: 42px;
-            padding: 0 8px;
+            height: 32px;
+            padding: 0 10px;
             font-size: 12px;
           }
         }
