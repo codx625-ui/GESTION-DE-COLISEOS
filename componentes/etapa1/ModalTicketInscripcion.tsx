@@ -244,28 +244,28 @@ export function ModalTicketInscripcion({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-3 backdrop-blur-xs"
       onClick={alCerrar}
     >
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="titulo-ticket-inscripcion"
-        className="my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[486px] flex-col overflow-hidden rounded-2xl border border-slate-400/20 bg-[#141923] shadow-2xl"
+        className="my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[486px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Cabecera fija */}
-        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4">
           <h2
             id="titulo-ticket-inscripcion"
-            className="font-mono text-lg font-bold text-neutral-100"
+            className="font-mono text-lg font-bold text-slate-900"
           >
             Ticket de inscripción
           </h2>
           <button
             type="button"
             onClick={alCerrar}
-            className="cursor-pointer rounded-lg px-2.5 py-1 text-neutral-400 transition hover:bg-neutral-800 hover:text-white"
+            className="cursor-pointer rounded-lg px-2.5 py-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
             aria-label="Cerrar ticket de inscripción"
           >
             ✕
@@ -294,8 +294,8 @@ export function ModalTicketInscripcion({
                     }}
                     className={`cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-[11px] font-bold transition ${
                       seleccionado
-                        ? "border-amber-400 bg-amber-400/15 text-amber-300"
-                        : "border-neutral-700 bg-neutral-900 text-neutral-400 hover:border-neutral-500 hover:text-neutral-200"
+                        ? "border-amber-500 bg-amber-50 text-amber-800"
+                        : "border-slate-300 bg-white text-slate-600 hover:border-slate-400 hover:text-slate-900"
                     }`}
                   >
                     {pago.codigoTicket} · {formatearSolesInscripcion(pago.totalSoles)}
@@ -305,23 +305,23 @@ export function ModalTicketInscripcion({
             </div>
           )}
 
-          <article className="overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900 font-mono">
-            <header className="border-b border-neutral-800 border-l-4 border-l-amber-400 px-5 py-4">
+          <article className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 font-mono">
+            <header className="border-b border-slate-200 border-l-4 border-l-amber-500 px-5 py-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
                   Inscripción oficial
                 </p>
                 {pagoActivo ? (
-                  <span className="rounded border-0 bg-[#10261e] px-2 py-0.5 text-[10px] font-bold text-[#34d399]">
+                  <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                     {pagoActivo.metodoPago}
                   </span>
                 ) : (
-                  <span className="rounded border-0 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                  <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                     Pendiente de pago
                   </span>
                 )}
               </div>
-              <h3 className="mt-1.5 text-lg font-black leading-snug text-neutral-100">
+              <h3 className="mt-1.5 text-lg font-black leading-snug text-slate-900">
                 {nombreEvento || "Evento"}
               </h3>
             </header>
@@ -329,49 +329,49 @@ export function ModalTicketInscripcion({
             <div className="relative px-5 py-5">
               <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
                 <div className="min-w-0">
-                  <p className="text-neutral-400">Galpón</p>
-                  <p className="mt-0.5 break-words font-bold text-neutral-100">
+                  <p className="text-slate-500">Galpón</p>
+                  <p className="mt-0.5 break-words font-bold text-slate-900">
                     {nombreGalpon}
                   </p>
                 </div>
                 <div className="min-w-0">
-                  <p className="text-neutral-400">Dueño / Jugador</p>
-                  <p className="mt-0.5 break-words font-bold text-neutral-100">
+                  <p className="text-slate-500">Dueño / Jugador</p>
+                  <p className="mt-0.5 break-words font-bold text-slate-900">
                     {nombreDuenio}
                   </p>
                 </div>
                 <div>
-                  <p className="text-neutral-400">DNI</p>
-                  <p className="mt-0.5 font-bold tabular-nums text-neutral-100">
+                  <p className="text-slate-500">DNI</p>
+                  <p className="mt-0.5 font-bold tabular-nums text-slate-900">
                     {documentoIdentidad}
                   </p>
                 </div>
                 <div>
-                  <p className="text-neutral-400">Celular</p>
-                  <p className="mt-0.5 font-bold tabular-nums text-neutral-100">
+                  <p className="text-slate-500">Celular</p>
+                  <p className="mt-0.5 font-bold tabular-nums text-slate-900">
                     {telefono ? `+51 ${telefono}` : "—"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-neutral-400">
+                  <p className="text-slate-500">
                     {pagoActivo ? "Gallos pagados" : "Gallos inscritos"}
                   </p>
-                  <p className="mt-0.5 font-bold text-neutral-100">
+                  <p className="mt-0.5 font-bold text-slate-900">
                     {cantidadGallosTicket}{" "}
                     {cantidadGallosTicket === 1 ? "gallo" : "gallos"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-neutral-400">Tarifa por gallo</p>
-                  <p className="mt-0.5 font-bold tabular-nums text-neutral-100">
+                  <p className="text-slate-500">Tarifa por gallo</p>
+                  <p className="mt-0.5 font-bold tabular-nums text-slate-900">
                     {formatearSolesInscripcion(tarifaTicket)}
                   </p>
                 </div>
 
                 {anillosMostrar.length > 0 && (
                   <div className="col-span-2 min-w-0">
-                    <p className="text-neutral-400">Anillos registrados</p>
-                    <p className="mt-0.5 break-words font-bold text-amber-300">
+                    <p className="text-slate-500">Anillos registrados</p>
+                    <p className="mt-0.5 break-words font-bold text-amber-700">
                       {anillosMostrar.join(" · ")}
                     </p>
                   </div>
@@ -379,8 +379,8 @@ export function ModalTicketInscripcion({
 
                 {pagoActivo?.numeroComprobante && (
                   <div className="col-span-2 min-w-0">
-                    <p className="text-neutral-400">N.º de comprobante / operación</p>
-                    <p className="mt-0.5 break-words font-bold text-neutral-100">
+                    <p className="text-slate-500">N.º de comprobante / operación</p>
+                    <p className="mt-0.5 break-words font-bold text-slate-900">
                       {pagoActivo.numeroComprobante}
                     </p>
                   </div>
@@ -388,15 +388,15 @@ export function ModalTicketInscripcion({
 
                 <div className="col-span-2 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-neutral-400">Fecha y hora</p>
-                    <p className="mt-0.5 font-bold leading-snug text-neutral-100">
+                    <p className="text-slate-500">Fecha y hora</p>
+                    <p className="mt-0.5 font-bold leading-snug text-slate-900">
                       {fechaTicket}
                     </p>
                   </div>
                   {ciudadPais && (
                     <div className="text-right">
-                      <p className="text-neutral-400">Procedencia</p>
-                      <p className="mt-0.5 font-bold text-neutral-200">
+                      <p className="text-slate-500">Procedencia</p>
+                      <p className="mt-0.5 font-bold text-slate-800">
                         {ciudadPais}
                       </p>
                     </div>
@@ -404,31 +404,31 @@ export function ModalTicketInscripcion({
                 </div>
               </div>
 
-              <div className="relative my-5 border-t border-dashed border-neutral-700">
+              <div className="relative my-5 border-t border-dashed border-slate-300">
                 <span
                   aria-hidden="true"
-                  className="absolute -left-5 -top-2 h-4 w-2 rounded-r-full border border-l-0 border-neutral-700 bg-neutral-950"
+                  className="absolute -left-5 -top-2 h-4 w-2 rounded-r-full border border-l-0 border-slate-300 bg-white"
                 />
                 <span
                   aria-hidden="true"
-                  className="absolute -right-5 -top-2 h-4 w-2 rounded-l-full border border-r-0 border-neutral-700 bg-neutral-950"
+                  className="absolute -right-5 -top-2 h-4 w-2 rounded-l-full border border-r-0 border-slate-300 bg-white"
                 />
               </div>
 
               <div className="flex items-end justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-xs text-neutral-400">Ticket</p>
-                  <p className="mt-0.5 break-words text-base font-black tracking-wider text-amber-400">
+                  <p className="text-xs text-slate-500">Ticket</p>
+                  <p className="mt-0.5 break-words text-base font-black tracking-wider text-amber-700">
                     {codigoTicket}
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="text-xs text-neutral-400">
+                  <p className="text-xs text-slate-500">
                     {pagoActivo ? "Total pagado" : "Pendiente"}
                   </p>
                   <p
                     className={`mt-0.5 text-2xl font-black tabular-nums ${
-                      pagoActivo ? "text-emerald-400" : "text-amber-300"
+                      pagoActivo ? "text-emerald-700" : "text-amber-700"
                     }`}
                   >
                     {formatearSolesInscripcion(totalTicket)}
@@ -440,7 +440,7 @@ export function ModalTicketInscripcion({
         </div>
 
         {/* Pie fijo */}
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-white/10 px-5 py-3.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-200 px-5 py-3.5">
           {!pagoActivo && galpon && !galpon.suspendida && alIrACobrar && (
             <button
               type="button"
@@ -448,7 +448,7 @@ export function ModalTicketInscripcion({
                 alCerrar();
                 alIrACobrar(galpon);
               }}
-              className="mr-auto flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 text-xs font-black text-neutral-950 transition hover:bg-emerald-400"
+              className="mr-auto flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 text-xs font-bold text-white transition hover:bg-emerald-800"
             >
               Ir a cobrar pago
             </button>
@@ -456,12 +456,12 @@ export function ModalTicketInscripcion({
           <button
             type="button"
             onClick={() => void copiarDetalle()}
-            className="flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-900 px-3.5 text-xs font-bold text-neutral-200 transition hover:bg-neutral-800"
+            className="flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
           >
             {copiado ? (
               <>
-                <IconoCheck className="h-3.5 w-3.5 text-emerald-400" />
-                <span className="text-emerald-300">Copiado</span>
+                <IconoCheck className="h-3.5 w-3.5 text-emerald-600" />
+                <span className="text-emerald-700">Copiado</span>
               </>
             ) : (
               <>
@@ -473,7 +473,7 @@ export function ModalTicketInscripcion({
           <button
             type="button"
             onClick={imprimirTicket}
-            className="flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-900 px-3.5 text-xs font-bold text-neutral-200 transition hover:bg-neutral-800"
+            className="flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
           >
             <IconoImprimir className="h-3.5 w-3.5" />
             <span>Imprimir</span>
@@ -481,7 +481,7 @@ export function ModalTicketInscripcion({
           <button
             type="button"
             onClick={alCerrar}
-            className="h-9 cursor-pointer rounded-xl bg-amber-500 px-4 text-xs font-black text-neutral-950 transition hover:bg-amber-400"
+            className="h-9 cursor-pointer rounded-xl bg-[#172042] px-4 text-xs font-bold text-white transition hover:bg-[#101733]"
           >
             Cerrar
           </button>

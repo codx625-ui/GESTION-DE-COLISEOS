@@ -42,25 +42,25 @@ const METODOS_PAGO: {
     id: "Efectivo",
     etiqueta: "Efectivo",
     icono: IconoBillete,
-    badgeClase: "border-0 bg-[#10261e] text-[#34d399]",
+    badgeClase: "border border-emerald-200 bg-emerald-50 text-emerald-700",
   },
   {
     id: "Yape",
     etiqueta: "Yape",
     icono: IconoTelefono,
-    badgeClase: "border-0 bg-[#10261e] text-[#34d399]",
+    badgeClase: "border border-emerald-200 bg-emerald-50 text-emerald-700",
   },
   {
     id: "Plin",
     etiqueta: "Plin",
     icono: IconoTelefono,
-    badgeClase: "border-0 bg-[#10261e] text-[#34d399]",
+    badgeClase: "border border-emerald-200 bg-emerald-50 text-emerald-700",
   },
   {
     id: "Tarjeta",
     etiqueta: "Tarjeta",
     icono: IconoTarjeta,
-    badgeClase: "border-0 bg-[#10261e] text-[#34d399]",
+    badgeClase: "border border-emerald-200 bg-emerald-50 text-emerald-700",
   },
 ];
 
@@ -162,7 +162,7 @@ function formatearFechaVenta(fecha: string): string {
 function obtenerClaseBadgeMetodo(metodo: string): string {
   return (
     METODOS_PAGO.find((m) => m.id === metodo)?.badgeClase ??
-    "border-neutral-700 bg-neutral-800 text-neutral-300"
+    "border border-slate-200 bg-slate-100 text-slate-700"
   );
 }
 
@@ -204,8 +204,8 @@ function resaltarCoincidencias(texto: string, palabras: string[]): React.ReactNo
           key={inicio}
           className="taquilla-coincidencia"
           style={{
-            backgroundColor: "rgba(245, 158, 11, 0.28)",
-            color: "#fde68a",
+            backgroundColor: "#fff0c2",
+            color: "#704b00",
             borderRadius: "0.25rem",
             padding: "0 1px",
           }}
@@ -635,10 +635,10 @@ function ContenidoPaginaTaquilla() {
     : null;
 
   const etiquetaCampo =
-    "mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#9aa1ae]";
+    "mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-600";
 
   return (
-    <div className="taquilla-pantalla flex w-full min-h-0 flex-col gap-3.5 text-[#f2f3f5]">
+    <div className="taquilla-pantalla flex w-full min-h-0 flex-col gap-3.5 text-slate-900">
         <style>{`
           @keyframes filaBoletoAparece {
             from { opacity: 0; transform: translateY(3px); }
@@ -648,38 +648,19 @@ function ContenidoPaginaTaquilla() {
             .fila-boleto-animada { animation: none !important; }
           }
 
-          /* 1) Limpieza de superficie de página cuando se está en Taquilla */
-          body:not([data-tema="claro"]):has(.taquilla-pantalla) {
-            background-color: #0d0e11 !important;
-            color: #f2f3f5 !important;
-            height: auto !important;
-            min-height: 100dvh !important;
-            overflow-y: auto !important;
-          }
-          body:not([data-tema="claro"]):has(.taquilla-pantalla) main.aplicacion-principal {
-            overflow-x: hidden !important;
-            overflow-y: visible !important;
-          }
-          body:not([data-tema="claro"]):has(.taquilla-pantalla) .marco-pagina {
-            background: transparent !important;
-            border-color: transparent !important;
-            box-shadow: none !important;
-            overflow: visible !important;
-          }
-
-          /* Foco de teclado: contorno #f5b53d */
+          /* Foco de teclado */
           .taquilla-pantalla button:focus-visible,
           .taquilla-pantalla input:focus-visible {
-            outline: 2px solid #f5b53d !important;
+            outline: 2px solid #1b5a87 !important;
             outline-offset: 2px !important;
           }
 
-          /* Garantiza contraste en hover sobre fondo oscuro */
+          /* Hover limpio sobre fondo claro */
           .taquilla-btn-metodo:not([aria-pressed="true"]):hover,
           .taquilla-btn-rapido:not([aria-pressed="true"]):hover {
-            background-color: #1b1e25 !important;
-            color: #f2f3f5 !important;
-            border-color: #3a3f4a !important;
+            background-color: #f1f5f9 !important;
+            color: #0f172a !important;
+            border-color: #94a3b8 !important;
           }
 
           /* Lista de boletos emitidos con scroll interno propio (máx. 4–5 filas a la altura del panel izquierdo) */
@@ -689,7 +670,7 @@ function ContenidoPaginaTaquilla() {
             overflow-y: auto !important;
             overscroll-behavior: contain !important;
             scrollbar-width: thin !important;
-            scrollbar-color: #2b303a transparent !important;
+            scrollbar-color: #cbd5e1 transparent !important;
           }
           body:has(.taquilla-pantalla) .taquilla-lista-ventas::-webkit-scrollbar {
             width: 6px;
@@ -698,11 +679,11 @@ function ContenidoPaginaTaquilla() {
             background: transparent;
           }
           body:has(.taquilla-pantalla) .taquilla-lista-ventas::-webkit-scrollbar-thumb {
-            background-color: #2b303a;
+            background-color: #cbd5e1;
             border-radius: 9999px;
           }
           body:has(.taquilla-pantalla) .taquilla-lista-ventas::-webkit-scrollbar-thumb:hover {
-            background-color: #3a3f4a;
+            background-color: #94a3b8;
           }
           @media (min-width: 1024px) {
             body:has(.taquilla-pantalla) .taquilla-pantalla {
@@ -733,42 +714,42 @@ function ContenidoPaginaTaquilla() {
         {/* ================= 2) Franja de indicadores (UNA sola caja con 4 celdas) ================= */}
         <section
           aria-label="Indicadores"
-          className="taquilla-resumen grid shrink-0 grid-cols-2 rounded-2xl border border-[#262a33] bg-[#15171c] lg:grid-cols-4"
+          className="taquilla-resumen grid shrink-0 grid-cols-2 rounded-2xl border border-slate-200 bg-white shadow-sm lg:grid-cols-4"
         >
           <div className="flex items-center gap-3 px-4 py-2.5">
-            <IconoDolar className="h-4 w-4 shrink-0 text-[#34d399]" />
+            <IconoDolar className="h-4 w-4 shrink-0 text-emerald-700" />
             <div className="min-w-0">
-              <p className="text-[10px] font-medium uppercase text-[#9aa1ae]">
+              <p className="text-[10px] font-semibold uppercase text-slate-500">
                 Recaudación Total
               </p>
-              <p className="whitespace-nowrap text-xl font-black tabular-nums text-[#34d399] sm:text-2xl">
+              <p className="whitespace-nowrap text-xl font-black tabular-nums text-emerald-700 sm:text-2xl">
                 {formatearSoles(resumen?.totalRecaudadoSoles || 0)}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 border-l border-[#262a33] px-4 py-2.5">
-            <IconoUsuarios className="h-4 w-4 shrink-0 text-[#60a5fa]" />
+          <div className="flex items-center gap-3 border-l border-slate-200 px-4 py-2.5">
+            <IconoUsuarios className="h-4 w-4 shrink-0 text-sky-700" />
             <div className="min-w-0">
-              <p className="text-[10px] font-medium uppercase text-[#9aa1ae]">
+              <p className="text-[10px] font-semibold uppercase text-slate-500">
                 Aforo Ingresado
               </p>
-              <p className="whitespace-nowrap text-xl font-black tabular-nums text-[#f2f3f5] sm:text-2xl">
+              <p className="whitespace-nowrap text-xl font-black tabular-nums text-slate-900 sm:text-2xl">
                 {resumen?.totalBoletosVendidos || 0}{" "}
-                <span className="text-xs font-normal text-[#9aa1ae]">
+                <span className="text-xs font-normal text-slate-500">
                   espectadores
                 </span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 border-t border-[#262a33] px-4 py-2.5 lg:border-l lg:border-t-0">
-            <IconoTelefono className="h-4 w-4 shrink-0 text-[#f5b53d]" />
+          <div className="flex items-center gap-3 border-t border-slate-200 px-4 py-2.5 lg:border-l lg:border-t-0">
+            <IconoTelefono className="h-4 w-4 shrink-0 text-amber-600" />
             <div className="min-w-0">
-              <p className="text-[10px] font-medium uppercase text-[#9aa1ae]">
+              <p className="text-[10px] font-semibold uppercase text-slate-500">
                 Billeteras Digitales
               </p>
-              <p className="whitespace-nowrap text-xl font-black tabular-nums text-[#f5b53d] sm:text-2xl">
+              <p className="whitespace-nowrap text-xl font-black tabular-nums text-amber-700 sm:text-2xl">
                 {formatearSoles(
                   (resumen?.recaudacionPorMetodo?.["Yape"] || 0) +
                     (resumen?.recaudacionPorMetodo?.["Plin"] || 0)
@@ -777,13 +758,13 @@ function ContenidoPaginaTaquilla() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 border-l border-t border-[#262a33] px-4 py-2.5 lg:border-t-0">
-            <IconoBillete className="h-4 w-4 shrink-0 text-[#c4a1ff]" />
+          <div className="flex items-center gap-3 border-l border-t border-slate-200 px-4 py-2.5 lg:border-t-0">
+            <IconoBillete className="h-4 w-4 shrink-0 text-violet-700" />
             <div className="min-w-0">
-              <p className="text-[10px] font-medium uppercase text-[#9aa1ae]">
+              <p className="text-[10px] font-semibold uppercase text-slate-500">
                 Efectivo en Caja
               </p>
-              <p className="whitespace-nowrap text-xl font-black tabular-nums text-[#f2f3f5] sm:text-2xl">
+              <p className="whitespace-nowrap text-xl font-black tabular-nums text-slate-900 sm:text-2xl">
                 {formatearSoles(resumen?.recaudacionPorMetodo?.["Efectivo"] || 0)}
               </p>
             </div>
@@ -794,7 +775,7 @@ function ContenidoPaginaTaquilla() {
         <div
           role="tablist"
           aria-label="Vistas de taquilla"
-          className="flex rounded-xl border border-[#262a33] bg-[#15171c] p-1 lg:hidden"
+          className="flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm lg:hidden"
         >
           <button
             type="button"
@@ -803,8 +784,8 @@ function ContenidoPaginaTaquilla() {
             onClick={() => setTabMovil("venta")}
             className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
               tabMovil === "venta"
-                ? "bg-[#f5b53d] text-[#1a1304]"
-                : "text-[#9aa1ae] hover:text-[#f2f3f5]"
+                ? "bg-[#172042] text-white"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
             Venta de boletos
@@ -816,8 +797,8 @@ function ContenidoPaginaTaquilla() {
             onClick={() => setTabMovil("historial")}
             className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
               tabMovil === "historial"
-                ? "bg-[#f5b53d] text-[#1a1304]"
-                : "text-[#9aa1ae] hover:text-[#f2f3f5]"
+                ? "bg-[#172042] text-white"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
             Historial ({ventasRegistradas.length})
@@ -829,12 +810,12 @@ function ContenidoPaginaTaquilla() {
           {/* ---------- Panel Izquierdo: Emisión Rápida (una sola superficie) ---------- */}
           <section
             aria-label="Emisión rápida de boletos"
-            className={`flex flex-col rounded-2xl border border-[#262a33] bg-[#15171c] p-3.5 lg:col-span-7 ${
+            className={`flex flex-col rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm lg:col-span-7 ${
               tabMovil === "venta" ? "flex" : "hidden lg:flex"
             }`}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#f2f3f5]">
+              <h2 className="text-base font-bold text-slate-900">
                 Emisión rápida de boletos
               </h2>
             </div>
@@ -858,18 +839,18 @@ function ContenidoPaginaTaquilla() {
                         onClick={() => setZonaSeleccionada(zona.id)}
                         className={`taquilla-opcion-boleto flex flex-col items-center justify-center rounded-xl border p-2 text-center transition ${
                           activo
-                            ? "border-[#f5b53d] bg-[#2a2112] text-[#f2f3f5]"
-                            : "border-[#2b303a] bg-[#1b1e25] text-[#f2f3f5] hover:border-[#3a3f4a]"
+                            ? "border-amber-500 bg-amber-50 text-slate-900"
+                            : "border-slate-200 bg-white text-slate-900 hover:border-slate-300"
                         }`}
                       >
-                        <span className="text-xs font-bold text-[#f2f3f5]">
+                        <span className="text-xs font-bold text-slate-900">
                           {zona.etiqueta}
                         </span>
-                        <span className="text-[11px] font-black tabular-nums text-[#f5b53d]">
+                        <span className="text-[11px] font-black tabular-nums text-amber-700">
                           {formatearSoles(zona.precio)}
                         </span>
                         {!zona.disponible && zona.id !== "General" && (
-                          <span className="text-[9px] text-[#9aa1ae]">Tarifa base</span>
+                          <span className="text-[9px] text-slate-500">Tarifa base</span>
                         )}
                       </button>
                     );
@@ -884,7 +865,7 @@ function ContenidoPaginaTaquilla() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className={etiquetaCampo}>Adultos · boleto individual</p>
-                      <p className="text-[11px] font-bold tabular-nums text-[#f5b53d]">
+                      <p className="text-[11px] font-bold tabular-nums text-amber-700">
                         {formatearSoles(precioAdulto)} c/u
                       </p>
                     </div>
@@ -893,18 +874,18 @@ function ContenidoPaginaTaquilla() {
                         type="button"
                         disabled={cantidadAdultos <= 1}
                         onClick={() => actualizarAdultos(cantidadAdultos - 1)}
-                        className="taquilla-boton-cantidad flex h-full items-center justify-center rounded-lg border border-[#3a3f4a] bg-transparent px-2 text-[#f2f3f5] transition hover:bg-[#1b1e25] disabled:cursor-not-allowed disabled:opacity-35"
+                        className="taquilla-boton-cantidad flex h-full items-center justify-center rounded-lg border border-slate-300 bg-white px-2 text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
                         aria-label="Quitar un adulto"
                       >
                         <IconoMenos className="h-4 w-4" />
                       </button>
-                      <span className="w-8 text-center text-lg font-extrabold tabular-nums text-[#f2f3f5]">
+                      <span className="w-8 text-center text-lg font-extrabold tabular-nums text-slate-900">
                         {cantidadAdultos}
                       </span>
                       <button
                         type="button"
                         onClick={() => actualizarAdultos(cantidadAdultos + 1)}
-                        className="taquilla-boton-cantidad flex h-full items-center justify-center rounded-lg border border-[#3a3f4a] bg-transparent px-2 text-[#f2f3f5] transition hover:bg-[#1b1e25]"
+                        className="taquilla-boton-cantidad flex h-full items-center justify-center rounded-lg border border-slate-300 bg-white px-2 text-slate-800 transition hover:bg-slate-100"
                         aria-label="Agregar un adulto"
                       >
                         <IconoMas className="h-4 w-4" />
@@ -927,8 +908,8 @@ function ContenidoPaginaTaquilla() {
                           }`}
                           className={`taquilla-btn-rapido h-6 min-w-7 rounded-lg border px-2 text-[11px] font-bold tabular-nums transition ${
                             seleccionado
-                              ? "border-[#f5b53d] bg-[#f5b53d] text-[#1a1304]"
-                              : "border-[#2b303a] bg-transparent text-[#d6dae2]"
+                              ? "border-[#172042] bg-[#172042] text-white"
+                              : "border-slate-300 bg-white text-slate-700"
                           }`}
                         >
                           {numero}
@@ -943,7 +924,7 @@ function ContenidoPaginaTaquilla() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className={etiquetaCampo}>Niños · hasta 14 años</p>
-                      <p className="text-[11px] font-bold tabular-nums text-[#60a5fa]">
+                      <p className="text-[11px] font-bold tabular-nums text-sky-700">
                         {precioNino > 0 ? `${formatearSoles(precioNino)} c/u` : "Ingreso libre"}
                       </p>
                     </div>
@@ -952,26 +933,26 @@ function ContenidoPaginaTaquilla() {
                         type="button"
                         disabled={cantidadNinos <= 0}
                         onClick={() => actualizarNinos(cantidadNinos - 1)}
-                        className="taquilla-boton-cantidad flex h-full items-center justify-center rounded-lg border border-[#3a3f4a] bg-transparent px-2 text-[#f2f3f5] transition hover:bg-[#1b1e25] disabled:cursor-not-allowed disabled:opacity-35"
+                        className="taquilla-boton-cantidad flex h-full items-center justify-center rounded-lg border border-slate-300 bg-white px-2 text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
                         aria-label="Quitar un niño"
                       >
                         <IconoMenos className="h-4 w-4" />
                       </button>
-                      <span className="w-8 text-center text-lg font-extrabold tabular-nums text-[#f2f3f5]">
+                      <span className="w-8 text-center text-lg font-extrabold tabular-nums text-slate-900">
                         {cantidadNinos}
                       </span>
                       <button
                         type="button"
                         disabled={cantidadNinos >= cantidadAdultos}
                         onClick={() => actualizarNinos(cantidadNinos + 1)}
-                        className="taquilla-boton-cantidad flex h-full items-center justify-center rounded-lg border border-[#3a3f4a] bg-transparent px-2 text-[#f2f3f5] transition hover:bg-[#1b1e25] disabled:cursor-not-allowed disabled:opacity-35"
+                        className="taquilla-boton-cantidad flex h-full items-center justify-center rounded-lg border border-slate-300 bg-white px-2 text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
                         aria-label="Agregar un niño"
                       >
                         <IconoMas className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
-                  <p className="mt-1.5 text-[10px] leading-tight text-[#9aa1ae]">
+                  <p className="mt-1.5 text-[10px] leading-tight text-slate-500">
                     Sin boleto individual; máx. {cantidadAdultos} (1 por adulto).
                   </p>
                 </div>
@@ -982,11 +963,11 @@ function ContenidoPaginaTaquilla() {
                 <div className="mb-1 flex items-center justify-between">
                   <label
                     htmlFor="nombre-comprador"
-                    className="block text-[11px] font-semibold uppercase tracking-wider text-[#9aa1ae]"
+                    className="block text-[11px] font-semibold uppercase tracking-wider text-slate-600"
                   >
                     Nombre del adulto comprador
                   </label>
-                  <span className="text-[10px] font-medium text-[#9aa1ae]">
+                  <span className="text-[10px] font-medium text-slate-500">
                     Obligatorio
                   </span>
                 </div>
@@ -1001,7 +982,7 @@ function ContenidoPaginaTaquilla() {
                     maxLength={500}
                     autoComplete="off"
                     title={nombreComprador}
-                    className="block h-8 w-full rounded-xl border border-[#2b303a] bg-[#0f1115] px-3 pr-8 text-sm text-[#f2f3f5] placeholder:text-[#8b93a1] focus:border-[#f5b53d] focus:outline-none"
+                    className="block h-8 w-full rounded-xl border border-slate-300 bg-white px-3 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1b5a87] focus:outline-none"
                   />
                   {nombreComprador && (
                     <button
@@ -1011,7 +992,7 @@ function ContenidoPaginaTaquilla() {
                         refNombre.current?.focus();
                       }}
                       aria-label="Limpiar nombre"
-                      className="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-[#9aa1ae] transition hover:bg-[#1b1e25] hover:text-[#f2f3f5]"
+                      className="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
                     >
                       <IconoLimpiar className="h-3.5 w-3.5" />
                     </button>
@@ -1040,8 +1021,8 @@ function ContenidoPaginaTaquilla() {
                           onClick={() => cambiarMetodoPago(metodo.id)}
                           className={`taquilla-btn-metodo flex h-8 min-w-0 items-center justify-center gap-1 rounded-lg border px-1 text-[11px] font-bold transition ${
                             activo
-                              ? "border-[#10b981] bg-[#10261e] text-[#34d399]"
-                              : "border-[#2b303a] bg-transparent text-[#d6dae2]"
+                              ? "border-emerald-600 bg-emerald-50 text-emerald-700"
+                              : "border-slate-300 bg-white text-slate-700"
                           }`}
                         >
                           <span className="truncate">{metodo.etiqueta}</span>
@@ -1056,14 +1037,14 @@ function ContenidoPaginaTaquilla() {
                     <div className="mb-1 flex items-center justify-between gap-2">
                       <label
                         htmlFor="monto-paga-con"
-                        className="text-[11px] font-semibold uppercase tracking-wider text-[#9aa1ae]"
+                        className="text-[11px] font-semibold uppercase tracking-wider text-slate-600"
                       >
                         Paga con (S/)
                       </label>
                       {montoPagaConNumero !== null && (
                         <span
                           className={`whitespace-nowrap text-[11px] font-black tabular-nums ${
-                            faltante > 0 ? "text-red-400" : "text-[#34d399]"
+                            faltante > 0 ? "text-red-600" : "text-emerald-700"
                           }`}
                         >
                           {faltante > 0
@@ -1083,12 +1064,12 @@ function ContenidoPaginaTaquilla() {
                         value={montoPagaConTexto}
                         onChange={(e) => setMontoPagaConTexto(e.target.value)}
                         placeholder="Monto"
-                        className="h-8 min-w-0 flex-1 rounded-xl border border-[#2b303a] bg-[#0f1115] px-2.5 text-sm tabular-nums text-[#f2f3f5] placeholder:text-[#8b93a1] focus:border-[#f5b53d] focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                        className="h-8 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-2.5 text-sm tabular-nums text-slate-900 placeholder:text-slate-400 focus:border-[#1b5a87] focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                       />
                       <button
                         type="button"
                         onClick={() => setMontoPagaConTexto(totalACobrar.toFixed(2))}
-                        className="taquilla-btn-rapido h-8 shrink-0 rounded-xl border border-[#2b303a] bg-transparent px-2 text-[10px] font-bold text-[#f2f3f5] transition"
+                        className="taquilla-btn-rapido h-8 shrink-0 rounded-xl border border-slate-300 bg-white px-2 text-[10px] font-bold text-slate-800 transition"
                       >
                         Exacto
                       </button>
@@ -1097,7 +1078,7 @@ function ContenidoPaginaTaquilla() {
                           key={billete}
                           type="button"
                           onClick={() => setMontoPagaConTexto(String(billete))}
-                          className="taquilla-btn-rapido h-8 shrink-0 rounded-xl border border-[#2b303a] bg-transparent px-2 text-[11px] font-semibold tabular-nums text-[#f2f3f5] transition"
+                          className="taquilla-btn-rapido h-8 shrink-0 rounded-xl border border-slate-300 bg-white px-2 text-[11px] font-semibold tabular-nums text-slate-800 transition"
                         >
                           {billete}
                         </button>
@@ -1115,19 +1096,19 @@ function ContenidoPaginaTaquilla() {
                       value={comprobante}
                       onChange={(e) => setComprobante(e.target.value)}
                       placeholder="ej. OP-458129"
-                      className="h-8 w-full rounded-xl border border-[#2b303a] bg-[#0f1115] px-3 text-sm text-[#f2f3f5] placeholder:text-[#8b93a1] focus:border-[#f5b53d] focus:outline-none"
+                      className="h-8 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1b5a87] focus:outline-none"
                     />
                   </div>
                 )}
               </div>
 
-              {/* e. Pie, separado por una línea #262a33 arriba */}
-              <div className="mt-auto flex flex-col items-stretch gap-3 border-t border-[#262a33] pt-2.5 sm:flex-row sm:items-center">
+              {/* e. Pie */}
+              <div className="mt-auto flex flex-col items-stretch gap-3 border-t border-slate-200 pt-2.5 sm:flex-row sm:items-center">
                 <div className="shrink-0">
-                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#9aa1ae]">
+                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     Total a cobrar
                   </span>
-                  <span className="whitespace-nowrap text-2xl font-black leading-tight tabular-nums text-[#f5b53d]">
+                  <span className="whitespace-nowrap text-2xl font-black leading-tight tabular-nums text-amber-700">
                     {formatearSoles(totalACobrar)}
                   </span>
                 </div>
@@ -1137,7 +1118,7 @@ function ContenidoPaginaTaquilla() {
                 <button
                   type="submit"
                   disabled={guardandoVenta}
-                  className="flex shrink-0 items-center justify-center gap-2 rounded-xl border-0 bg-[#10b981] px-6 py-2 text-sm font-bold text-[#04130d] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex shrink-0 items-center justify-center gap-2 rounded-xl border-0 bg-emerald-700 px-6 py-2 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {guardandoVenta
                     ? "Emitiendo..."
@@ -1147,7 +1128,7 @@ function ContenidoPaginaTaquilla() {
             </form>
           </section>
 
-          {/* ---------- Panel Derecho: Boletos Emitidos (una sola superficie, misma altura que panel izquierdo) ---------- */}
+          {/* ---------- Panel Derecho: Boletos Emitidos ---------- */}
           <div
             className={`relative min-h-0 lg:col-span-5 ${
               tabMovil === "historial" ? "block" : "hidden lg:block"
@@ -1155,22 +1136,20 @@ function ContenidoPaginaTaquilla() {
           >
             <section
               aria-label="Boletos emitidos"
-              className="flex h-full min-h-0 flex-col rounded-2xl border border-[#262a33] bg-[#15171c] p-3.5 lg:absolute lg:inset-0"
+              className="flex h-full min-h-0 flex-col rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm lg:absolute lg:inset-0"
             >
-              {/* a. Título a la izquierda y contador de compras a la derecha en #9aa1ae */}
               <div className="flex shrink-0 items-baseline justify-between gap-2.5">
-                <h2 className="shrink-0 text-base font-bold text-[#f2f3f5]">
+                <h2 className="shrink-0 text-base font-bold text-slate-900">
                   Boletos emitidos
                 </h2>
-                <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-[#9aa1ae]">
+                <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-slate-500">
                   {contadorCompras}
                 </span>
               </div>
 
-              {/* b. Buscador en su propia fila, ancho completo, con ícono de lupa (fondo #0f1115, borde #2b303a) */}
               <div className="mt-2.5 w-full">
                 <div className="group relative flex h-8 w-full items-center">
-                  <IconoBuscar className="pointer-events-none absolute left-2.5 h-4 w-4 shrink-0 text-[#9aa1ae]" />
+                  <IconoBuscar className="pointer-events-none absolute left-2.5 h-4 w-4 shrink-0 text-slate-400" />
                   <input
                     ref={refBuscador}
                     type="text"
@@ -1185,7 +1164,7 @@ function ContenidoPaginaTaquilla() {
                     autoCorrect="off"
                     autoCapitalize="off"
                     spellCheck={false}
-                    className="h-full w-full rounded-xl border border-[#2b303a] bg-[#0f1115] pl-8 pr-7 text-xs text-[#f2f3f5] placeholder:text-[#8b93a1] focus:border-[#f5b53d] focus:outline-none"
+                    className="h-full w-full rounded-xl border border-slate-300 bg-white pl-8 pr-7 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#1b5a87] focus:outline-none"
                   />
                   {terminoBusqueda && (
                     <button
@@ -1196,7 +1175,7 @@ function ContenidoPaginaTaquilla() {
                         refBuscador.current?.focus();
                       }}
                       aria-label="Limpiar búsqueda"
-                      className="absolute right-1.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[#9aa1ae] transition hover:bg-[#1b1e25] hover:text-[#f2f3f5]"
+                      className="absolute right-1.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
                     >
                       <IconoLimpiar className="h-3.5 w-3.5" />
                     </button>
@@ -1204,7 +1183,6 @@ function ContenidoPaginaTaquilla() {
                 </div>
               </div>
 
-              {/* c. Filtros en forma de píldora */}
               <div className="mt-2.5 flex shrink-0 flex-wrap items-center gap-1.5">
                 {(["Todos", "Efectivo", "Yape", "Plin", "Tarjeta"] as FiltroMetodo[]).map(
                   (metodo) => {
@@ -1217,8 +1195,8 @@ function ContenidoPaginaTaquilla() {
                         onClick={() => setFiltroMetodo(metodo)}
                         className={`taquilla-btn-rapido shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
                           activo
-                            ? "border-[#f5b53d] bg-[#f5b53d] text-[#1a1304]"
-                            : "border-[#2b303a] bg-transparent text-[#d6dae2]"
+                            ? "border-[#172042] bg-[#172042] text-white"
+                            : "border-slate-300 bg-white text-slate-700"
                         }`}
                       >
                         {metodo}
@@ -1228,7 +1206,6 @@ function ContenidoPaginaTaquilla() {
                 )}
               </div>
 
-              {/* d. Lista SIN tarjetas con borde, en caja de scroll propia a la altura de Emisión rápida */}
               <div className="taquilla-lista-ventas mt-2.5 flex min-h-0 w-full flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain pr-1">
                 {ventasFiltradas.length > 0 ? (
                   ventasFiltradas.map(
@@ -1248,14 +1225,13 @@ function ContenidoPaginaTaquilla() {
                             setCopiadoModal(false);
                             setVentaSeleccionada(venta);
                           }}
-                          className="fila-boleto-animada flex w-full items-center justify-between gap-3 border-t border-[#262a33] bg-transparent py-2.5 text-left text-xs transition hover:bg-[#1b1e25]/40"
+                          className="fila-boleto-animada flex w-full items-center justify-between gap-3 border-t border-slate-200 bg-transparent py-2.5 text-left text-xs transition hover:bg-slate-50"
                           style={{ animation: "filaBoletoAparece 160ms ease-out" }}
                           aria-label={`Ver compra ${etiquetaTalonario}, ${venta.cantidadBoletos} boletos de adulto y ${ninos} niños incluidos`}
                         >
                           <div className="min-w-0 flex-1 space-y-0.5">
-                            {/* Línea 1: nombre en negrita + etiqueta método (sin borde) + etiqueta tipo (sin borde) */}
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="truncate font-bold text-[#f2f3f5]">
+                              <span className="truncate font-bold text-slate-900">
                                 {resaltarCoincidencias(comprador, palabrasBusqueda)}
                               </span>
                               <span
@@ -1265,12 +1241,11 @@ function ContenidoPaginaTaquilla() {
                               >
                                 {resaltarCoincidencias(venta.metodoPago, palabrasBusqueda)}
                               </span>
-                              <span className="shrink-0 rounded border-0 bg-[#2a2112] px-1.5 py-0.5 text-[10px] font-semibold text-[#f5b53d]">
+                              <span className="shrink-0 rounded border-0 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
                                 {resaltarCoincidencias(zona, palabrasBusqueda)}
                               </span>
                             </div>
-                            {/* Línea 2: código · detalle en #9aa1ae */}
-                            <p className="truncate text-[11px] text-[#9aa1ae]" title={detalle}>
+                            <p className="truncate text-[11px] text-slate-500" title={detalle}>
                               {resaltarCoincidencias(
                                 `${etiquetaTalonario} · ${venta.cantidadBoletos} ad.${
                                   ninos > 0 ? ` + ${ninos} niñ.` : ""
@@ -1278,13 +1253,12 @@ function ContenidoPaginaTaquilla() {
                                 palabrasBusqueda
                               )}
                             </p>
-                            {/* Línea 3: fecha y hora en #9aa1ae */}
-                            <p className="truncate text-[11px] text-[#9aa1ae]">
+                            <p className="truncate text-[11px] text-slate-500">
                               {resaltarCoincidencias(fechaFormateada, palabrasBusqueda)}
                             </p>
                           </div>
 
-                          <span className="shrink-0 whitespace-nowrap text-sm font-black tabular-nums text-[#34d399]">
+                          <span className="shrink-0 whitespace-nowrap text-sm font-black tabular-nums text-emerald-700">
                             {resaltarCoincidencias(
                               formatearSoles(venta.totalSoles),
                               palabrasBusqueda
@@ -1295,8 +1269,8 @@ function ContenidoPaginaTaquilla() {
                     }
                   )
                 ) : (
-                  <div className="flex min-h-[8rem] flex-col items-center justify-center border-t border-[#262a33] py-6 text-center">
-                    <p className="text-xs text-[#9aa1ae]">
+                  <div className="flex min-h-[8rem] flex-col items-center justify-center border-t border-slate-200 py-6 text-center">
+                    <p className="text-xs text-slate-500">
                       {hayFiltroActivo
                         ? `Sin coincidencias${
                             terminoBusqueda.trim()
@@ -1312,7 +1286,7 @@ function ContenidoPaginaTaquilla() {
                           setTerminoBusqueda("");
                           setFiltroMetodo("Todos");
                         }}
-                        className="mt-2.5 rounded-lg border border-[#2b303a] bg-transparent px-3 py-1 text-[11px] font-semibold text-[#d6dae2] transition hover:bg-[#1b1e25] hover:text-[#f2f3f5]"
+                        className="mt-2.5 rounded-lg border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
                       >
                         Limpiar filtros
                       </button>
@@ -1327,27 +1301,27 @@ function ContenidoPaginaTaquilla() {
         {/* ================= Modal de Boleto Emitido ================= */}
         {ventaSeleccionada && rangoModal && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-3 backdrop-blur-xs"
             onClick={() => setVentaSeleccionada(null)}
           >
             <section
               role="dialog"
               aria-modal="true"
               aria-labelledby="titulo-boleto"
-              className="my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[486px] flex-col overflow-hidden rounded-2xl border border-slate-400/20 bg-[#141923] shadow-2xl"
+              className="my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[486px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
               onClick={(evento) => evento.stopPropagation()}
             >
-              <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
+              <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4">
                 <h2
                   id="titulo-boleto"
-                  className="font-mono text-lg font-bold text-neutral-100"
+                  className="font-mono text-lg font-bold text-slate-900"
                 >
                   Boleto emitido
                 </h2>
                 <button
                   type="button"
                   onClick={() => setVentaSeleccionada(null)}
-                  className="cursor-pointer rounded-lg px-2.5 py-1 text-neutral-400 transition hover:bg-neutral-800 hover:text-white"
+                  className="cursor-pointer rounded-lg px-2.5 py-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
                   aria-label="Cerrar boleto"
                 >
                   ✕
@@ -1355,10 +1329,10 @@ function ContenidoPaginaTaquilla() {
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-5">
 
-              <article className="overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900 font-mono">
-                <header className="border-b border-neutral-800 border-l-4 border-l-amber-400 px-5 py-4">
+              <article className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 font-mono">
+                <header className="border-b border-slate-200 border-l-4 border-l-amber-500 px-5 py-4">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                    <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
                       Entrada oficial
                     </p>
                     <span
@@ -1369,7 +1343,7 @@ function ContenidoPaginaTaquilla() {
                       {ventaSeleccionada.metodoPago}
                     </span>
                   </div>
-                  <h3 className="mt-1.5 text-lg font-black leading-snug text-neutral-100">
+                  <h3 className="mt-1.5 text-lg font-black leading-snug text-slate-900">
                     {eventoActual?.nombre}
                   </h3>
                 </header>
@@ -1377,64 +1351,64 @@ function ContenidoPaginaTaquilla() {
                 <div className="relative px-5 py-5">
                   <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
                     <div className="min-w-0">
-                      <p className="text-neutral-400">Zona</p>
-                      <p className="mt-0.5 break-words font-bold text-neutral-100">
+                      <p className="text-slate-500">Zona</p>
+                      <p className="mt-0.5 break-words font-bold text-slate-900">
                         {ventaSeleccionada.tipoEntrada || "General"}
                       </p>
                     </div>
                     <div>
-                      <p className="text-neutral-400">Adultos con boleto</p>
-                      <p className="mt-0.5 font-bold text-neutral-100">
+                      <p className="text-slate-500">Adultos con boleto</p>
+                      <p className="mt-0.5 font-bold text-slate-900">
                         {ventaSeleccionada.cantidadBoletos} boleto(s) de adulto
                       </p>
                     </div>
                     <div>
-                      <p className="text-neutral-400">Niños incluidos</p>
-                      <p className="mt-0.5 font-bold text-neutral-100">
+                      <p className="text-slate-500">Niños incluidos</p>
+                      <p className="mt-0.5 font-bold text-slate-900">
                         {ventaSeleccionada.cantidadNinos ?? 0} niño(s) (hasta 14 años)
                       </p>
                     </div>
                     <div className="min-w-0">
-                      <p className="text-neutral-400">Comprador</p>
-                      <p className="mt-0.5 break-words font-bold text-neutral-100">
+                      <p className="text-slate-500">Comprador</p>
+                      <p className="mt-0.5 break-words font-bold text-slate-900">
                         {ventaSeleccionada.nombreComprador?.trim() || "No registrado"}
                       </p>
                     </div>
                     <div className="col-span-2">
-                      <p className="text-neutral-400">Fecha y hora</p>
-                      <p className="mt-0.5 font-bold leading-snug text-neutral-100">
+                      <p className="text-slate-500">Fecha y hora</p>
+                      <p className="mt-0.5 font-bold leading-snug text-slate-900">
                         {formatearFechaVenta(ventaSeleccionada.fechaVenta)}
                       </p>
                     </div>
                   </div>
 
-                  <div className="relative my-5 border-t border-dashed border-neutral-700">
+                  <div className="relative my-5 border-t border-dashed border-slate-300">
                     <span
                       aria-hidden="true"
-                      className="absolute -left-5 -top-2 h-4 w-2 rounded-r-full border border-l-0 border-neutral-700 bg-neutral-950"
+                      className="absolute -left-5 -top-2 h-4 w-2 rounded-r-full border border-l-0 border-slate-300 bg-white"
                     />
                     <span
                       aria-hidden="true"
-                      className="absolute -right-5 -top-2 h-4 w-2 rounded-l-full border border-r-0 border-neutral-700 bg-neutral-950"
+                      className="absolute -right-5 -top-2 h-4 w-2 rounded-l-full border border-r-0 border-slate-300 bg-white"
                     />
                   </div>
 
                   <div className="flex items-end justify-between gap-4">
                     <div className="min-w-0">
-                      <p className="text-xs text-neutral-400">
+                      <p className="text-xs text-slate-500">
                         {ventaSeleccionada.cantidadBoletos > 1
                           ? "Talonarios"
                           : "Talonario"}
                       </p>
-                      <p className="mt-0.5 break-words text-base font-black tracking-wider text-amber-400">
+                      <p className="mt-0.5 break-words text-base font-black tracking-wider text-amber-700">
                         {rangoModal.primero}
                         {ventaSeleccionada.cantidadBoletos > 1 &&
                           ` al ${rangoModal.ultimo}`}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className="text-xs text-neutral-400">Total</p>
-                      <p className="mt-0.5 text-2xl font-black tabular-nums text-emerald-400">
+                      <p className="text-xs text-slate-500">Total</p>
+                      <p className="mt-0.5 text-2xl font-black tabular-nums text-emerald-700">
                         {formatearSoles(ventaSeleccionada.totalSoles)}
                       </p>
                     </div>
@@ -1443,16 +1417,16 @@ function ContenidoPaginaTaquilla() {
               </article>
               </div>
 
-              <div className="flex shrink-0 items-center justify-end gap-2 border-t border-white/10 px-5 py-3.5">
+              <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 px-5 py-3.5">
                 <button
                   type="button"
                   onClick={copiarDetalleBoleto}
-                  className="flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-900 px-3.5 text-xs font-bold text-neutral-200 transition hover:bg-neutral-800"
+                  className="flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
                 >
                   {copiadoModal ? (
                     <>
-                      <IconoCheck className="h-3.5 w-3.5 text-emerald-400" />
-                      <span className="text-emerald-300">Copiado</span>
+                      <IconoCheck className="h-3.5 w-3.5 text-emerald-600" />
+                      <span className="text-emerald-700">Copiado</span>
                     </>
                   ) : (
                     <>
@@ -1464,7 +1438,7 @@ function ContenidoPaginaTaquilla() {
                 <button
                   type="button"
                   onClick={() => setVentaSeleccionada(null)}
-                  className="h-9 cursor-pointer rounded-xl bg-amber-500 px-4 text-xs font-black text-neutral-950 transition hover:bg-amber-400"
+                  className="h-9 cursor-pointer rounded-xl bg-[#172042] px-4 text-xs font-bold text-white transition hover:bg-[#101733]"
                 >
                   Cerrar
                 </button>
