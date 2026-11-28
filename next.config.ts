@@ -8,17 +8,19 @@ try {
   // Mantener origen por defecto si la URL no es absoluta
 }
 
+const esProduccion = process.env.NODE_ENV === "production";
+
 const cspDirectivas = [
   "default-src 'self'",
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'none'",
-  "script-src 'self' 'unsafe-inline' https://*.clerk.accounts.dev https://clerk.com https://challenges.cloudflare.com",
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${esProduccion ? "" : " 'unsafe-eval'"} https://*.clerk.accounts.dev https://*.clerk.com https://clerk.com https://*.protect.clerk.com https://challenges.cloudflare.com`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://img.clerk.com https:",
   "font-src 'self' data:",
-  `connect-src 'self' ${origenApi} https://*.clerk.accounts.dev https://api.clerk.com https://clerk-telemetry.com`,
-  "frame-src 'self' https://challenges.cloudflare.com https://*.clerk.accounts.dev",
+  `connect-src 'self' ${origenApi} https://*.clerk.accounts.dev https://*.clerk.com https://api.clerk.com https://img.clerk.com https://*.protect.clerk.com:* https://challenges.cloudflare.com https://clerk-telemetry.com https://*.clerk-telemetry.com`,
+  "frame-src 'self' https://challenges.cloudflare.com https://*.clerk.accounts.dev https://*.clerk.com https://*.protect.clerk.com",
   "worker-src 'self' blob:",
 ].join("; ");
 
