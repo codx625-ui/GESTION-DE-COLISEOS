@@ -173,8 +173,8 @@ export function PantallaTvPublica({
   const urlParaQr = useMemo(() => {
     const base = origenNavegador || "https://coliseo.pe";
     const rutaRelativa = codigoRealParaEnlace
-      ? `/tv/${codigoRealParaEnlace}`
-      : "/tv";
+      ? `/pantalla-tv/${codigoRealParaEnlace}`
+      : "/pantalla-tv";
     return `${base}${rutaRelativa}`;
   }, [origenNavegador, codigoRealParaEnlace]);
 
@@ -724,23 +724,23 @@ export function PantallaTvPublica({
   // Pantalla cuando el evento finalizó (enlace y QR desactivados irreversiblemente)
   if (eventoFinalizado) {
     return (
-      <div className="rol-tv-pantalla fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center select-none antialiased bg-zinc-950 text-zinc-100">
+      <div className="rol-tv-pantalla fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center select-none antialiased bg-[var(--tv-fondo,#edf3f8)] text-[var(--tv-texto,#0f1e2b)]">
         <style>{ESTILOS_LAYOUT_TV}</style>
-        <div className="w-full max-w-xl rounded-3xl border border-red-500/30 bg-zinc-900/90 p-8 shadow-2xl backdrop-blur-md">
-          <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-3xl border border-red-500/40 bg-red-500/15 text-red-400 shadow-xl">
+        <div className="w-full max-w-xl rounded-3xl border border-[var(--tv-roja-borde,#fca5a5)] bg-[var(--tv-panel,#ffffff)] p-8 shadow-sm">
+          <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-3xl border border-[var(--tv-roja-borde,#fca5a5)] bg-[var(--tv-roja-fondo,#fef2f2)] text-[var(--tv-roja-texto,#991b1b)]">
             <IconoTv className="h-10 w-10" />
           </div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-red-500/40 bg-red-500/15 px-3.5 py-1 text-xs font-black uppercase tracking-widest text-red-300">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--tv-roja-borde,#fca5a5)] bg-[var(--tv-roja-fondo,#fef2f2)] px-3.5 py-1 text-xs font-black uppercase tracking-widest text-[var(--tv-roja-texto,#991b1b)]">
             Transmisión concluida
           </span>
-          <h1 className="mt-4 mb-2 text-2xl font-black tracking-tight sm:text-3xl">
+          <h1 className="mt-4 mb-2 text-2xl font-black tracking-tight text-[var(--tv-texto,#0f1e2b)] sm:text-3xl">
             Evento finalizado
           </h1>
-          <p className="m-0 text-sm leading-relaxed text-zinc-400 sm:text-base">
+          <p className="m-0 text-sm leading-relaxed text-[var(--tv-texto-sec,#486074)] sm:text-base">
             La pantalla oficial y el código QR de este evento han sido desactivados
             permanentemente tras la clausura oficial del campeonato.
           </p>
-          <div className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-950/70 p-4 font-mono text-xs text-zinc-500">
+          <div className="mt-6 rounded-2xl border border-[var(--tv-borde,#cbd7e3)] bg-[var(--tv-panel-elevado,#f4f8fc)] p-4 font-mono text-xs text-[var(--tv-texto-sec,#486074)]">
             Código: {codigoPublico}
           </div>
         </div>
@@ -751,16 +751,16 @@ export function PantallaTvPublica({
   // Pantalla de error o código inválido
   if (errorCarga) {
     return (
-      <div className="rol-tv-pantalla fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center select-none antialiased bg-zinc-950 text-zinc-100">
+      <div className="rol-tv-pantalla fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center select-none antialiased bg-[var(--tv-fondo,#edf3f8)] text-[var(--tv-texto,#0f1e2b)]">
         <style>{ESTILOS_LAYOUT_TV}</style>
-        <div className="w-full max-w-lg rounded-3xl border border-zinc-800 bg-zinc-900 p-8 shadow-2xl">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-500/40 bg-amber-500/15 text-amber-400">
+        <div className="w-full max-w-lg rounded-3xl border border-[var(--tv-borde,#cbd7e3)] bg-[var(--tv-panel,#ffffff)] p-8 shadow-sm">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-300 bg-amber-50 text-amber-700">
             <IconoTv className="h-8 w-8" />
           </div>
-          <h1 className="mb-2 text-xl font-black sm:text-2xl">
+          <h1 className="mb-2 text-xl font-black text-[var(--tv-texto,#0f1e2b)] sm:text-2xl">
             Pantalla no disponible
           </h1>
-          <p className="m-0 text-sm text-zinc-400">{errorCarga}</p>
+          <p className="m-0 text-sm text-[var(--tv-texto-sec,#486074)]">{errorCarga}</p>
         </div>
       </div>
     );

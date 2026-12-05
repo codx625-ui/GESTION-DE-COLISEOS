@@ -532,22 +532,22 @@ export function ModalBlanqueoEmpresa({
           --mbl-card: #f6f9fc;
           --mbl-hover: #eef4f9;
           --mbl-input: #ffffff;
-          --mbl-border: #e1e8ef;
-          --mbl-border-fuerte: #c5d3e0;
-          --mbl-text: #0f1e2b;
-          --mbl-muted: #5a7082;
-          --mbl-accent: #1b5a87;
-          --mbl-accent-soft: #e7f1f8;
+          --mbl-border: #e2e8f0;
+          --mbl-border-fuerte: #d0dae7;
+          --mbl-text: #111827;
+          --mbl-muted: #64748b;
+          --mbl-accent: #172042;
+          --mbl-accent-soft: rgba(23, 32, 66, 0.08);
           --mbl-accent-text: #ffffff;
           --mbl-ok: #047857;
-          --mbl-ok-bg: #ecfdf5;
-          --mbl-ok-border: #a7f3d0;
+          --mbl-ok-bg: #dcfce7;
+          --mbl-ok-border: #bbf7d0;
           --mbl-warn: #b45309;
           --mbl-warn-bg: #fffbeb;
           --mbl-warn-border: #fde68a;
-          --mbl-err: #b91c1c;
+          --mbl-err: #c81e1e;
           --mbl-err-bg: #fef2f2;
-          --mbl-err-border: #fecaca;
+          --mbl-err-border: #f3b2b2;
           --mbl-btn-err: #dc2626;
           --mbl-btn-err-hover: #b91c1c;
 
@@ -558,33 +558,9 @@ export function ModalBlanqueoEmpresa({
           align-items: center;
           justify-content: center;
           padding: 16px;
-          background: rgb(7 8 13 / 74%);
+          background: rgba(9, 13, 22, 0.68);
           backdrop-filter: blur(4px);
-        }
-
-        body[data-tema="oscuro"] .mbl-fondo {
-          --mbl-bg: #15161b;
-          --mbl-card: #1b1e26;
-          --mbl-hover: #232732;
-          --mbl-input: #0e1015;
-          --mbl-border: #262933;
-          --mbl-border-fuerte: #363b48;
-          --mbl-text: #f4f4f5;
-          --mbl-muted: #949ba8;
-          --mbl-accent: #dfbc7a;
-          --mbl-accent-soft: rgb(223 188 122 / 14%);
-          --mbl-accent-text: #16140f;
-          --mbl-ok: #34d399;
-          --mbl-ok-bg: rgb(16 185 129 / 11%);
-          --mbl-ok-border: rgb(16 185 129 / 28%);
-          --mbl-warn: #fbbf24;
-          --mbl-warn-bg: rgb(245 158 11 / 11%);
-          --mbl-warn-border: rgb(245 158 11 / 28%);
-          --mbl-err: #fca5a5;
-          --mbl-err-bg: rgb(239 68 68 / 11%);
-          --mbl-err-border: rgb(239 68 68 / 30%);
-          --mbl-btn-err: #dc2626;
-          --mbl-btn-err-hover: #ef4444;
+          color-scheme: light;
         }
 
         .mbl-fondo * {

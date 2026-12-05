@@ -251,7 +251,6 @@ const FilaCombate = memo(function FilaCombate({
           }`}
         >
           <AvatarTraba
-            fotoUrl={rojo?.galpon?.fotoUrl}
             nombreGalpon={rojo?.galpon?.nombreGalpon}
             inicialAlternativa="R"
             claseContenedor="h-8 w-8 shrink-0 rounded bg-[var(--rol-superficie)] text-[var(--rol-roja-texto)]"
@@ -291,7 +290,6 @@ const FilaCombate = memo(function FilaCombate({
           }`}
         >
           <AvatarTraba
-            fotoUrl={azul?.galpon?.fotoUrl}
             nombreGalpon={azul?.galpon?.nombreGalpon}
             inicialAlternativa="A"
             claseContenedor="h-8 w-8 shrink-0 rounded bg-[var(--rol-superficie)] text-[var(--rol-azul-texto)]"
@@ -496,8 +494,8 @@ export function CarteleraPeleas({
 }: PropiedadesCartelera) {
   const { eventoActual } = useEvento();
   const rutaPantallaTv = eventoActual?.codigoPublico
-    ? `/tv/${eventoActual.codigoPublico}`
-    : "/tv";
+    ? `/pantalla-tv/${eventoActual.codigoPublico}`
+    : "/pantalla-tv";
 
   const [vista, setVista] = useState<VistaActiva>("cartelera");
   const [filtroTipo, setFiltroTipo] = useState<"Todos" | TipoPelea>("Todos");
@@ -1364,7 +1362,7 @@ export function CarteleraPeleas({
             </p>
             {peleasOrdenadas.length === 0 ? (
               <Link
-                href="/cotejo"
+                href="/emparejamientos"
                 className="rol-btn rol-btn-primario rol-btn-sm"
               >
                 Ir a Emparejamientos

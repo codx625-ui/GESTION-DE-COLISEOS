@@ -40,7 +40,8 @@ export type RolUsuario =
   | "OperadorEmparejamientosPactos"
   | "MesaInscripcionBalanza"
   | "OperadorApuestas"
-  | "Taquilla";
+  | "Taquilla"
+  | "UsuarioComun";
 
 export const NIVEL_JERARQUICO_ROL: Record<RolUsuario, number> = {
   PropietarioPlataforma: -1,
@@ -52,6 +53,7 @@ export const NIVEL_JERARQUICO_ROL: Record<RolUsuario, number> = {
   MesaInscripcionBalanza: 5,
   OperadorApuestas: 6,
   Taquilla: 7,
+  UsuarioComun: 90,
 };
 
 export const ROLES_ORDENADOS_JERARQUIA: readonly RolUsuario[] = [
@@ -104,7 +106,9 @@ export function esRolConCierreAutomaticoEnPortada(
 export function esRolOperativoBloqueadoEnEvento(
   rol?: RolUsuario | null
 ): boolean {
-  return Boolean(rol) && !esRolConCierreAutomaticoEnPortada(rol);
+  return Boolean(rol) &&
+    rol !== "UsuarioComun" &&
+    !esRolConCierreAutomaticoEnPortada(rol);
 }
 
 /**
@@ -166,7 +170,6 @@ export interface Galpon {
   telefono?: string;
   ciudad: string;
   pais: string;
-  fotoUrl?: string;
   suspendida?: boolean;
   motivoSuspension?: string | null;
   fechaSuspension?: string | null;
@@ -201,9 +204,8 @@ export interface PeticionRegistrarGalpon {
   telefono: string;
   ciudad: string;
   pais: string;
-  fotoUrl?: string;
   gallosIniciales: PeticionGalloInicial[];
-  pagoInicial?: PeticionPagoInicialInscripcion;
+  pagoInicial: PeticionPagoInicialInscripcion;
 }
 
 export interface PeticionRegistrarPagoInscripcion {
@@ -214,6 +216,7 @@ export interface PeticionRegistrarPagoInscripcion {
   numeroComprobante?: string;
   observaciones?: string;
   claveIdempotencia?: string;
+  galloPorRegistrar?: PeticionGalloInicial;
 }
 
 export interface PagoInscripcion {
@@ -304,7 +307,6 @@ export interface ElementoLeaderboard {
   nombreDuenio: string;
   ciudad: string;
   pais: string;
-  fotoUrl?: string;
   peleasDisputadas: number;
   peleasGanadas: number;
   peleasEmpatadas: number;
@@ -322,7 +324,6 @@ export interface PremioEspecial {
   numeroPelea: number;
   nombreGalponGanadora: string;
   nombreDuenio: string;
-  fotoUrl?: string;
   duracionSegundos: number;
   duracionFormateada: string;
   motivoFin: string;
@@ -786,6 +787,49 @@ export interface RespuestaLogin {
   rol: RolUsuario;
   nivelJerarquico?: number;
   rolEtiqueta: string;
+}
+
+export interface EstadoUsuarioComun {
+  id: number;
+  nombreUsuario: string;
+  nombreCompleto: string;
+  correoElectronico?: string | null;
+  documentoIdentidad?: string | null;
+  telefono?: string | null;
+  rol: string;
+  rolEtiqueta: string;
+  esUsuarioComun: boolean;
+  quiereSerDuenio: boolean;
+  notaSolicitudDuenio?: string | null;
+  fechaSolicitudDuenioUtc?: string | null;
+  nombreComercialSolicitudDuenio?: string | null;
+  ciudadSolicitudDuenio?: string | null;
+  rucSolicitudDuenio?: string | null;
+  telefonoEmpresaSolicitudDuenio?: string | null;
+  motivoRechazoSolicitudDuenio?: string | null;
+  whatsappSoporte?: string | null;
+  correoSoporte?: string | null;
+}
+
+export interface PeticionActualizarSolicitudDuenio {
+  documentoIdentidad: string;
+  telefono: string;
+  nombreComercial: string;
+  ciudad: string;
+  ruc?: string;
+  telefonoEmpresa?: string;
+  notaSolicitudDuenio?: string;
+}
+
+export interface ConfiguracionContactoPlataforma {
+  telefonoWhatsapp: string | null;
+  correoSoporte: string | null;
+  actualizadoUtc: string | null;
+}
+
+export interface PeticionActualizarContactoPlataforma {
+  telefonoWhatsapp: string;
+  correoSoporte: string;
 }
 
 export interface OpcionColiseoAcceso {
@@ -1490,7 +1534,6 @@ export interface GalponTvPublica {
   nombreDuenio: string;
   ciudad: string;
   pais: string;
-  fotoUrl?: string | null;
 }
 
 export interface GalloTvPublico {
@@ -1525,7 +1568,6 @@ export interface ElementoRankingTvPublico {
   nombreDuenio?: string;
   ciudad?: string;
   pais?: string;
-  fotoUrl?: string | null;
   peleasDisputadas?: number;
   peleasGanadas?: number;
   peleasEmpatadas?: number;
@@ -1540,7 +1582,6 @@ export interface PeleaMasRapidaTvPublica {
   numeroPelea: number;
   nombreGalpon: string;
   nombreDuenio?: string;
-  fotoUrl?: string | null;
   duracionSegundos: number;
   duracionFormateada: string;
   motivoFinEtiqueta?: string;
@@ -1589,6 +1630,8 @@ export interface ResumenPersonasPlataforma {
   totalInvitacionesPendientes: number;
   totalActivasUltimas24Horas: number;
   totalNuevasUltimos30Dias: number;
+  whatsappSoporte?: string | null;
+  correoSoporte?: string | null;
   fechaConsulta: string;
 }
 
@@ -1696,8 +1739,53 @@ export interface ListadoDueniosPlataforma {
   totalDuenios: number;
   totalPersonasEnEmpresas: number;
   totalDueniosSuspendidos: number;
-  whatsappSoporte: string;
+  whatsappSoporte?: string | null;
+  correoSoporte?: string | null;
   duenios: DuenioResumenPlataforma[];
+}
+
+export interface UsuarioComunResumenPlataforma {
+  id: number;
+  nombreUsuario: string;
+  nombreCompleto: string;
+  correoElectronico?: string | null;
+  telefono?: string | null;
+  documentoIdentidad?: string | null;
+  proveedorAutenticacion: string;
+  quiereSerDuenio: boolean;
+  notaSolicitudDuenio?: string | null;
+  fechaSolicitudDuenioUtc?: string | null;
+  nombreComercialSolicitudDuenio?: string | null;
+  ciudadSolicitudDuenio?: string | null;
+  rucSolicitudDuenio?: string | null;
+  telefonoEmpresaSolicitudDuenio?: string | null;
+  motivoRechazoSolicitudDuenio?: string | null;
+  activo: boolean;
+  suspendidoPorPlataforma: boolean;
+  fechaRegistro: string;
+  ultimoAcceso?: string | null;
+}
+
+export interface ListadoUsuariosComunesPlataforma {
+  totalUsuariosComunes: number;
+  totalSolicitantes: number;
+  pagina: number;
+  tamanoPagina: number;
+  totalPaginas: number;
+  whatsappSoporte?: string | null;
+  correoSoporte?: string | null;
+  usuarios: UsuarioComunResumenPlataforma[];
+}
+
+export interface PeticionAsignarDuenioPlataforma {
+  nombreComercial: string;
+  ciudad: string;
+  ruc?: string;
+  telefonoEmpresa?: string;
+}
+
+export interface PeticionRechazarSolicitudDuenio {
+  motivo: string;
 }
 
 export interface EventoPortadaPublica {

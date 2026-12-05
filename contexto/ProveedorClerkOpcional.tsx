@@ -10,6 +10,7 @@ import {
   useUser,
 } from "@clerk/nextjs";
 import { esES } from "@clerk/localizations";
+import { APARIENCIA_AUTENTICACION_CLERK } from "@/componentes/autenticacion/aparienciaClerk";
 
 export interface UsuarioClerkResumen {
   id: string;
@@ -696,6 +697,7 @@ export function ProveedorClerkOpcional({
     <ClerkProvider
       publishableKey={LLAVE_PUBLICA_CLERK}
       localization={LOCALIZACION_CLERK_ES}
+      appearance={APARIENCIA_AUTENTICACION_CLERK}
       signInFallbackRedirectUrl="/sso-callback?completado=1"
       signUpFallbackRedirectUrl="/sso-callback?completado=1"
     >

@@ -24,9 +24,7 @@ function ContenidoPresentacion() {
 
   const refrescarPeleas = useCallback(async (evId: number) => {
     try {
-      const lista = await apiGallera.obtenerPeleas(evId, undefined, {
-        fotosComoUrl: true,
-      });
+      const lista = await apiGallera.obtenerPeleas(evId);
       setPeleas(lista);
       setError(null);
     } catch (err: unknown) {
@@ -64,11 +62,7 @@ function ContenidoPresentacion() {
         return;
       }
       try {
-        const lista = await apiGallera.obtenerPeleas(
-          eventoActual.id,
-          undefined,
-          { fotosComoUrl: true }
-        );
+        const lista = await apiGallera.obtenerPeleas(eventoActual.id);
         if (!cancelado) {
           setPeleas(lista);
           setError(null);

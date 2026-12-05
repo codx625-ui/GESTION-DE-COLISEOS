@@ -49,6 +49,7 @@ const ETIQUETA_ROL: Record<RolUsuario, string> = {
   MesaInscripcionBalanza: "Inscripción y balanza",
   OperadorApuestas: "Apuestas",
   Taquilla: "Taquilla",
+  UsuarioComun: "Usuario común",
 };
 
 const ETIQUETA_ESTADO_EVENTO: Record<EstadoEvento, string> = {
@@ -1524,8 +1525,8 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
 
       <style>{`
         .pgob-shell {
-          --pgob-alto-cabecera: 36px;
-          --pgob-alto-fila: 48px;
+          --pgob-alto-cabecera: 38px;
+          --pgob-alto-fila: 50px;
           --pgob-alto-caja: calc(
             var(--pgob-alto-cabecera) + 6 * var(--pgob-alto-fila) + 2px
           );
@@ -1533,50 +1534,30 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
           --pgob-surface: #f8fafc;
           --pgob-hover: #f1f5f9;
           --pgob-border: #e2e8f0;
-          --pgob-border-strong: #cbd5e1;
-          --pgob-text: #0f172a;
+          --pgob-border-strong: #d0dae7;
+          --pgob-text: #111827;
           --pgob-muted: #64748b;
-          --pgob-accent: #1b5a87;
-          --pgob-accent-soft: rgba(27, 90, 135, 0.09);
-          --pgob-accent-border: rgba(27, 90, 135, 0.28);
+          --pgob-accent: #172042;
+          --pgob-accent-soft: rgba(23, 32, 66, 0.08);
+          --pgob-accent-border: rgba(23, 32, 66, 0.25);
           --pgob-ok: #047857;
-          --pgob-ok-bg: #ecfdf5;
-          --pgob-ok-border: #a7f3d0;
-          --pgob-alert: #b91c1c;
+          --pgob-ok-bg: #dcfce7;
+          --pgob-ok-border: #bbf7d0;
+          --pgob-alert: #c81e1e;
           --pgob-alert-bg: #fef2f2;
-          --pgob-alert-border: #fecaca;
-          --pgob-highlight: rgba(27, 90, 135, 0.22);
+          --pgob-alert-border: #f3b2b2;
+          --pgob-highlight: rgba(29, 53, 107, 0.18);
           --pgob-scroll: #cbd5e1;
 
           display: flex;
           flex-direction: column;
-          gap: 12px;
+          gap: 14px;
           width: 100%;
           min-width: 0;
           height: auto;
           overflow: visible;
           color: var(--pgob-text);
-        }
-
-        body[data-tema="oscuro"] .pgob-shell {
-          --pgob-bg: #14161b;
-          --pgob-surface: #191c22;
-          --pgob-hover: #1f232b;
-          --pgob-border: #262a34;
-          --pgob-border-strong: #363c4a;
-          --pgob-text: #f1f5f9;
-          --pgob-muted: #8b95a5;
-          --pgob-accent: #d6b579;
-          --pgob-accent-soft: rgba(214, 181, 121, 0.13);
-          --pgob-accent-border: rgba(214, 181, 121, 0.34);
-          --pgob-ok: #34d399;
-          --pgob-ok-bg: rgba(16, 185, 129, 0.13);
-          --pgob-ok-border: rgba(16, 185, 129, 0.3);
-          --pgob-alert: #f87171;
-          --pgob-alert-bg: rgba(239, 68, 68, 0.13);
-          --pgob-alert-border: rgba(239, 68, 68, 0.3);
-          --pgob-highlight: rgba(214, 181, 121, 0.3);
-          --pgob-scroll: #333947;
+          color-scheme: light;
         }
 
         .pgob-shell *,
@@ -1603,19 +1584,36 @@ export function PanelGobiernoRol({ rol }: PanelGobiernoRolPropiedades) {
           flex-shrink: 0;
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
-          border: 1px solid var(--pgob-border);
-          border-radius: 10px;
-          background: var(--pgob-bg);
+          gap: 14px;
         }
         .pgob-kpi-strip article {
-          padding: 11px 16px;
+          padding: 16px 18px;
           display: flex;
           flex-direction: column;
-          gap: 2px;
+          gap: 4px;
           min-width: 0;
+          border: 1px solid var(--pgob-border);
+          border-radius: 14px;
+          background: var(--pgob-bg);
+          box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
         }
-        .pgob-kpi-strip article + article {
-          border-left: 1px solid var(--pgob-border);
+        .pgob-kpi-strip article:first-child {
+          border: none;
+          background: linear-gradient(135deg, #f96715 0%, #f96715 47%, #fb851d 47.4%, #ff9b30 100%);
+          color: #ffffff;
+          box-shadow: 0 10px 24px -4px rgba(249, 103, 21, 0.38);
+        }
+        .pgob-kpi-strip article:first-child span {
+          color: rgba(255, 255, 255, 0.92);
+        }
+        .pgob-kpi-strip article:first-child strong {
+          color: #ffffff;
+        }
+        .pgob-kpi-strip article:first-child small {
+          color: rgba(255, 255, 255, 0.9);
+        }
+        .pgob-kpi-strip article:first-child .pgob-kpi-enlace {
+          color: #ffffff;
         }
         .pgob-kpi-strip span {
           font-size: 11.5px;

@@ -1,6 +1,14 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { apiGallera } from "@/servicios/apiServicio";
 import { ProtectorRuta } from "@/componentes/comunes/ProtectorRuta";
@@ -33,6 +41,21 @@ const ETIQUETA_ROL_COMPLETA: Record<RolUsuario, string> = {
   MesaInscripcionBalanza: "Inscripción y balanza",
   OperadorApuestas: "Apuestas",
   Taquilla: "Taquilla",
+  UsuarioComun: "Usuario común",
+};
+
+type TonoInvitacion = "ok" | "envio" | "error" | "neutro";
+
+const UI_ESTADO_INVITACION: Record<
+  string,
+  { etiqueta: string; tono: TonoInvitacion }
+> = {
+  Aceptada: { etiqueta: "Activada", tono: "ok" },
+  Enviada: { etiqueta: "Invitado", tono: "envio" },
+  Fallida: { etiqueta: "Fallo envío", tono: "error" },
+  Pendiente: { etiqueta: "Pendiente", tono: "neutro" },
+  Expirada: { etiqueta: "Vencida", tono: "neutro" },
+  Revocada: { etiqueta: "Revocada", tono: "neutro" },
 };
 
 interface InvitacionGenerada {
@@ -140,7 +163,11 @@ export default function PaginaEquipoYEmpresa() {
   const [errorModal, setErrorModal] = useState<string | null>(null);
   const [accionUsuarioId, setAccionUsuarioId] = useState<number | null>(null);
   const [reenviandoId, setReenviandoId] = useState<number | null>(null);
-  const [probandoCorreo, setProbandoCorreo] = useState(false);
+
+  // Menú contextual de acciones por fila (⋮)
+  const [menuUsuarioId, setMenuUsuarioId] = useState<number | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const disparadorMenuRef = useRef<HTMLButtonElement | null>(null);
 
   const activarScrollTemporal = useCallback((e: React.UIEvent<HTMLElement>) => {
     const el = e.currentTarget;
@@ -185,6 +212,148 @@ export default function PaginaEquipoYEmpresa() {
       cancelado = true;
     };
   }, [sesion?.rol, cargarDatos]);
+
+  // Cierre de modales con Escape (no interrumpe un guardado en curso)
+  useEffect(() => {
+    if (!modalUsuarioAbierto && !usuarioClaveModal) return;
+    const alPresionarTecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || guardando) return;
+      setModalUsuarioAbierto(false);
+      setUsuarioClaveModal(null);
+    };
+    document.addEventListener("keydown", alPresionarTecla);
+    return () => document.removeEventListener("keydown", alPresionarTecla);
+  }, [modalUsuarioAbierto, usuarioClaveModal, guardando]);
+
+  const cerrarMenu = useCallback((devolverFoco = false) => {
+    setMenuUsuarioId(null);
+    if (devolverFoco) disparadorMenuRef.current?.focus();
+  }, []);
+
+  const alternarMenu = (
+    e: React.MouseEvent<HTMLButtonElement>,
+    idUsuario: number
+  ) => {
+    if (menuUsuarioId === idUsuario) {
+      cerrarMenu();
+      return;
+    }
+    disparadorMenuRef.current = e.currentTarget;
+    setMenuUsuarioId(idUsuario);
+  };
+
+  const ejecutarDesdeMenu = (accion: () => void) => {
+    cerrarMenu();
+    accion();
+  };
+
+  // Posiciona el menú junto al disparador (arriba si no hay espacio abajo) antes del pintado
+  useLayoutEffect(() => {
+    if (menuUsuarioId === null) return;
+    const menu = menuRef.current;
+    const disparador = disparadorMenuRef.current;
+    if (!menu || !disparador) return;
+
+    const margen = 8;
+    const separacion = 6;
+    const rect = disparador.getBoundingClientRect();
+    const ancho = menu.offsetWidth;
+    const alto = menu.offsetHeight;
+    const anchoVentana = window.innerWidth;
+    const altoVentana = window.innerHeight;
+
+    let top = rect.bottom + separacion;
+    if (top + alto > altoVentana - margen) {
+      top = Math.max(margen, rect.top - alto - separacion);
+    }
+    const left = Math.min(
+      Math.max(margen, rect.right - ancho),
+      anchoVentana - ancho - margen
+    );
+
+    menu.style.top = `${Math.round(top)}px`;
+    menu.style.left = `${Math.round(left)}px`;
+    menu.dataset.listo = "true";
+    menu
+      .querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')
+      ?.focus({ preventScroll: true });
+  }, [menuUsuarioId]);
+
+  // Cierre por clic fuera, scroll, resize y navegación por teclado
+  useEffect(() => {
+    if (menuUsuarioId === null) return;
+
+    const alPresionarFuera = (e: MouseEvent | TouchEvent) => {
+      const objetivo = e.target as Node;
+      if (
+        menuRef.current?.contains(objetivo) ||
+        disparadorMenuRef.current?.contains(objetivo)
+      ) {
+        return;
+      }
+      cerrarMenu();
+    };
+
+    const alPresionarTecla = (e: KeyboardEvent) => {
+      const menu = menuRef.current;
+      if (!menu) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        cerrarMenu(true);
+        return;
+      }
+      if (e.key === "Tab") {
+        cerrarMenu();
+        return;
+      }
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+
+      const items = Array.from(
+        menu.querySelectorAll<HTMLButtonElement>(
+          '[role="menuitem"]:not(:disabled)'
+        )
+      );
+      if (items.length === 0) return;
+      e.preventDefault();
+
+      const actual = items.indexOf(document.activeElement as HTMLButtonElement);
+      let siguiente = 0;
+      if (e.key === "ArrowDown") {
+        siguiente = actual < 0 ? 0 : (actual + 1) % items.length;
+      } else if (e.key === "ArrowUp") {
+        siguiente =
+          actual < 0
+            ? items.length - 1
+            : (actual - 1 + items.length) % items.length;
+      } else if (e.key === "End") {
+        siguiente = items.length - 1;
+      }
+      items[siguiente].focus();
+    };
+
+    const alDesplazar = (e: Event) => {
+      if (menuRef.current?.contains(e.target as Node)) return;
+      cerrarMenu();
+    };
+
+    const alRedimensionar = () => cerrarMenu();
+
+    document.addEventListener("mousedown", alPresionarFuera);
+    document.addEventListener("touchstart", alPresionarFuera, {
+      passive: true,
+    });
+    document.addEventListener("keydown", alPresionarTecla);
+    window.addEventListener("scroll", alDesplazar, true);
+    window.addEventListener("resize", alRedimensionar);
+
+    return () => {
+      document.removeEventListener("mousedown", alPresionarFuera);
+      document.removeEventListener("touchstart", alPresionarFuera);
+      document.removeEventListener("keydown", alPresionarTecla);
+      window.removeEventListener("scroll", alDesplazar, true);
+      window.removeEventListener("resize", alRedimensionar);
+    };
+  }, [menuUsuarioId, cerrarMenu]);
 
   const personalSubordinado = useMemo(
     () =>
@@ -458,24 +627,6 @@ export default function PaginaEquipoYEmpresa() {
     }
   };
 
-  const manejarProbarCorreo = async () => {
-    setError(null);
-    setAviso(null);
-    setProbandoCorreo(true);
-    try {
-      const resp = await apiGallera.probarConfiguracionCorreo();
-      setAviso(resp.mensaje);
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Error al probar el envío de correo."
-      );
-    } finally {
-      setProbandoCorreo(false);
-    }
-  };
-
   const guardarNuevaClave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!usuarioClaveModal) return;
@@ -588,6 +739,13 @@ export default function PaginaEquipoYEmpresa() {
         : null
   );
 
+  const usuarioMenu =
+    menuUsuarioId !== null
+      ? usuarios.find((u) => u.id === menuUsuarioId) ?? null
+      : null;
+  const menuProcesando =
+    usuarioMenu !== null && accionUsuarioId === usuarioMenu.id;
+
   return (
     <ProtectorRuta
       rolesPermitidos={["Duenio"]}
@@ -610,6 +768,7 @@ export default function PaginaEquipoYEmpresa() {
               <button
                 type="button"
                 onClick={() => setRolFiltro("Todos")}
+                aria-pressed={rolFiltro === "Todos"}
                 className={`eqp-rol-item ${
                   rolFiltro === "Todos" ? "eqp-rol-item-activo" : ""
                 }`}
@@ -633,6 +792,7 @@ export default function PaginaEquipoYEmpresa() {
                     key={rol}
                     type="button"
                     onClick={() => setRolFiltro(rol)}
+                    aria-pressed={activo}
                     className={`eqp-rol-item ${
                       activo ? "eqp-rol-item-activo" : ""
                     }`}
@@ -683,6 +843,9 @@ export default function PaginaEquipoYEmpresa() {
                     type="text"
                     value={busqueda}
                     onChange={(e) => setBusqueda(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape" && busqueda) setBusqueda("");
+                    }}
                     placeholder="Buscar nombre, @usuario o rol..."
                     aria-label="Buscar trabajador"
                     className="eqp-buscador"
@@ -699,37 +862,23 @@ export default function PaginaEquipoYEmpresa() {
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={manejarProbarCorreo}
-                  disabled={probandoCorreo}
-                  className="eqp-btn-secundario text-xs"
-                  title="Envía un correo de prueba con el proveedor configurado (Clerk, SMTP o Resend) al email del Dueño"
-                >
-                  {probandoCorreo ? "Probando..." : "Probar correo"}
-                </button>
-
                 {sesion?.rol === "Duenio" && (
                   <Link
                     href="/limpiar-bd"
-                    className={`eqp-btn-secundario eqp-enlace-btn text-xs ${
-                      eventos.length > 2
-                        ? "!border-amber-400 !bg-amber-50 !text-amber-900"
-                        : ""
+                    className={`eqp-btn-secundario eqp-enlace-btn eqp-btn-bd ${
+                      eventos.length > 2 ? "eqp-btn-bd-alerta" : ""
                     }`}
                     title="Abrir limpieza de eventos y reportes de respaldo"
                   >
                     <span>Limpiar BD</span>
-                    <span className="ml-1 rounded-full bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-800">
-                      {eventos.length}/2
-                    </span>
+                    <span className="eqp-bd-contador">{eventos.length}/2</span>
                   </Link>
                 )}
 
                 <button
                   type="button"
                   onClick={abrirModalCrearUsuario}
-                  className="eqp-btn-primario"
+                  className="eqp-btn-primario eqp-btn-designar"
                 >
                   + Designar trabajador
                 </button>
@@ -737,7 +886,7 @@ export default function PaginaEquipoYEmpresa() {
             </div>
 
             {cargando ? (
-              <div className="p-4">
+              <div className="eqp-cargando">
                 <EsqueletoCarga
                   variante="tabla"
                   mensaje="Cargando equipo de la empresa..."
@@ -768,147 +917,294 @@ export default function PaginaEquipoYEmpresa() {
                     </tr>
                   </thead>
                   <tbody>
-                    {usuariosFiltrados.map((u) => (
-                      <tr key={u.id}>
-                        <td>
-                          <strong className="eqp-rol-celda">
-                            N.{NIVEL_JERARQUICO_ROL[u.rol]} ·{" "}
-                            {resaltarCoincidencia(
-                              ETIQUETA_ROL_COMPLETA[u.rol],
-                              busqueda
-                            )}
-                          </strong>
-                        </td>
-                        <td>
-                          <div className="eqp-persona">
-                            <strong>
-                              {resaltarCoincidencia(u.nombreCompleto, busqueda)}
+                    {usuariosFiltrados.map((u) => {
+                      const uiInvitacion = u.estadoInvitacion
+                        ? UI_ESTADO_INVITACION[u.estadoInvitacion]
+                        : undefined;
+                      const puedeReenviar =
+                        u.estadoInvitacion === "Enviada" ||
+                        u.estadoInvitacion === "Fallida" ||
+                        u.estadoInvitacion === "Expirada";
+                      const origen = etiquetaOrigenRegistro(u.origenRegistro);
+
+                      return (
+                        <tr key={u.id}>
+                          <td className="eqp-td-rol">
+                            <strong className="eqp-rol-celda">
+                              N.{NIVEL_JERARQUICO_ROL[u.rol]} ·{" "}
+                              {resaltarCoincidencia(
+                                ETIQUETA_ROL_COMPLETA[u.rol],
+                                busqueda
+                              )}
                             </strong>
-                            {(u.telefono || u.correoElectronico) && (
-                              <small>
-                                {[
-                                  u.telefono ? `Tel: ${u.telefono}` : "",
-                                  u.correoElectronico ?? "",
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </small>
-                            )}
-                            {(u.nombreEvento || etiquetaOrigenRegistro(u.origenRegistro)) && (
-                              <small>
-                                {[
-                                  u.nombreEvento ? `Evento: ${u.nombreEvento}` : "General de la empresa",
-                                  etiquetaOrigenRegistro(u.origenRegistro) ?? "",
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </small>
-                            )}
-                          </div>
-                        </td>
-                        <td>
-                          <span className="eqp-usuario-chip">
-                            @{resaltarCoincidencia(u.nombreUsuario, busqueda)}
-                          </span>
-                        </td>
-                        <td>
-                          <div className="flex flex-col gap-1">
-                            <span
-                              className={`eqp-estado-pill ${
-                                u.activo ? "eqp-activo" : "eqp-inactivo"
-                              }`}
-                            >
-                              {u.activo ? "Activo" : "Inactivo"}
-                            </span>
-                            {u.estadoInvitacion && (
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span
-                                  className={`text-[11px] font-medium px-1.5 py-0.5 rounded ${
-                                    u.estadoInvitacion === "Aceptada"
-                                      ? "bg-emerald-950/70 text-emerald-300 border border-emerald-800/60"
-                                      : u.estadoInvitacion === "Enviada"
-                                      ? "bg-amber-950/70 text-amber-300 border border-amber-800/60"
-                                      : u.estadoInvitacion === "Fallida"
-                                      ? "bg-rose-950/70 text-rose-300 border border-rose-800/60"
-                                      : "bg-neutral-800 text-neutral-300 border border-neutral-700"
-                                  }`}
-                                >
-                                  {u.estadoInvitacion === "Aceptada" && "Activada"}
-                                  {u.estadoInvitacion === "Enviada" && "Invitado"}
-                                  {u.estadoInvitacion === "Fallida" && "Fallo envío"}
-                                  {u.estadoInvitacion === "Pendiente" && "Pendiente"}
-                                  {u.estadoInvitacion === "Expirada" && "Vencida"}
-                                  {u.estadoInvitacion === "Revocada" && "Revocada"}
-                                </span>
-                                {(u.estadoInvitacion === "Enviada" ||
-                                  u.estadoInvitacion === "Fallida" ||
-                                  u.estadoInvitacion === "Expirada") && (
-                                  <button
-                                    type="button"
-                                    disabled={reenviandoId === u.id}
-                                    onClick={() => void manejarReenviarInvitacion(u)}
-                                    className="text-[11px] text-[#d4a843] hover:underline disabled:opacity-40"
-                                    title="Reenviar invitación al correo"
-                                  >
-                                    {reenviandoId === u.id ? "Enviando..." : "Reenviar"}
-                                  </button>
+                          </td>
+                          <td className="eqp-td-persona">
+                            <div className="eqp-persona">
+                              <strong>
+                                {resaltarCoincidencia(
+                                  u.nombreCompleto,
+                                  busqueda
                                 )}
-                              </div>
-                            )}
-                          </div>
-                        </td>
-                        <td className="eqp-der">
-                          <div className="eqp-acciones-fila">
+                              </strong>
+                              {(u.telefono || u.correoElectronico) && (
+                                <small>
+                                  {[
+                                    u.telefono ? `Tel: ${u.telefono}` : "",
+                                    u.correoElectronico ?? "",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </small>
+                              )}
+                              {(u.nombreEvento || origen) && (
+                                <small>
+                                  {[
+                                    u.nombreEvento
+                                      ? `Evento: ${u.nombreEvento}`
+                                      : "General de la empresa",
+                                    origen ?? "",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </small>
+                              )}
+                            </div>
+                          </td>
+                          <td className="eqp-td-usuario">
+                            <span className="eqp-usuario-chip">
+                              @{resaltarCoincidencia(u.nombreUsuario, busqueda)}
+                            </span>
+                          </td>
+                          <td className="eqp-td-estado">
+                            <div className="eqp-estado-celda">
+                              <span
+                                className={`eqp-estado-pill ${
+                                  u.activo ? "eqp-activo" : "eqp-inactivo"
+                                }`}
+                              >
+                                {u.activo ? "Activo" : "Inactivo"}
+                              </span>
+                              {uiInvitacion && (
+                                <div className="eqp-invitacion-fila">
+                                  <span
+                                    className="eqp-inv"
+                                    data-tono={uiInvitacion.tono}
+                                  >
+                                    {uiInvitacion.etiqueta}
+                                  </span>
+                                  {puedeReenviar && (
+                                    <button
+                                      type="button"
+                                      disabled={reenviandoId === u.id}
+                                      onClick={() =>
+                                        void manejarReenviarInvitacion(u)
+                                      }
+                                      className="eqp-inv-reenviar"
+                                      title="Reenviar invitación al correo"
+                                    >
+                                      {reenviandoId === u.id
+                                        ? "Enviando..."
+                                        : "Reenviar"}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                          <td className="eqp-der eqp-td-acciones">
                             <button
                               type="button"
-                              onClick={() => abrirModalEditarUsuario(u)}
-                              className="eqp-btn-fila"
-                            >
-                              Editar
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setErrorModal(null);
-                                setNuevaClave("");
-                                setMostrarNuevaClave(false);
-                                setUsuarioClaveModal(u);
-                              }}
-                              className="eqp-btn-fila"
-                            >
-                              Clave
-                            </button>
-                            <button
-                              type="button"
-                              disabled={accionUsuarioId === u.id}
-                              onClick={() => void liberarSesionUsuario(u)}
-                              className="eqp-btn-fila disabled:opacity-40"
-                              title="Cerrar la sesión activa de este usuario para liberar su dispositivo"
-                            >
-                              {accionUsuarioId === u.id
-                                ? "Procesando..."
-                                : "Liberar sesión"}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={accionUsuarioId === u.id}
-                              onClick={() => alternarEstadoUsuario(u)}
-                              className={`eqp-btn-fila disabled:opacity-40 ${
-                                u.activo ? "eqp-btn-baja" : "eqp-btn-alta"
+                              className={`eqp-kebab ${
+                                menuUsuarioId === u.id
+                                  ? "eqp-kebab-abierto"
+                                  : ""
                               }`}
+                              aria-haspopup="menu"
+                              aria-expanded={menuUsuarioId === u.id}
+                              aria-controls={
+                                menuUsuarioId === u.id
+                                  ? "eqp-menu-acciones"
+                                  : undefined
+                              }
+                              aria-label={`Acciones para @${u.nombreUsuario}`}
+                              title="Más acciones"
+                              onClick={(e) => alternarMenu(e, u.id)}
                             >
-                              {u.activo ? "Desactivar" : "Activar"}
+                              {accionUsuarioId === u.id ? (
+                                <span
+                                  className="eqp-kebab-spinner"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <svg
+                                  viewBox="0 0 20 20"
+                                  fill="currentColor"
+                                  aria-hidden="true"
+                                >
+                                  <circle cx="10" cy="4.5" r="1.6" />
+                                  <circle cx="10" cy="10" r="1.6" />
+                                  <circle cx="10" cy="15.5" r="1.6" />
+                                </svg>
+                              )}
                             </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             )}
           </section>
         </div>
+
+        {/* Menú contextual de acciones (portal: evita recortes por el scroll de la tabla) */}
+        {usuarioMenu &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <div
+              ref={menuRef}
+              id="eqp-menu-acciones"
+              role="menu"
+              aria-label={`Acciones para @${usuarioMenu.nombreUsuario}`}
+              className="eqp-menu"
+            >
+              <div className="eqp-menu-cab">
+                <strong>{usuarioMenu.nombreCompleto}</strong>
+                <small>
+                  @{usuarioMenu.nombreUsuario} ·{" "}
+                  {ETIQUETA_ROL_COMPLETA[usuarioMenu.rol]}
+                </small>
+              </div>
+
+              <button
+                type="button"
+                role="menuitem"
+                className="eqp-menu-item"
+                onClick={() =>
+                  ejecutarDesdeMenu(() => abrirModalEditarUsuario(usuarioMenu))
+                }
+              >
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path
+                    d="M13.9 3.6a1.9 1.9 0 0 1 2.7 2.7l-9 9-3.6.9.9-3.6 9-9Z"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span>Editar datos</span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                className="eqp-menu-item"
+                onClick={() =>
+                  ejecutarDesdeMenu(() => {
+                    setErrorModal(null);
+                    setNuevaClave("");
+                    setMostrarNuevaClave(false);
+                    setUsuarioClaveModal(usuarioMenu);
+                  })
+                }
+              >
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <rect
+                    x="4.5"
+                    y="9"
+                    width="11"
+                    height="7.5"
+                    rx="2"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                  />
+                  <path
+                    d="M7 9V6.8a3 3 0 0 1 6 0V9"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <span>Cambiar contraseña</span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                className="eqp-menu-item"
+                disabled={menuProcesando}
+                title="Cerrar la sesión activa de este usuario para liberar su dispositivo"
+                onClick={() =>
+                  ejecutarDesdeMenu(() => void liberarSesionUsuario(usuarioMenu))
+                }
+              >
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path
+                    d="M8 4.5H5.5a1.5 1.5 0 0 0-1.5 1.5v8a1.5 1.5 0 0 0 1.5 1.5H8M12.5 13.5 16 10l-3.5-3.5M16 10H8"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span>Liberar sesión</span>
+              </button>
+
+              <div role="separator" className="eqp-menu-sep" />
+
+              <button
+                type="button"
+                role="menuitem"
+                className="eqp-menu-item"
+                data-tono={usuarioMenu.activo ? "peligro" : "exito"}
+                disabled={menuProcesando}
+                onClick={() =>
+                  ejecutarDesdeMenu(() => void alternarEstadoUsuario(usuarioMenu))
+                }
+              >
+                {usuarioMenu.activo ? (
+                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <circle
+                      cx="10"
+                      cy="10"
+                      r="6.5"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                    />
+                    <path
+                      d="M5.4 14.6 14.6 5.4"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <circle
+                      cx="10"
+                      cy="10"
+                      r="6.5"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                    />
+                    <path
+                      d="m7.2 10.2 1.9 1.9 3.8-4"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
+                <span>
+                  {usuarioMenu.activo ? "Desactivar cuenta" : "Activar cuenta"}
+                </span>
+              </button>
+            </div>,
+            document.body
+          )}
 
         {/* Modal Crear / Editar Trabajador */}
         {modalUsuarioAbierto && (
@@ -1114,6 +1410,7 @@ export default function PaginaEquipoYEmpresa() {
                           type="text"
                           required
                           maxLength={120}
+                          autoComplete="name"
                           value={formUsuario.nombreCompleto}
                           onChange={(e) =>
                             setFormUsuario((p) => ({
@@ -1180,7 +1477,7 @@ export default function PaginaEquipoYEmpresa() {
                                 strokeLinejoin="round"
                               />
                             </svg>
-                            CREDENCIALES DE ACCESO
+                            Credenciales de acceso
                           </span>
                           <button
                             type="button"
@@ -1217,6 +1514,9 @@ export default function PaginaEquipoYEmpresa() {
                                 type="text"
                                 required={!invitarPorCorreo}
                                 maxLength={50}
+                                autoComplete="off"
+                                autoCapitalize="none"
+                                spellCheck={false}
                                 value={formUsuario.nombreUsuario}
                                 onChange={(e) =>
                                   setFormUsuario((p) => ({
@@ -1264,6 +1564,7 @@ export default function PaginaEquipoYEmpresa() {
                                 required={!invitarPorCorreo}
                                 minLength={6}
                                 maxLength={128}
+                                autoComplete="new-password"
                                 value={formUsuario.clave}
                                 onChange={(e) =>
                                   setFormUsuario((p) => ({
@@ -1340,7 +1641,7 @@ export default function PaginaEquipoYEmpresa() {
                               strokeLinejoin="round"
                             />
                           </svg>
-                          CORREO ELECTRÓNICO E INVITACIÓN
+                          Correo electrónico e invitación
                         </span>
                       </div>
 
@@ -1381,6 +1682,7 @@ export default function PaginaEquipoYEmpresa() {
                             type="email"
                             required={invitarPorCorreo}
                             maxLength={150}
+                            autoComplete="email"
                             value={formUsuario.correoElectronico}
                             onChange={(e) =>
                               setFormUsuario((p) => ({
@@ -1417,8 +1719,9 @@ export default function PaginaEquipoYEmpresa() {
                           <div className="eqp-invitar-txt">
                             <strong>Enviar invitación por correo</strong>
                             <small>
-                              Envía un correo con enlace seguro para que el trabajador
-                              active su cuenta y defina su contraseña.
+                              Envía un correo con enlace seguro para que el
+                              trabajador active su cuenta y defina su
+                              contraseña.
                             </small>
                           </div>
                           <button
@@ -1592,6 +1895,7 @@ export default function PaginaEquipoYEmpresa() {
                         required
                         minLength={6}
                         maxLength={128}
+                        autoComplete="new-password"
                         value={nuevaClave}
                         onChange={(e) => setNuevaClave(e.target.value)}
                         placeholder="Ingresa la nueva contraseña"
@@ -1657,74 +1961,70 @@ export default function PaginaEquipoYEmpresa() {
         )}
 
         <style>{`
-          .eqp-pagina {
-            --eq-alto-cabecera: 36px;
-            --eq-alto-fila: 58px;
+          .eqp-pagina,
+          .eqp-menu {
+            --eq-alto-cabecera: 38px;
+            --eq-alto-fila: 60px;
             --eq-max-tabla: calc(
               var(--eq-alto-cabecera) + 6 * var(--eq-alto-fila)
             );
             --eq-bg: #ffffff;
-            --eq-bg-suave: #f6f9fc;
-            --eq-bg-hover: #eef4f9;
+            --eq-bg-suave: #f8fafc;
+            --eq-bg-hover: #f1f5f9;
             --eq-modal-bg: #ffffff;
-            --eq-modal-card: #f6f9fc;
+            --eq-modal-card: #f8fafc;
             --eq-input-bg: #ffffff;
-            --eq-border: #e1e8ef;
-            --eq-border-fuerte: #c5d3e0;
-            --eq-text: #0f1e2b;
-            --eq-muted: #5a7082;
-            --eq-accent: #1b5a87;
-            --eq-accent-hover: #15496e;
-            --eq-accent-soft: #e7f1f8;
-            --eq-accent-border: rgb(27 90 135 / 26%);
+            --eq-border: #e2e8f0;
+            --eq-border-fuerte: #d0dae7;
+            --eq-text: #111827;
+            --eq-muted: #64748b;
+            --eq-accent: #172042;
+            --eq-accent-hover: #101733;
+            --eq-accent-soft: rgba(23, 32, 66, 0.07);
+            --eq-accent-border: rgba(23, 32, 66, 0.22);
             --eq-accent-text: #ffffff;
-            --eq-ok-bg: #ecfdf5;
-            --eq-ok-border: #a7f3d0;
-            --eq-ok-text: #065f46;
+            --eq-ok-bg: #ecfdf3;
+            --eq-ok-border: #bbf7d0;
+            --eq-ok-text: #047857;
+            --eq-warn-bg: #fffbeb;
+            --eq-warn-border: #fde68a;
+            --eq-warn-text: #92400e;
             --eq-err-bg: #fef2f2;
             --eq-err-border: #fecaca;
-            --eq-err-text: #991b1b;
-            --eq-scroll-thumb: rgb(15 30 43 / 18%);
-            --eq-scroll-thumb-hover: rgb(15 30 43 / 34%);
+            --eq-err-text: #b91c1c;
+            --eq-scroll-thumb: rgb(15 23 42 / 18%);
+            --eq-scroll-thumb-hover: rgb(15 23 42 / 34%);
+            --eq-sombra: 0 1px 2px rgba(15, 23, 42, 0.04),
+              0 4px 16px rgba(15, 23, 42, 0.04);
+          }
 
+          .eqp-pagina {
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 12px;
             width: 100%;
             height: auto;
             min-height: 0;
             min-width: 0;
             overflow: visible;
             color: var(--eq-text);
+            color-scheme: light;
+            word-break: normal;
           }
 
-          body[data-tema="oscuro"] .eqp-pagina {
-            --eq-bg: #16181d;
-            --eq-bg-suave: #1d2027;
-            --eq-bg-hover: #252932;
-            --eq-modal-bg: #15161b;
-            --eq-modal-card: #111217;
-            --eq-input-bg: #0e0f14;
-            --eq-border: #262933;
-            --eq-border-fuerte: #363b48;
-            --eq-text: #f4f4f5;
-            --eq-muted: #8f96a3;
-            --eq-accent: #dfbc7a;
-            --eq-accent-hover: #d3ae68;
-            --eq-accent-soft: rgb(223 188 122 / 14%);
-            --eq-accent-border: rgb(223 188 122 / 30%);
-            --eq-accent-text: #16140f;
-            --eq-ok-bg: #102a20;
-            --eq-ok-border: #065f46;
-            --eq-ok-text: #6ee7b7;
-            --eq-err-bg: #3b171b;
-            --eq-err-border: #7f1d1d;
-            --eq-err-text: #fecaca;
-            --eq-scroll-thumb: rgb(255 255 255 / 14%);
-            --eq-scroll-thumb-hover: rgb(255 255 255 / 28%);
+          .eqp-pagina *,
+          .eqp-pagina *::before,
+          .eqp-pagina *::after {
+            box-sizing: border-box;
           }
 
-          /* Scrollbar sutil: invisible en reposo, aparece solo al hover o desplazamiento */
+          .eqp-pagina :is(button, a):focus-visible,
+          .eqp-modal-fondo :is(button, a):focus-visible {
+            outline: 2px solid var(--eq-accent);
+            outline-offset: 2px;
+          }
+
+          /* Scrollbar sutil: invisible en reposo, aparece al hover o desplazamiento */
           .eqp-scroll-sutil::-webkit-scrollbar {
             width: 5px;
             height: 5px;
@@ -1760,58 +2060,20 @@ export default function PaginaEquipoYEmpresa() {
             }
           }
 
-          .eqp-alertas {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            flex-shrink: 0;
-          }
-
+          /* Banner de error del modal */
           .eqp-banner {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             gap: 8px;
-            padding: 8px 12px;
+            padding: 9px 12px;
             border: 1px solid;
             border-radius: 10px;
             font-size: 12.5px;
             font-weight: 600;
+            line-height: 1.4;
           }
+          .eqp-banner .eqp-svg { margin-top: 1px; }
           .eqp-banner-txt { flex: 1; min-width: 0; }
-          .eqp-banner-acciones {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            flex-shrink: 0;
-          }
-          .eqp-banner-btn {
-            padding: 4px 10px;
-            border-radius: 7px;
-            border: 1px solid currentColor;
-            background: transparent;
-            color: currentColor;
-            font-size: 11.5px;
-            font-weight: 700;
-            text-decoration: none;
-            cursor: pointer;
-          }
-          .eqp-banner-btn:hover { opacity: 0.85; }
-          .eqp-banner-x {
-            border: none;
-            background: transparent;
-            color: currentColor;
-            font-size: 17px;
-            line-height: 1;
-            cursor: pointer;
-            padding: 0 4px;
-            opacity: 0.75;
-          }
-          .eqp-banner-x:hover { opacity: 1; }
-          .eqp-banner-ok {
-            background: var(--eq-ok-bg);
-            border-color: var(--eq-ok-border);
-            color: var(--eq-ok-text);
-          }
           .eqp-banner-error {
             background: var(--eq-err-bg);
             border-color: var(--eq-err-border);
@@ -1819,11 +2081,18 @@ export default function PaginaEquipoYEmpresa() {
           }
 
           .eqp-svg { width: 16px; height: 16px; flex-shrink: 0; }
-          .eqp-svg-lg { width: 24px; height: 24px; flex-shrink: 0; opacity: 0.7; }
+          .eqp-svg-lg {
+            width: 26px;
+            height: 26px;
+            flex-shrink: 0;
+            color: var(--eq-accent);
+            opacity: 0.55;
+          }
 
+          /* ================= LAYOUT ================= */
           .eqp-grid {
             display: grid;
-            grid-template-columns: 262px minmax(0, 1fr);
+            grid-template-columns: 264px minmax(0, 1fr);
             gap: 12px;
             align-items: stretch;
           }
@@ -1838,13 +2107,14 @@ export default function PaginaEquipoYEmpresa() {
             border: 1px solid var(--eq-border);
             border-radius: 14px;
             background: var(--eq-bg);
+            box-shadow: var(--eq-sombra);
           }
 
-          .eqp-jerarquia { padding: 12px; }
+          .eqp-jerarquia { padding: 14px 12px 12px; }
 
           .eqp-panel-cab {
             flex-shrink: 0;
-            padding-bottom: 8px;
+            padding: 0 4px 10px;
             margin-bottom: 8px;
             border-bottom: 1px solid var(--eq-border);
           }
@@ -1853,20 +2123,24 @@ export default function PaginaEquipoYEmpresa() {
             margin: 0;
             font-size: 14.5px;
             font-weight: 800;
+            line-height: 1.3;
             letter-spacing: -0.01em;
+            color: var(--eq-accent);
           }
           .eqp-panel-cab small,
           .eqp-personal-cab small {
             display: block;
             margin-top: 2px;
             font-size: 11.5px;
+            line-height: 1.4;
             color: var(--eq-muted);
           }
 
+          /* ================= JERARQUÍA ================= */
           .eqp-roles-lista {
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 3px;
             flex: 1;
             min-height: 0;
             overflow-y: auto;
@@ -1879,10 +2153,11 @@ export default function PaginaEquipoYEmpresa() {
             justify-content: space-between;
             gap: 8px;
             width: 100%;
-            padding: 5.5px 10px;
+            min-height: 44px;
+            padding: 6px 10px;
             border: 1px solid transparent;
             border-radius: 9px;
-            background: var(--eq-bg-suave);
+            background: transparent;
             color: var(--eq-text);
             text-align: left;
             cursor: pointer;
@@ -1890,7 +2165,7 @@ export default function PaginaEquipoYEmpresa() {
             flex-shrink: 0;
           }
           .eqp-rol-item:hover {
-            background: var(--eq-bg-hover);
+            background: var(--eq-bg-suave);
             border-color: var(--eq-border);
           }
           .eqp-rol-txt { min-width: 0; }
@@ -1911,7 +2186,7 @@ export default function PaginaEquipoYEmpresa() {
           }
           .eqp-rol-item-activo,
           .eqp-rol-item-activo:hover {
-            border-color: var(--eq-accent);
+            border-color: var(--eq-accent-border);
             background: var(--eq-accent-soft);
           }
           .eqp-rol-item-activo strong { color: var(--eq-accent); }
@@ -1921,42 +2196,59 @@ export default function PaginaEquipoYEmpresa() {
             height: 20px;
             padding: 0 6px;
             border-radius: 999px;
-            background: var(--eq-bg);
+            background: var(--eq-bg-suave);
             border: 1px solid var(--eq-border);
             font-size: 11px;
             font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: var(--eq-muted);
             display: inline-flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
           }
+          .eqp-rol-item-activo .eqp-badge {
+            background: var(--eq-accent);
+            border-color: var(--eq-accent);
+            color: var(--eq-accent-text);
+          }
 
-          .eqp-personal { padding: 12px 14px; }
+          /* ================= PERSONAL ================= */
+          .eqp-personal {
+            container-type: inline-size;
+            container-name: eqp-personal;
+            padding: 14px 16px;
+          }
 
           .eqp-personal-cab {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
-            padding-bottom: 10px;
+            gap: 10px 16px;
+            padding-bottom: 12px;
             margin-bottom: 4px;
             border-bottom: 1px solid var(--eq-border);
             flex-shrink: 0;
           }
-          .eqp-personal-tit { min-width: 0; }
+          .eqp-personal-tit {
+            min-width: 0;
+            flex: 1 1 220px;
+          }
           .eqp-personal-controles {
             display: flex;
             align-items: center;
             gap: 8px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
           }
 
-          /* Buscador limpio sin modal desplegable */
           .eqp-buscador-wrap {
             position: relative;
             display: flex;
             align-items: center;
             width: 264px;
+            max-width: 100%;
           }
           .eqp-buscador-icono {
             position: absolute;
@@ -1969,16 +2261,20 @@ export default function PaginaEquipoYEmpresa() {
           .eqp-buscador {
             width: 100%;
             height: 36px;
-            padding: 0 28px 0 32px;
-            border: 1px solid var(--eq-border);
+            padding: 0 30px 0 32px;
+            border: 1px solid var(--eq-border-fuerte);
             border-radius: 9px;
-            background: var(--eq-bg-suave);
+            background: var(--eq-bg);
             color: var(--eq-text);
             font-size: 12.5px;
             outline: none;
-            transition: border-color 0.15s ease;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
           }
-          .eqp-buscador:focus { border-color: var(--eq-accent); }
+          .eqp-buscador::placeholder { color: var(--eq-muted); }
+          .eqp-buscador:focus {
+            border-color: var(--eq-accent);
+            box-shadow: 0 0 0 2px var(--eq-accent-soft);
+          }
           .eqp-buscador-limpiar {
             position: absolute;
             right: 6px;
@@ -1998,28 +2294,30 @@ export default function PaginaEquipoYEmpresa() {
           }
 
           .eqp-marca {
-            background: var(--eq-accent-soft);
-            color: var(--eq-accent);
+            background: rgba(29, 53, 107, 0.14);
+            color: inherit;
             border-radius: 3px;
             padding: 0 2px;
           }
 
+          /* ================= BOTONES ================= */
           .eqp-btn-primario,
           .eqp-btn-secundario {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
             height: 36px;
-            padding: 0 15px;
-            border-radius: 10px;
+            padding: 0 14px;
+            border-radius: 9px;
             font-size: 12.5px;
             font-weight: 700;
             cursor: pointer;
             border: 1px solid transparent;
             white-space: nowrap;
-            transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
-          }
-          .eqp-btn-con-ico {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
+            text-decoration: none;
+            transition: background 0.15s ease, border-color 0.15s ease,
+              opacity 0.15s ease, color 0.15s ease;
           }
           .eqp-btn-con-ico svg {
             width: 15px;
@@ -2027,29 +2325,54 @@ export default function PaginaEquipoYEmpresa() {
             flex-shrink: 0;
           }
           .eqp-btn-primario {
-            background: var(--eq-accent);
+            background: linear-gradient(135deg, #1b244a 0%, #131a38 100%);
             color: var(--eq-accent-text);
+            box-shadow: 0 2px 6px rgba(19, 26, 56, 0.2);
           }
-          .eqp-btn-primario:hover:not(:disabled) {
-            background: var(--eq-accent-hover);
-          }
+          .eqp-btn-primario:hover:not(:disabled) { opacity: 0.92; }
           .eqp-btn-primario:disabled {
-            opacity: 0.65;
+            opacity: 0.6;
             cursor: not-allowed;
           }
           .eqp-btn-secundario {
-            background: transparent;
+            background: var(--eq-bg);
             border-color: var(--eq-border-fuerte);
             color: var(--eq-text);
           }
-          .eqp-enlace-btn {
+          .eqp-btn-secundario:hover {
+            background: var(--eq-bg-suave);
+            border-color: var(--eq-accent-border);
+          }
+          .eqp-enlace-btn { text-decoration: none; }
+
+          .eqp-bd-contador {
             display: inline-flex;
             align-items: center;
-            text-decoration: none;
-          }
-          .eqp-btn-secundario:hover {
+            height: 18px;
+            padding: 0 6px;
+            border-radius: 999px;
             background: var(--eq-bg-hover);
+            color: var(--eq-muted);
+            font-size: 10.5px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
           }
+          .eqp-btn-bd-alerta {
+            background: var(--eq-warn-bg);
+            border-color: var(--eq-warn-border);
+            color: var(--eq-warn-text);
+          }
+          .eqp-btn-bd-alerta:hover {
+            background: #fef3c7;
+            border-color: #fcd34d;
+          }
+          .eqp-btn-bd-alerta .eqp-bd-contador {
+            background: rgba(146, 64, 14, 0.12);
+            color: var(--eq-warn-text);
+          }
+
+          /* ================= ESTADOS ================= */
+          .eqp-cargando { padding: 12px 0 0; }
 
           .eqp-estado {
             flex: 0 0 auto;
@@ -2058,15 +2381,20 @@ export default function PaginaEquipoYEmpresa() {
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 8px;
+            gap: 10px;
             padding: 24px 16px;
             text-align: center;
             font-size: 13px;
+            line-height: 1.55;
             color: var(--eq-muted);
           }
-          .eqp-estado p { margin: 0; max-width: 380px; }
+          .eqp-estado p {
+            margin: 0;
+            max-width: 40ch;
+            text-wrap: pretty;
+          }
 
-          /* Tabla de personal: caja fija de 6 filas con desplazamiento interno */
+          /* ================= TABLA ================= */
           .eqp-tabla-scroll {
             flex: 0 0 auto;
             height: var(--eq-max-tabla);
@@ -2082,11 +2410,11 @@ export default function PaginaEquipoYEmpresa() {
           }
           .eqp-tabla th,
           .eqp-tabla td {
-            padding: 6px 8px;
+            padding: 8px 10px;
             border-bottom: 1px solid var(--eq-border);
             text-align: left;
             font-size: 12.5px;
-            line-height: 1.25;
+            line-height: 1.3;
             vertical-align: middle;
           }
           .eqp-tabla th {
@@ -2094,41 +2422,83 @@ export default function PaginaEquipoYEmpresa() {
             top: 0;
             z-index: 2;
             height: var(--eq-alto-cabecera);
-            padding: 0 8px;
+            padding: 0 10px;
             background: var(--eq-bg);
             font-size: 10.5px;
             font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.04em;
+            letter-spacing: 0.05em;
             color: var(--eq-muted);
+            white-space: nowrap;
           }
-          .eqp-tabla tbody td {
-            height: var(--eq-alto-fila);
-          }
+          .eqp-tabla tbody td { height: var(--eq-alto-fila); }
           .eqp-tabla tbody tr { transition: background 0.12s ease; }
           .eqp-tabla tbody tr:hover { background: var(--eq-bg-suave); }
+          .eqp-tabla tbody tr:last-child td { border-bottom: 0; }
           .eqp-der { text-align: right !important; }
-          .eqp-rol-celda { font-weight: 700; font-size: 12px; }
 
-          .eqp-persona strong { display: block; font-weight: 700; }
-          .eqp-persona small { color: var(--eq-muted); font-size: 11px; }
+          .eqp-rol-celda {
+            font-weight: 700;
+            font-size: 12px;
+            color: var(--eq-accent);
+            white-space: nowrap;
+          }
+
+          .eqp-persona {
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+            min-width: 0;
+          }
+          .eqp-persona strong {
+            font-weight: 700;
+            color: var(--eq-text);
+          }
+          .eqp-persona small {
+            color: var(--eq-muted);
+            font-size: 11px;
+            overflow-wrap: anywhere;
+          }
 
           .eqp-usuario-chip {
+            display: inline-block;
+            max-width: 100%;
             font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
             font-size: 11.5px;
-            padding: 3px 7px;
+            padding: 2px 7px;
             border-radius: 6px;
             background: var(--eq-bg-suave);
             border: 1px solid var(--eq-border);
+            color: var(--eq-text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            vertical-align: middle;
           }
 
+          .eqp-estado-celda {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 4px;
+          }
           .eqp-estado-pill {
-            display: inline-block;
-            padding: 2px 9px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 2px 9px 2px 8px;
             border-radius: 999px;
             font-size: 11px;
             font-weight: 700;
             border: 1px solid;
+            white-space: nowrap;
+          }
+          .eqp-estado-pill::before {
+            content: "";
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
           }
           .eqp-activo {
             background: var(--eq-ok-bg);
@@ -2141,60 +2511,256 @@ export default function PaginaEquipoYEmpresa() {
             color: var(--eq-err-text);
           }
 
-          .eqp-acciones-fila {
-            display: inline-flex;
-            gap: 5px;
+          .eqp-invitacion-fila {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
           }
-          .eqp-btn-fila {
-            padding: 4px 9px;
+          .eqp-inv {
+            padding: 1px 6px;
             border: 1px solid var(--eq-border);
-            border-radius: 7px;
+            border-radius: 5px;
+            background: var(--eq-bg-suave);
+            color: var(--eq-muted);
+            font-size: 10.5px;
+            font-weight: 600;
+            white-space: nowrap;
+          }
+          .eqp-inv[data-tono="ok"] {
+            background: var(--eq-ok-bg);
+            border-color: var(--eq-ok-border);
+            color: var(--eq-ok-text);
+          }
+          .eqp-inv[data-tono="envio"] {
+            background: var(--eq-warn-bg);
+            border-color: var(--eq-warn-border);
+            color: var(--eq-warn-text);
+          }
+          .eqp-inv[data-tono="error"] {
+            background: var(--eq-err-bg);
+            border-color: var(--eq-err-border);
+            color: var(--eq-err-text);
+          }
+          .eqp-inv-reenviar {
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: var(--eq-accent);
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+          }
+          .eqp-inv-reenviar:hover:not(:disabled) { text-decoration: underline; }
+          .eqp-inv-reenviar:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+          }
+
+          /* ================= ACCIONES: KEBAB + MENÚ ================= */
+          .eqp-td-acciones {
+            width: 1%;
+            white-space: nowrap;
+          }
+          .eqp-kebab {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--eq-muted);
+            cursor: pointer;
+            transition: background 0.12s ease, color 0.12s ease,
+              border-color 0.12s ease;
+          }
+          .eqp-kebab svg {
+            width: 18px;
+            height: 18px;
+          }
+          .eqp-kebab:hover {
+            background: var(--eq-bg-hover);
+            color: var(--eq-text);
+          }
+          .eqp-kebab-abierto,
+          .eqp-kebab-abierto:hover {
+            background: var(--eq-accent-soft);
+            border-color: var(--eq-accent-border);
+            color: var(--eq-accent);
+          }
+          .eqp-kebab-spinner {
+            width: 14px;
+            height: 14px;
+            border: 2px solid var(--eq-border-fuerte);
+            border-top-color: var(--eq-accent);
+            border-radius: 50%;
+            animation: eqp-girar 0.7s linear infinite;
+          }
+          @keyframes eqp-girar {
+            to { transform: rotate(360deg); }
+          }
+
+          .eqp-menu {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 80;
+            width: 236px;
+            max-width: calc(100vw - 16px);
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+            padding: 6px;
+            border: 1px solid var(--eq-border);
+            border-radius: 12px;
             background: var(--eq-bg);
             color: var(--eq-text);
-            font-size: 11.5px;
+            color-scheme: light;
+            word-break: normal;
+            box-shadow: 0 14px 34px rgba(15, 23, 42, 0.14),
+              0 2px 6px rgba(15, 23, 42, 0.06);
+            animation: eqp-menu-in 0.12s ease-out;
+          }
+          .eqp-menu *,
+          .eqp-menu *::before,
+          .eqp-menu *::after {
+            box-sizing: border-box;
+          }
+          .eqp-menu:not([data-listo]) { visibility: hidden; }
+          @keyframes eqp-menu-in {
+            from { opacity: 0; transform: translateY(-3px) scale(0.98); }
+            to { opacity: 1; transform: none; }
+          }
+          .eqp-menu-cab {
+            min-width: 0;
+            padding: 6px 8px 9px;
+            margin-bottom: 4px;
+            border-bottom: 1px solid var(--eq-border);
+          }
+          .eqp-menu-cab strong,
+          .eqp-menu-cab small {
+            display: block;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+          .eqp-menu-cab strong {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--eq-accent);
+          }
+          .eqp-menu-cab small {
+            margin-top: 1px;
+            font-size: 11px;
+            color: var(--eq-muted);
+          }
+          .eqp-menu-item {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            width: 100%;
+            height: 34px;
+            padding: 0 9px;
+            border: 0;
+            border-radius: 7px;
+            background: transparent;
+            color: var(--eq-text);
+            font: inherit;
+            font-size: 12.5px;
             font-weight: 600;
+            text-align: left;
             cursor: pointer;
-            transition: background 0.12s ease, border-color 0.12s ease;
+            transition: background 0.1s ease;
           }
-          .eqp-btn-fila:hover {
+          .eqp-menu-item svg {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+            color: var(--eq-muted);
+          }
+          .eqp-menu-item:hover:not(:disabled),
+          .eqp-menu-item:focus-visible {
             background: var(--eq-bg-hover);
-            border-color: var(--eq-border-fuerte);
+            outline: none;
           }
-          .eqp-btn-baja { color: var(--eq-err-text); }
-          .eqp-btn-alta { color: var(--eq-ok-text); }
+          .eqp-menu-item:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+          }
+          .eqp-menu-item[data-tono="peligro"],
+          .eqp-menu-item[data-tono="peligro"] svg {
+            color: var(--eq-err-text);
+          }
+          .eqp-menu-item[data-tono="peligro"]:hover:not(:disabled),
+          .eqp-menu-item[data-tono="peligro"]:focus-visible {
+            background: var(--eq-err-bg);
+          }
+          .eqp-menu-item[data-tono="exito"],
+          .eqp-menu-item[data-tono="exito"] svg {
+            color: var(--eq-ok-text);
+          }
+          .eqp-menu-item[data-tono="exito"]:hover:not(:disabled),
+          .eqp-menu-item[data-tono="exito"]:focus-visible {
+            background: var(--eq-ok-bg);
+          }
+          .eqp-menu-sep {
+            height: 1px;
+            margin: 4px 2px;
+            background: var(--eq-border);
+          }
 
-          /* ================= MODALES (ESTILO PDF) ================= */
+          /* ================= MODALES ================= */
           .eqp-modal-fondo {
             position: fixed;
             inset: 0;
             z-index: 90;
-            background: rgb(7 8 13 / 74%);
+            background: rgb(7 8 13 / 62%);
             backdrop-filter: blur(4px);
             display: flex;
             align-items: center;
             justify-content: center;
             padding: 16px;
+            animation: eqp-fondo-in 0.16s ease-out;
           }
           .eqp-modal {
             width: 100%;
-            max-width: 516px;
-            max-height: min(90dvh, 660px);
+            max-width: 520px;
+            max-height: min(calc(100dvh - 32px), 680px);
             background: var(--eq-modal-bg);
-            border: 1px solid var(--eq-border-fuerte);
-            border-radius: 18px;
-            box-shadow: 0 26px 60px rgb(0 0 0 / 48%);
+            border: 1px solid var(--eq-border);
+            border-radius: 16px;
+            box-shadow: 0 24px 56px rgb(0 0 0 / 32%);
             display: flex;
             flex-direction: column;
             overflow: hidden;
+            color: var(--eq-text);
+            animation: eqp-modal-in 0.18s ease-out;
+          }
+          .eqp-modal *,
+          .eqp-modal *::before,
+          .eqp-modal *::after {
+            box-sizing: border-box;
           }
           .eqp-modal-corto { max-width: 430px; }
+
+          @keyframes eqp-fondo-in {
+            from { opacity: 0; }
+            to { opacity: 1; }
+          }
+          @keyframes eqp-modal-in {
+            from { opacity: 0; transform: translateY(6px) scale(0.985); }
+            to { opacity: 1; transform: none; }
+          }
 
           .eqp-modal-cab {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            padding: 18px 22px 16px;
+            padding: 16px 20px 14px;
             border-bottom: 1px solid var(--eq-border);
             flex-shrink: 0;
           }
@@ -2205,9 +2771,9 @@ export default function PaginaEquipoYEmpresa() {
             min-width: 0;
           }
           .eqp-modal-icono {
-            width: 38px;
-            height: 38px;
-            border-radius: 11px;
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
             background: var(--eq-accent-soft);
             border: 1px solid var(--eq-accent-border);
             color: var(--eq-accent);
@@ -2217,15 +2783,19 @@ export default function PaginaEquipoYEmpresa() {
             flex-shrink: 0;
           }
           .eqp-modal-icono svg {
-            width: 19px;
-            height: 19px;
+            width: 18px;
+            height: 18px;
           }
           .eqp-modal-titulos { min-width: 0; }
           .eqp-modal-cab h3 {
             margin: 0;
-            font-size: 16px;
+            font-size: 15.5px;
             font-weight: 800;
             letter-spacing: -0.01em;
+            color: var(--eq-accent);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
           }
           .eqp-modal-cab small {
             display: block;
@@ -2244,7 +2814,8 @@ export default function PaginaEquipoYEmpresa() {
             line-height: 1;
             cursor: pointer;
             flex-shrink: 0;
-            transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+            transition: color 0.15s ease, border-color 0.15s ease,
+              background 0.15s ease;
           }
           .eqp-modal-x:hover {
             color: var(--eq-text);
@@ -2260,16 +2831,14 @@ export default function PaginaEquipoYEmpresa() {
             overflow: hidden;
           }
           .eqp-modal-cuerpo {
-            padding: 18px 22px;
+            padding: 18px 20px;
             overflow-y: auto;
+            overscroll-behavior: contain;
             flex: 1;
             min-height: 0;
             display: flex;
             flex-direction: column;
             gap: 14px;
-          }
-          .eqp-modal-cuerpo-sin-scroll {
-            overflow-y: hidden;
           }
 
           .eqp-form-grid {
@@ -2292,7 +2861,7 @@ export default function PaginaEquipoYEmpresa() {
           }
           .eqp-req {
             font-style: normal;
-            color: var(--eq-accent);
+            color: var(--eq-err-text);
             font-weight: 700;
           }
           .eqp-opc {
@@ -2310,7 +2879,7 @@ export default function PaginaEquipoYEmpresa() {
             width: 100%;
             height: 40px;
             padding: 0 12px;
-            border: 1px solid var(--eq-border);
+            border: 1px solid var(--eq-border-fuerte);
             border-radius: 10px;
             background: var(--eq-input-bg);
             color: var(--eq-text);
@@ -2320,12 +2889,12 @@ export default function PaginaEquipoYEmpresa() {
           }
           .eqp-input-box input::placeholder {
             color: var(--eq-muted);
-            opacity: 0.7;
+            opacity: 0.75;
           }
           .eqp-input-box input:focus,
           .eqp-input-box select:focus {
             border-color: var(--eq-accent);
-            box-shadow: 0 0 0 2px var(--eq-accent-soft);
+            box-shadow: 0 0 0 3px var(--eq-accent-soft);
           }
 
           .eqp-con-ico input,
@@ -2336,10 +2905,9 @@ export default function PaginaEquipoYEmpresa() {
             appearance: none;
             padding-right: 34px;
             cursor: pointer;
+            text-overflow: ellipsis;
           }
-          .eqp-con-accion input {
-            padding-right: 36px;
-          }
+          .eqp-con-accion input { padding-right: 38px; }
 
           .eqp-input-ico {
             position: absolute;
@@ -2379,10 +2947,7 @@ export default function PaginaEquipoYEmpresa() {
             justify-content: center;
             cursor: pointer;
           }
-          .eqp-ojo-btn svg {
-            width: 16px;
-            height: 16px;
-          }
+          .eqp-ojo-btn svg { width: 16px; height: 16px; }
           .eqp-ojo-btn:hover {
             color: var(--eq-text);
             background: var(--eq-bg-hover);
@@ -2391,10 +2956,10 @@ export default function PaginaEquipoYEmpresa() {
           .eqp-bloque {
             display: flex;
             flex-direction: column;
-            gap: 11px;
-            padding: 13px 14px;
+            gap: 12px;
+            padding: 14px;
             border: 1px solid var(--eq-border);
-            border-radius: 13px;
+            border-radius: 12px;
             background: var(--eq-modal-card);
           }
           .eqp-bloque-cab {
@@ -2428,32 +2993,25 @@ export default function PaginaEquipoYEmpresa() {
             font-size: 11.5px;
             font-weight: 700;
             cursor: pointer;
-            padding: 2px 4px;
+            padding: 3px 6px;
             border-radius: 6px;
           }
-          .eqp-link-btn svg {
-            width: 13px;
-            height: 13px;
-          }
-          .eqp-link-btn:hover {
-            background: var(--eq-accent-soft);
-          }
+          .eqp-link-btn svg { width: 13px; height: 13px; }
+          .eqp-link-btn:hover { background: var(--eq-accent-soft); }
 
-          /* Tarjeta de invitación por correo con switch (como en el PDF) */
+          /* Tarjeta de invitación por correo con switch */
           .eqp-invitar-card {
             display: flex;
             align-items: center;
             gap: 12px;
             padding: 11px 12px;
             border-radius: 11px;
-            border: 1px dashed var(--eq-border-fuerte);
+            border: 1px solid var(--eq-border);
             background: var(--eq-input-bg);
             cursor: pointer;
             transition: border-color 0.15s ease, background 0.15s ease;
           }
-          .eqp-invitar-card:hover {
-            border-color: var(--eq-accent-border);
-          }
+          .eqp-invitar-card:hover { border-color: var(--eq-accent-border); }
           .eqp-invitar-activo {
             border-color: var(--eq-accent);
             background: var(--eq-accent-soft);
@@ -2470,14 +3028,8 @@ export default function PaginaEquipoYEmpresa() {
             justify-content: center;
             flex-shrink: 0;
           }
-          .eqp-invitar-ico svg {
-            width: 16px;
-            height: 16px;
-          }
-          .eqp-invitar-txt {
-            flex: 1;
-            min-width: 0;
-          }
+          .eqp-invitar-ico svg { width: 16px; height: 16px; }
+          .eqp-invitar-txt { flex: 1; min-width: 0; }
           .eqp-invitar-txt strong {
             display: block;
             font-size: 12.5px;
@@ -2487,7 +3039,7 @@ export default function PaginaEquipoYEmpresa() {
             display: block;
             margin-top: 2px;
             font-size: 11px;
-            line-height: 1.35;
+            line-height: 1.4;
             color: var(--eq-muted);
           }
 
@@ -2497,7 +3049,7 @@ export default function PaginaEquipoYEmpresa() {
             height: 22px;
             border-radius: 999px;
             border: 1px solid var(--eq-border-fuerte);
-            background: var(--eq-bg-suave);
+            background: var(--eq-bg-hover);
             padding: 0;
             cursor: pointer;
             flex-shrink: 0;
@@ -2510,24 +3062,22 @@ export default function PaginaEquipoYEmpresa() {
             width: 16px;
             height: 16px;
             border-radius: 999px;
-            background: var(--eq-muted);
-            transition: transform 0.18s ease, background 0.18s ease;
+            background: #ffffff;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+            transition: transform 0.18s ease;
           }
           .eqp-switch-on {
             background: var(--eq-accent);
             border-color: var(--eq-accent);
           }
-          .eqp-switch-on .eqp-switch-bola {
-            transform: translateX(18px);
-            background: var(--eq-accent-text);
-          }
+          .eqp-switch-on .eqp-switch-bola { transform: translateX(18px); }
 
           .eqp-modal-pie {
             display: flex;
             justify-content: flex-end;
             align-items: center;
             gap: 10px;
-            padding: 14px 22px;
+            padding: 14px 20px;
             border-top: 1px solid var(--eq-border);
             background: var(--eq-modal-bg);
             flex-shrink: 0;
@@ -2538,41 +3088,139 @@ export default function PaginaEquipoYEmpresa() {
             padding: 0 16px;
           }
 
-          @media (max-width: 900px) {
-            .eqp-grid {
-              grid-template-columns: 1fr;
-              grid-template-rows: auto minmax(0, 1fr);
+          /* ================= TABLA → TARJETAS (contenedor angosto) ================= */
+          @container eqp-personal (max-width: 720px) {
+            .eqp-personal-controles {
+              width: 100%;
+              justify-content: stretch;
             }
-            .eqp-jerarquia {
+            .eqp-buscador-wrap {
+              flex: 1 1 100%;
+              width: auto;
+            }
+            .eqp-btn-bd,
+            .eqp-btn-designar {
+              flex: 1 1 0;
+            }
+
+            .eqp-tabla-scroll {
               height: auto;
-              padding: 10px 12px;
+              max-height: min(68dvh, 640px);
+              overflow-x: hidden;
+              padding-top: 8px;
             }
+            .eqp-tabla { min-width: 0; }
+            .eqp-tabla thead {
+              position: absolute;
+              width: 1px;
+              height: 1px;
+              overflow: hidden;
+              clip-path: inset(50%);
+            }
+            .eqp-tabla tbody { display: flex; flex-direction: column; gap: 8px; }
+            .eqp-tabla tbody tr {
+              display: grid;
+              grid-template-columns: minmax(0, 1fr) auto auto;
+              grid-template-areas:
+                "rol estado acciones"
+                "persona persona persona"
+                "usuario usuario usuario";
+              gap: 8px 10px;
+              padding: 12px;
+              border: 1px solid var(--eq-border);
+              border-radius: 12px;
+              background: var(--eq-bg);
+            }
+            .eqp-tabla tbody tr:hover { background: var(--eq-bg); }
+            .eqp-tabla tbody td {
+              display: block;
+              height: auto;
+              padding: 0;
+              border: 0;
+              min-width: 0;
+            }
+            .eqp-td-rol { grid-area: rol; align-self: center; }
+            .eqp-td-estado { grid-area: estado; }
+            .eqp-td-persona { grid-area: persona; }
+            .eqp-td-usuario { grid-area: usuario; }
+            .eqp-td-acciones {
+              grid-area: acciones;
+              align-self: start;
+              width: auto;
+              margin: -4px -4px 0 0;
+            }
+            .eqp-rol-celda { white-space: normal; }
+            .eqp-estado-celda { align-items: flex-end; }
+            .eqp-invitacion-fila { justify-content: flex-end; }
+            .eqp-estado {
+              height: auto;
+              min-height: 220px;
+            }
+          }
+
+          /* ================= RESPONSIVO DE PÁGINA ================= */
+          @media (max-width: 900px) {
+            .eqp-grid { grid-template-columns: minmax(0, 1fr); }
+            .eqp-jerarquia { padding: 8px; }
             .eqp-panel-cab { display: none; }
             .eqp-roles-lista {
               flex-direction: row;
+              gap: 6px;
               overflow-x: auto;
               overflow-y: hidden;
-              padding-bottom: 2px;
+              padding: 0;
+              scroll-snap-type: x proximity;
+              scrollbar-width: none;
             }
+            .eqp-roles-lista::-webkit-scrollbar { display: none; }
             .eqp-rol-item {
               width: auto;
-              padding: 6px 10px;
+              min-height: 36px;
+              padding: 0 6px 0 12px;
+              border-color: var(--eq-border);
+              border-radius: 999px;
+              scroll-snap-align: start;
             }
             .eqp-rol-item small { display: none; }
           }
 
           @media (max-width: 639px) {
-            .eqp-form-grid { grid-template-columns: 1fr; }
+            .eqp-personal { padding: 12px; }
+
+            .eqp-modal-fondo {
+              padding: 10px;
+              align-items: flex-end;
+            }
+            .eqp-modal {
+              max-width: none;
+              max-height: calc(100dvh - 20px);
+              border-radius: 16px;
+            }
+            .eqp-modal-cab { padding: 14px 16px 12px; }
+            .eqp-modal-cuerpo { padding: 14px 16px; }
+            .eqp-modal-pie {
+              padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+            }
+            .eqp-modal-pie .eqp-btn-primario,
+            .eqp-modal-pie .eqp-btn-secundario {
+              flex: 1 1 0;
+              height: 42px;
+            }
+            .eqp-form-grid { grid-template-columns: minmax(0, 1fr); }
             .eqp-span-2 { grid-column: span 1; }
-            .eqp-personal-controles {
-              width: 100%;
-              flex-wrap: wrap;
+            .eqp-input-box input,
+            .eqp-input-box select {
+              height: 42px;
+              font-size: 16px; /* evita el zoom automático de iOS */
             }
-            .eqp-buscador-wrap {
-              flex: 1;
-              width: auto;
-              min-width: 180px;
-            }
+          }
+
+          @media (prefers-reduced-motion: reduce) {
+            .eqp-modal-fondo,
+            .eqp-modal,
+            .eqp-menu { animation: none; }
+            .eqp-switch-bola,
+            .eqp-switch { transition: none; }
           }
         `}</style>
       </section>

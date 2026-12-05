@@ -72,15 +72,15 @@ export function GuardiaPortadaPublica({
   if (estaListo && sesion && esOperativo && (cargandoEvento || eventoIniciado)) {
     return (
       <div
-        className="min-h-screen flex items-center justify-center bg-[#0c161c] text-zinc-100 px-6"
+        className="min-h-screen flex items-center justify-center bg-[#eef2f9] text-slate-900 px-6"
         role="status"
         aria-live="polite"
       >
-        <div className="max-w-sm w-full rounded-2xl border border-zinc-800 bg-zinc-900/90 p-6 text-center space-y-2 shadow-2xl">
-          <p className="text-sm font-bold text-amber-400 uppercase tracking-wider">
+        <div className="max-w-sm w-full rounded-2xl border border-slate-200 bg-white p-6 text-center space-y-2 shadow-sm">
+          <p className="text-sm font-bold text-[#1b5a87] uppercase tracking-wider">
             Evento en curso
           </p>
-          <p className="text-sm text-zinc-200">
+          <p className="text-sm text-slate-700">
             Regresando a tu puesto de trabajo ({sesion.rolEtiqueta})...
           </p>
         </div>

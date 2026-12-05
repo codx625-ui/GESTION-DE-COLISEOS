@@ -1,0 +1,15 @@
+{$DOMINIO_SISTEMA:localhost} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy apigallera:5269
+	}
+
+	handle /health/* {
+		reverse_proxy apigallera:5269
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

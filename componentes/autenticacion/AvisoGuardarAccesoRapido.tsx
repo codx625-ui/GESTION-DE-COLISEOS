@@ -5,7 +5,14 @@ import { usePathname } from "next/navigation";
 import { useAutenticacion } from "@/contexto/AutenticacionContexto";
 import { IconoEscudo } from "@/componentes/comunes/Iconos";
 
-const RUTAS_OCULTAS = ["/", "/login", "/registro", "/sso-callback", "/tv"];
+const RUTAS_OCULTAS = [
+  "/",
+  "/login",
+  "/registro",
+  "/sso-callback",
+  "/pantalla-tv",
+  "/usuario-comun",
+];
 
 /**
  * Pregunta al usuario, tras iniciar sesión en un dispositivo nuevo,
@@ -45,31 +52,31 @@ export function AvisoGuardarAccesoRapido() {
     <aside
       role="dialog"
       aria-label="Guardar acceso rápido en este dispositivo"
-      className="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-50 rounded-2xl border border-amber-500/40 bg-zinc-950/95 text-zinc-100 p-4 shadow-2xl backdrop-blur-md"
+      className="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-50 rounded-2xl border border-slate-200 bg-white text-slate-900 p-4 shadow-xl"
     >
       <div className="flex items-start gap-3">
-        <div className="w-10 h-10 shrink-0 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+        <div className="w-10 h-10 shrink-0 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-[#1b5a87]">
           <IconoEscudo className="w-5 h-5" />
         </div>
         <div className="flex-1 min-w-0 space-y-1.5">
-          <p className="text-sm font-bold text-white leading-snug">
+          <p className="text-sm font-bold text-[#0c161c] leading-snug">
             ¿Guardar acceso rápido en este dispositivo?
           </p>
-          <p className="text-xs text-zinc-300 leading-relaxed">
+          <p className="text-xs text-slate-600 leading-relaxed">
             La próxima vez que entres con{" "}
-            <strong className="text-amber-300">@{sesion.nombreUsuario}</strong> (
+            <strong className="text-[#1b5a87]">@{sesion.nombreUsuario}</strong> (
             {sesion.rolEtiqueta}), podrás iniciar sesión con un solo clic sin volver
             a escribir tus credenciales.
           </p>
           {errorGuardado && (
-            <p className="text-xs text-red-400 font-medium">{errorGuardado}</p>
+            <p className="text-xs text-rose-700 font-medium">{errorGuardado}</p>
           )}
           <div className="flex flex-wrap items-center gap-2 pt-2">
             <button
               type="button"
               onClick={() => void manejarAceptar()}
               disabled={guardandoAccesoRapido}
-              className="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-zinc-950 text-xs font-extrabold uppercase tracking-wide transition cursor-pointer"
+              className="px-3.5 py-2 rounded-lg bg-[#0c161c] hover:bg-[#172a36] disabled:opacity-60 text-white text-xs font-semibold transition cursor-pointer"
             >
               {guardandoAccesoRapido ? "Guardando..." : "Sí, guardar acceso"}
             </button>
@@ -77,7 +84,7 @@ export function AvisoGuardarAccesoRapido() {
               type="button"
               onClick={rechazarGuardarAccesoRapido}
               disabled={guardandoAccesoRapido}
-              className="px-3.5 py-2 rounded-lg border border-zinc-700 hover:border-zinc-500 text-zinc-300 hover:text-white text-xs font-semibold transition cursor-pointer"
+              className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer"
             >
               Ahora no
             </button>

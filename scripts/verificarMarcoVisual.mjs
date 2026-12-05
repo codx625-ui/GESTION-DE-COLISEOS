@@ -8,7 +8,7 @@ const puertoDepuracion = 9237;
 const perfiles = [
   { ruta: "/configuracion", usuario: "admin", clave: "admin123", nombre: "configuracion" },
   { ruta: "/apuestas", usuario: "apuestas", clave: "apuestas123", nombre: "apuestas" },
-  { ruta: "/ruedo", usuario: "juez", clave: "juez123", nombre: "ruedo" },
+  { ruta: "/juez-de-ruedo", usuario: "juez", clave: "juez123", nombre: "ruedo" },
 ];
 const anchos = [360, 768, 1024, 1366, 1920];
 const alturas = { 360: 800, 768: 1024, 1024: 900, 1366: 900, 1920: 1080 };

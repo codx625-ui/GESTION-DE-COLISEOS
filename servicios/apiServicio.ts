@@ -13,6 +13,8 @@ import {
   EstadoCajaTesoreriaResumen,
   EstadoEvento,
   EstadoGobiernoEmpresa,
+  EstadoUsuarioComun,
+  ConfiguracionContactoPlataforma,
   EventoGallera,
   GalloCombate,
   HistorialTesoreriaPaginado,
@@ -23,6 +25,9 @@ import {
   PeticionActualizarEmpresa,
   PeticionActualizarMiPerfil,
   PeticionActualizarUsuario,
+  PeticionActualizarSolicitudDuenio,
+  PeticionActualizarContactoPlataforma,
+  PeticionAsignarDuenioPlataforma,
   PeticionBlindarEvento,
   PeticionCambiarMiClave,
   PeticionCongelarPuesto,
@@ -81,12 +86,15 @@ import {
   ResumenPersonasPlataforma,
   ListadoPersonasPlataformaPaginado,
   PersonaRegistradaPlataforma,
+  DuenioResumenPlataforma,
   PeticionActualizarPersonaPlataforma,
   PeticionSuspenderPersonaPlataforma,
   PeticionCambiarEstadoActivoPersona,
   PeticionRestablecerClavePersonaPlataforma,
+  PeticionRechazarSolicitudDuenio,
   HistorialBitacoraPlataformaPaginado,
   ListadoDueniosPlataforma,
+  ListadoUsuariosComunesPlataforma,
   ResumenPortadaPublica,
   PreviaDepuracionEmpresa,
   ActaDepuracionDatos,
@@ -126,6 +134,7 @@ export class ErrorApi extends Error {
   readonly cuentaSuspendida?: boolean;
   readonly motivoSuspension?: string;
   readonly whatsappSoporte?: string;
+  readonly correoSoporte?: string;
   readonly sesionActivaEnOtroDispositivo?: boolean;
   readonly etiquetaDispositivo?: string;
   readonly accesoRapidoInvalido?: boolean;
@@ -140,6 +149,7 @@ export class ErrorApi extends Error {
       cuentaSuspendida?: boolean;
       motivoSuspension?: string;
       whatsappSoporte?: string;
+      correoSoporte?: string;
       sesionActivaEnOtroDispositivo?: boolean;
       etiquetaDispositivo?: string;
       accesoRapidoInvalido?: boolean;
@@ -154,6 +164,7 @@ export class ErrorApi extends Error {
     this.cuentaSuspendida = extra?.cuentaSuspendida;
     this.motivoSuspension = extra?.motivoSuspension;
     this.whatsappSoporte = extra?.whatsappSoporte;
+    this.correoSoporte = extra?.correoSoporte;
     this.sesionActivaEnOtroDispositivo = extra?.sesionActivaEnOtroDispositivo;
     this.etiquetaDispositivo = extra?.etiquetaDispositivo;
     this.accesoRapidoInvalido = extra?.accesoRapidoInvalido;
@@ -328,6 +339,7 @@ async function peticion<T>(ruta: string, opciones?: RequestInit): Promise<T> {
     let cuentaSuspendida = false;
     let motivoSuspension: string | undefined;
     let whatsappSoporte: string | undefined;
+    let correoSoporte: string | undefined;
     let sesionActivaEnOtroDispositivo = false;
     let etiquetaDispositivo: string | undefined;
     let accesoRapidoInvalido = false;
@@ -367,6 +379,7 @@ async function peticion<T>(ruta: string, opciones?: RequestInit): Promise<T> {
           cuentaSuspendida?: unknown;
           motivo?: unknown;
           whatsappSoporte?: unknown;
+          correoSoporte?: unknown;
           sesionActivaEnOtroDispositivo?: unknown;
           etiquetaDispositivo?: unknown;
           accesoRapidoInvalido?: unknown;
@@ -402,6 +415,12 @@ async function peticion<T>(ruta: string, opciones?: RequestInit): Promise<T> {
             datosError.whatsappSoporte.trim()
           ) {
             whatsappSoporte = datosError.whatsappSoporte.trim();
+          }
+          if (
+            typeof datosError.correoSoporte === "string" &&
+            datosError.correoSoporte.trim()
+          ) {
+            correoSoporte = datosError.correoSoporte.trim();
           }
         }
         if (datosError.sesionActivaEnOtroDispositivo === true) {
@@ -439,6 +458,7 @@ async function peticion<T>(ruta: string, opciones?: RequestInit): Promise<T> {
       cuentaSuspendida,
       motivoSuspension,
       whatsappSoporte,
+      correoSoporte,
       sesionActivaEnOtroDispositivo,
       etiquetaDispositivo,
       accesoRapidoInvalido,
@@ -465,6 +485,13 @@ export const apiGallera = {
   cerrarSesionServidor: () =>
     peticion<{ mensaje: string }>("/autenticacion/cerrar-sesion", {
       method: "POST",
+    }),
+  obtenerEstadoUsuarioComun: () =>
+    peticion<EstadoUsuarioComun>("/autenticacion/mi-estado-plataforma"),
+  actualizarSolicitudDuenio: (datos: PeticionActualizarSolicitudDuenio) =>
+    peticion<EstadoUsuarioComun>("/autenticacion/mi-solicitud-duenio", {
+      method: "PUT",
+      body: JSON.stringify(datos),
     }),
   registrarAccesoRapido: (datos: {
     dispositivoId: string;
@@ -859,12 +886,12 @@ export const apiGallera = {
   obtenerGallos: (
     eventoId?: number,
     galponId?: number,
-    opciones?: { incluirFotos?: boolean }
+    opciones?: { respuestaLigera?: boolean }
   ) => {
     const params = new URLSearchParams();
     if (eventoId) params.append("eventoId", eventoId.toString());
     if (galponId) params.append("galponId", galponId.toString());
-    if (opciones?.incluirFotos === false) params.append("incluirFotos", "false");
+    if (opciones?.respuestaLigera) params.append("respuestaLigera", "true");
     const query = params.toString();
     return peticion<GalloCombate[]>(`/gallos${query ? `?${query}` : ""}`);
   },
@@ -1088,13 +1115,12 @@ export const apiGallera = {
   obtenerPeleas: (
     eventoId?: number,
     tipoPelea?: TipoPelea,
-    opciones?: { incluirFotos?: boolean; fotosComoUrl?: boolean }
+    opciones?: { respuestaLigera?: boolean }
   ) => {
     const params = new URLSearchParams();
     if (eventoId) params.append("eventoId", eventoId.toString());
     if (tipoPelea) params.append("tipoPelea", tipoPelea);
-    if (opciones?.incluirFotos === false) params.append("incluirFotos", "false");
-    if (opciones?.fotosComoUrl) params.append("fotosComoUrl", "true");
+    if (opciones?.respuestaLigera) params.append("respuestaLigera", "true");
     const query = params.toString();
     return peticion<PeleaCombate[]>(`/peleas${query ? `?${query}` : ""}`);
   },
@@ -1162,6 +1188,20 @@ export const apiGallera = {
     }),
 
   // Panel de Administración del Propietario de la Plataforma (solo padrón de personas)
+  obtenerContactoSoportePlataforma: () =>
+    peticion<ConfiguracionContactoPlataforma>(
+      "/administracion-plataforma/contacto-soporte"
+    ),
+  actualizarContactoSoportePlataforma: (
+    datos: PeticionActualizarContactoPlataforma
+  ) =>
+    peticion<ConfiguracionContactoPlataforma>(
+      "/administracion-plataforma/contacto-soporte",
+      {
+        method: "PUT",
+        body: JSON.stringify(datos),
+      }
+    ),
   obtenerResumenPlataforma: () =>
     peticion<ResumenPersonasPlataforma>("/administracion-plataforma/resumen"),
   obtenerPersonasPlataforma: (filtros?: {
@@ -1281,6 +1321,43 @@ export const apiGallera = {
       `/administracion-plataforma/duenios${query ? `?${query}` : ""}`
     );
   },
+  obtenerUsuariosComunesPlataforma: (filtros?: {
+    busqueda?: string;
+    estado?: string;
+    pagina?: number;
+    tamanoPagina?: number;
+  }) => {
+    const params = new URLSearchParams();
+    if (filtros?.busqueda) params.set("busqueda", filtros.busqueda);
+    if (filtros?.estado) params.set("estado", filtros.estado);
+    params.set("pagina", String(filtros?.pagina ?? 1));
+    params.set("tamanoPagina", String(filtros?.tamanoPagina ?? 20));
+    return peticion<ListadoUsuariosComunesPlataforma>(
+      `/administracion-plataforma/usuarios-comunes?${params.toString()}`
+    );
+  },
+  asignarDuenioPlataforma: (
+    id: number,
+    datos: PeticionAsignarDuenioPlataforma
+  ) =>
+    peticion<DuenioResumenPlataforma>(
+      `/administracion-plataforma/usuarios-comunes/${id}/asignar-duenio`,
+      {
+        method: "POST",
+        body: JSON.stringify(datos),
+      }
+    ),
+  rechazarSolicitudDuenioPlataforma: (
+    id: number,
+    datos: PeticionRechazarSolicitudDuenio
+  ) =>
+    peticion<{ mensaje: string }>(
+      `/administracion-plataforma/usuarios-comunes/${id}/rechazar-solicitud`,
+      {
+        method: "POST",
+        body: JSON.stringify(datos),
+      }
+    ),
 
   obtenerResumenPortadaPublica: async (): Promise<ResumenPortadaPublica | null> => {
     const controlador = new AbortController();

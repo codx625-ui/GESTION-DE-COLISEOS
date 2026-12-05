@@ -7,6 +7,7 @@ import {
   MetodoPagoInscripcion,
   PagoInscripcion,
   PeticionPagoInicialInscripcion,
+  PeticionRegistrarPagoInscripcion,
 } from "@/types/gallera";
 import {
   IconoBilletera,
@@ -36,6 +37,13 @@ type FiltroMetodoPago = "Todos" | MetodoPagoInscripcion;
 const BILLETES_RAPIDOS = [100, 200, 500] as const;
 const OPCIONES_RAPIDAS_GALLOS = [1, 2, 4] as const;
 
+function crearClaveIdempotenciaLocal(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `ins-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 interface PropiedadesPagosInscripcion {
   eventoId: number;
   tarifaInscripcionSoles: number;
@@ -45,6 +53,7 @@ interface PropiedadesPagosInscripcion {
   totalRecaudadoSoles: number;
   borradorDuenio: BorradorDuenio | null;
   borradorPrimerGallo: BorradorPrimerGallo | null;
+  borradorGalloAdicional: BorradorPrimerGallo | null;
   galponPreseleccionadaId: number | null;
   alSeleccionarGalpon: (galponId: number | null) => void;
   alVolverAPesaje: () => void;
@@ -52,13 +61,9 @@ interface PropiedadesPagosInscripcion {
   alFinalizarInscripcionConPago: (
     pagoInicial: PeticionPagoInicialInscripcion
   ) => Promise<void>;
-  alRegistrarPagoExistente: (datos: {
-    eventoId: number;
-    galponId: number;
-    cantidadGallos: number;
-    metodoPago: MetodoPagoInscripcion;
-    numeroComprobante?: string;
-  }) => Promise<PagoInscripcion | undefined>;
+  alRegistrarPagoExistente: (
+    datos: PeticionRegistrarPagoInscripcion
+  ) => Promise<PagoInscripcion | undefined>;
   alAbrirTicketPago: (pago: PagoInscripcion) => void;
   alNotificarMensaje?: (tipo: "ok" | "error", texto: string | null) => void;
 }
@@ -88,6 +93,7 @@ export function PagosInscripcion({
   totalRecaudadoSoles,
   borradorDuenio,
   borradorPrimerGallo,
+  borradorGalloAdicional,
   galponPreseleccionadaId,
   alSeleccionarGalpon,
   alVolverAPesaje,
@@ -107,8 +113,10 @@ export function PagosInscripcion({
     const pre = galpones.find((g) => g.id === galponPreseleccionadaId);
     if (!pre) return 1;
     const res = obtenerResumenPagosGalpon(pre, galpones, gallos, pagos);
-    if (res.pendientesPago > 0 && res.cupoRestantePago > 0) {
-      return Math.min(res.pendientesPago, res.cupoRestantePago);
+    const cantidadObjetivo =
+      res.pendientesPago + (borradorGalloAdicional ? 1 : 0);
+    if (cantidadObjetivo > 0 && res.cupoRestantePago > 0) {
+      return Math.min(cantidadObjetivo, res.cupoRestantePago);
     }
     return 1;
   });
@@ -117,6 +125,7 @@ export function PagosInscripcion({
   const [montoPagaConTexto, setMontoPagaConTexto] = useState("");
   const [numeroComprobante, setNumeroComprobante] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const claveIdempotenciaPendiente = useRef<string | null>(null);
 
   // Selector de dueño existente
   const [busquedaDuenio, setBusquedaDuenio] = useState("");
@@ -195,10 +204,14 @@ export function PagosInscripcion({
   }, [borradorDuenio, galpones, pagos]);
 
   const maximoGallosCobrables = esCierreNuevoDuenio
-    ? Math.max(1, cupoRestanteNuevoDuenio)
+    ? 1
     : Math.max(
         1,
-        resumenGalponSeleccionada?.cupoRestantePago ?? MAXIMO_GALLOS_POR_PERSONA
+        Math.min(
+          resumenGalponSeleccionada?.cupoRestantePago ?? MAXIMO_GALLOS_POR_PERSONA,
+          (resumenGalponSeleccionada?.pendientesPago ?? 0) +
+            (borradorGalloAdicional ? 1 : 0)
+        )
       );
 
   const cantidadEfectiva = Math.max(
@@ -213,8 +226,10 @@ export function PagosInscripcion({
       return;
     }
     const res = obtenerResumenPagosGalpon(galpon, galpones, gallos, pagos);
-    if (res.pendientesPago > 0 && res.cupoRestantePago > 0) {
-      setCantidadGallos(Math.min(res.pendientesPago, res.cupoRestantePago));
+    const cantidadObjetivo =
+      res.pendientesPago + (borradorGalloAdicional ? 1 : 0);
+    if (cantidadObjetivo > 0 && res.cupoRestantePago > 0) {
+      setCantidadGallos(Math.min(cantidadObjetivo, res.cupoRestantePago));
     } else {
       setCantidadGallos(1);
     }
@@ -242,7 +257,11 @@ export function PagosInscripcion({
     ? cupoRestanteNuevoDuenio <= 0
     : !galponSeleccionada ||
       Boolean(galponSeleccionada.suspendida) ||
-      (resumenGalponSeleccionada?.cupoRestantePago ?? 0) <= 0;
+      (resumenGalponSeleccionada?.cupoRestantePago ?? 0) <= 0 ||
+      (!borradorGalloAdicional &&
+        (resumenGalponSeleccionada?.pendientesPago ?? 0) <= 0);
+  const cantidadBloqueada =
+    esCierreNuevoDuenio || Boolean(galponSeleccionada);
 
   const terminosSelector = useMemo(
     () => extraerTerminos(busquedaDuenio.trim()),
@@ -348,7 +367,11 @@ export function PagosInscripcion({
           numeroComprobante: !pagaEnEfectivo
             ? numeroComprobante.trim() || undefined
             : undefined,
+          claveIdempotencia:
+            claveIdempotenciaPendiente.current ??
+            (claveIdempotenciaPendiente.current = crearClaveIdempotenciaLocal()),
         });
+        claveIdempotenciaPendiente.current = null;
         setCantidadGallos(1);
         setMontoPagaConTexto("");
         setNumeroComprobante("");
@@ -399,7 +422,14 @@ export function PagosInscripcion({
         numeroComprobante: !pagaEnEfectivo
           ? numeroComprobante.trim() || undefined
           : undefined,
+        claveIdempotencia:
+          claveIdempotenciaPendiente.current ??
+          (claveIdempotenciaPendiente.current = crearClaveIdempotenciaLocal()),
+        galloPorRegistrar: borradorGalloAdicional ?? undefined,
       });
+      claveIdempotenciaPendiente.current = null;
+
+      if (borradorGalloAdicional) return;
 
       const resumenVuelto =
         pagaEnEfectivo && montoPagaConNumero !== null && vuelto > 0
@@ -459,7 +489,6 @@ export function PagosInscripcion({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={
-                          borradorDuenio.fotoUrl ||
                           generarAvatar(borradorDuenio.nombreDuenio)
                         }
                         alt={borradorDuenio.nombreDuenio}
@@ -520,7 +549,7 @@ export function PagosInscripcion({
                         aria-controls="lista-duenios-pagos"
                         aria-autocomplete="list"
                         aria-label="Buscar o seleccionar dueño registrado"
-                        disabled={guardando}
+                        disabled={guardando || Boolean(borradorGalloAdicional)}
                         value={
                           selectorAbierto
                             ? busquedaDuenio
@@ -544,7 +573,9 @@ export function PagosInscripcion({
                         className="pi-input pi-input-combobox"
                       />
 
-                      {(galponSeleccionada || busquedaDuenio) && !guardando && (
+                      {(galponSeleccionada || busquedaDuenio) &&
+                        !guardando &&
+                        !borradorGalloAdicional && (
                         <button
                           type="button"
                           onClick={() => seleccionarGalponDesdeBuscador(null)}
@@ -556,7 +587,7 @@ export function PagosInscripcion({
                       )}
                       <button
                         type="button"
-                        disabled={guardando}
+                        disabled={guardando || Boolean(borradorGalloAdicional)}
                         onClick={() => setSelectorAbierto((prev) => !prev)}
                         aria-label="Mostrar lista de dueños"
                         className="pi-combo-arrow"
@@ -673,6 +704,42 @@ export function PagosInscripcion({
                       )}
                     </div>
                   )}
+                  {borradorGalloAdicional && (
+                    <div className="pi-pending-draft">
+                      <span className="min-w-0">
+                        Nuevo gallo: <strong>{borradorGalloAdicional.numeroAnillo}</strong>
+                        {" · "}
+                        {borradorGalloAdicional.pesoGramos.toFixed(1)} g
+                        {" · "}
+                        {borradorGalloAdicional.colorPluma}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={alVolverAPesaje}
+                        disabled={guardando}
+                        className="pi-btn-mini shrink-0"
+                      >
+                        Editar
+                      </button>
+                    </div>
+                  )}
+                  {!esCierreNuevoDuenio &&
+                    !borradorGalloAdicional &&
+                    galponSeleccionada &&
+                    resumenGalponSeleccionada?.pendientesPago === 0 && (
+                      <div className="pi-pending-draft" role="status">
+                        Para inscribir otro gallo, complete el pesaje. Se cobrará
+                        la tarifa antes de registrarlo.
+                        <button
+                          type="button"
+                          onClick={alVolverAPesaje}
+                          disabled={guardando}
+                          className="pi-btn-mini shrink-0"
+                        >
+                          Ir a pesaje
+                        </button>
+                      </div>
+                    )}
                 </div>
               )}
             </div>
@@ -701,13 +768,17 @@ export function PagosInscripcion({
                   <span className="pi-label">Cantidad de gallos</span>
                   <div className="pi-quick-chips">
                     {OPCIONES_RAPIDAS_GALLOS.map((num) => {
-                      const permitido = num <= maximoGallosCobrables;
+                          const permitido = num <= maximoGallosCobrables;
                       const seleccionado = cantidadEfectiva === num;
                       return (
                         <button
                           key={num}
                           type="button"
-                          disabled={formularioBloqueado || !permitido}
+                          disabled={
+                            formularioBloqueado ||
+                            cantidadBloqueada ||
+                            !permitido
+                          }
                           aria-pressed={seleccionado}
                           onClick={() => setCantidadGallos(num)}
                           className={`pi-chip ${seleccionado ? "is-active" : ""}`}
@@ -721,7 +792,11 @@ export function PagosInscripcion({
                 <div className="pi-stepper">
                   <button
                     type="button"
-                    disabled={formularioBloqueado || cantidadEfectiva <= 1}
+                    disabled={
+                      formularioBloqueado ||
+                      cantidadBloqueada ||
+                      cantidadEfectiva <= 1
+                    }
                     onClick={() =>
                       setCantidadGallos(Math.max(1, cantidadEfectiva - 1))
                     }
@@ -737,6 +812,7 @@ export function PagosInscripcion({
                     type="button"
                     disabled={
                       formularioBloqueado ||
+                      cantidadBloqueada ||
                       cantidadEfectiva >= maximoGallosCobrables
                     }
                     onClick={() =>
@@ -895,7 +971,9 @@ export function PagosInscripcion({
                   ? "Procesando..."
                   : esCierreNuevoDuenio
                     ? "Cobrar e inscribir"
-                    : "Cobrar inscripción"}
+                    : borradorGalloAdicional
+                      ? "Cobrar e inscribir gallo"
+                      : "Cobrar inscripción"}
               </button>
             </div>
           </div>

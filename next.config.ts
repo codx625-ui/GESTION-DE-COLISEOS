@@ -29,6 +29,40 @@ const nextConfig: NextConfig = {
   experimental: {
     cpus: 1,
   },
+  async redirects() {
+    return [
+      {
+        source: "/inscripcion",
+        destination: "/inscripcion-y-balanza",
+        permanent: true,
+      },
+      {
+        source: "/cotejo",
+        destination: "/emparejamientos",
+        permanent: true,
+      },
+      {
+        source: "/ruedo",
+        destination: "/juez-de-ruedo",
+        permanent: true,
+      },
+      {
+        source: "/liquidacion",
+        destination: "/tesoreria",
+        permanent: true,
+      },
+      {
+        source: "/tv",
+        destination: "/pantalla-tv",
+        permanent: true,
+      },
+      {
+        source: "/tv/:codigoPublico",
+        destination: "/pantalla-tv/:codigoPublico",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     const cabecerasBase = [
       { key: "X-Frame-Options", value: "DENY" },

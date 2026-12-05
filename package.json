@@ -13,6 +13,7 @@
   "dependencies": {
     "@clerk/localizations": "^4.25.1",
     "@clerk/nextjs": "^7.10.3",
+    "libphonenumber-js": "^1.13.17",
     "next": "16.4.5",
     "qrcode": "^1.5.4",
     "react": "19.3.0",

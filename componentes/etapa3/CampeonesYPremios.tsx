@@ -63,7 +63,6 @@ function TarjetaPodio({
       </div>
 
       <AvatarGalpon
-        fotoUrl={item.fotoUrl}
         nombreGalpon={item.nombreGalpon}
         claseContenedor={`${
           destacado ? "h-24 w-24" : "h-20 w-20"
@@ -216,7 +215,7 @@ export function CampeonesYPremios({
             peleas del campeonato oficial.
           </p>
           <Link
-            href="/cotejo"
+            href="/emparejamientos"
             className="rol-btn rol-btn-primario rol-btn-sm rol-no-imprimir"
           >
             Ir a Emparejamientos y pactos
@@ -296,7 +295,6 @@ export function CampeonesYPremios({
           <div className="flex flex-col gap-4 rounded-xl border border-[var(--rol-borde)] bg-[var(--rol-superficie)] p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3.5">
               <AvatarGalpon
-                fotoUrl={peleaMasRapida.fotoUrl}
                 nombreGalpon={peleaMasRapida.nombreGalponGanadora}
                 claseContenedor="h-14 w-14 rounded-2xl border border-[var(--rol-acento)] bg-[var(--rol-panel)]"
                 claseTextoFallback="text-lg font-black"

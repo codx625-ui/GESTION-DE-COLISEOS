@@ -91,7 +91,6 @@ function BloqueAvatarEsquina({
       }
     >
       <AvatarGalpon
-        fotoUrl={galpon?.fotoUrl}
         nombreGalpon={galpon?.nombreGalpon}
         inicialAlternativa={esAzul ? "A" : "R"}
         claseContenedor="tv-duelo-avatar-tamano shrink-0 overflow-hidden rounded-full border-0 bg-zinc-950 text-white shadow-xl"

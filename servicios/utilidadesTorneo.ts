@@ -1,4 +1,3 @@
-import { URL_BASE_API } from "@/servicios/apiServicio";
 import type {
   EstadoEvento,
   EstadoPelea,
@@ -56,8 +55,6 @@ export const ETIQUETAS_ESTADO_SANITARIO: Record<EstadoSanitarioGallo, string> = 
   Rechazado: "Rechazado",
 };
 
-const ORIGEN_BACKEND = URL_BASE_API.replace(/\/api\/?$/, "");
-
 const FORMATO_MONEDA_PERU = new Intl.NumberFormat("es-PE", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -77,34 +74,6 @@ const FORMATO_HORA_PERU = new Intl.DateTimeFormat("es-PE", {
   hour12: false,
   timeZone: "America/Lima",
 });
-
-/**
- * Resuelve URLs relativas de foto de galpon (/api/galpones/{id}/foto?v=...) al origen del backend.
- */
-export function resolverUrlFoto(fotoUrl?: string | null): string | null {
-  if (!fotoUrl) return null;
-  const limpia = fotoUrl.trim();
-  if (!limpia) return null;
-
-  if (
-    limpia.startsWith("data:") ||
-    limpia.startsWith("http://") ||
-    limpia.startsWith("https://") ||
-    limpia.startsWith("blob:")
-  ) {
-    return limpia;
-  }
-
-  if (limpia.startsWith("/api/") || limpia === "/api") {
-    return `${ORIGEN_BACKEND}${limpia}`;
-  }
-
-  if (limpia.startsWith("/")) {
-    return `${URL_BASE_API}${limpia}`;
-  }
-
-  return `${URL_BASE_API}/${limpia}`;
-}
 
 export const REGEX_CELULAR_PERU = /^9\d{8}$/;
 

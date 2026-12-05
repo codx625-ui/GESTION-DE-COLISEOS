@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEvento } from "@/contexto/EventoContexto";
@@ -13,7 +12,6 @@ import {
 import { useAccionPerfil } from "@/contexto/AccionPerfilContexto";
 import { usePulsoOperativo } from "@/contexto/PulsoOperativoContexto";
 import { useModoAdministrador } from "@/contexto/ModoAdministradorContexto";
-import { useTema } from "@/contexto/TemaContexto";
 import { ModalPerfilCuenta } from "@/componentes/perfil/ModalPerfilCuenta";
 import {
   EstadoEvento,
@@ -32,8 +30,6 @@ import {
   IconoSalir,
   IconoEspadas,
   IconoRotar,
-  IconoSol,
-  IconoLuna,
   IconoUsuario,
 } from "./comunes/Iconos";
 
@@ -57,34 +53,31 @@ const ACCESOS_POR_ROL: Record<string, readonly AccesoPrioritario[]> = {
   Taquilla: [{ ruta: "/taquilla", etiqueta: "Taquilla (S/)", Icono: IconoTicket }],
   MesaInscripcionBalanza: [
     {
-      ruta: "/inscripcion",
+      ruta: "/inscripcion-y-balanza",
       etiqueta: "Inscripción y balanza",
       Icono: IconoBalanza,
     },
   ],
-  JuezPelea: [{ ruta: "/ruedo", etiqueta: "Consola de ruedo", Icono: IconoMazo }],
+  JuezPelea: [{ ruta: "/juez-de-ruedo", etiqueta: "Consola de ruedo", Icono: IconoMazo }],
   OperadorEmparejamientosPactos: [
-    { ruta: "/cotejo", etiqueta: "Emparejamientos", Icono: IconoEspadas },
+    { ruta: "/emparejamientos", etiqueta: "Emparejamientos", Icono: IconoEspadas },
     { ruta: "/presentacion", etiqueta: "Presentación", Icono: IconoPantalla },
-    { ruta: "/tv", etiqueta: "Pantalla TV", Icono: IconoTv },
+    { ruta: "/pantalla-tv", etiqueta: "Pantalla TV", Icono: IconoTv },
     { ruta: "/ranking", etiqueta: "Posiciones", Icono: IconoTrofeo },
     { ruta: "/campeones", etiqueta: "Campeones", Icono: IconoTrofeo },
   ],
-  Tesorero: [{ ruta: "/liquidacion", etiqueta: "Tesorería", Icono: IconoBilletera }],
+  Tesorero: [{ ruta: "/tesoreria", etiqueta: "Tesorería", Icono: IconoBilletera }],
   OperadorApuestas: [{ ruta: "/apuestas", etiqueta: "Apuestas", Icono: IconoDados }],
 };
 
 const SECCIONES_OPERATIVAS: readonly { prefijo: string; titulo: string }[] = [
-  { prefijo: "/liquidacion", titulo: "Tesorería" },
-  { prefijo: "/inscripcion", titulo: "Inscripción y balanza" },
-  { prefijo: "/cotejo", titulo: "Emparejamientos y pactos" },
+  { prefijo: "/tesoreria", titulo: "Tesorería" },
+  { prefijo: "/inscripcion-y-balanza", titulo: "Inscripción y balanza" },
+  { prefijo: "/emparejamientos", titulo: "Emparejamientos y pactos" },
   { prefijo: "/presentacion", titulo: "Presentación cara a cara" },
   { prefijo: "/ranking", titulo: "Posiciones del torneo" },
   { prefijo: "/campeones", titulo: "Campeones y premios" },
 ];
-
-const SELECTOR_ENFOCABLES =
-  'a[href], button:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 function coincideRuta(rutaActual: string | null, ruta: string): boolean {
   if (!rutaActual) return false;
@@ -102,25 +95,6 @@ function obtenerNombreSeccion(
     rutaActual.startsWith(prefijo)
   );
   return seccion?.titulo ?? rolEtiqueta;
-}
-
-function atraparFocoModal(
-  event: React.KeyboardEvent<HTMLElement>,
-  contenedor: HTMLElement | null
-) {
-  if (event.key !== "Tab" || !contenedor) return;
-  const elementos = contenedor.querySelectorAll<HTMLElement>(SELECTOR_ENFOCABLES);
-  if (!elementos.length) return;
-
-  const primero = elementos[0];
-  const ultimo = elementos[elementos.length - 1];
-  if (event.shiftKey && document.activeElement === primero) {
-    event.preventDefault();
-    ultimo.focus();
-  } else if (!event.shiftKey && document.activeElement === ultimo) {
-    event.preventDefault();
-    primero.focus();
-  }
 }
 
 export function BarraNavegacionSuperior() {
@@ -141,15 +115,6 @@ export function BarraNavegacionSuperior() {
   const { accionPerfil } = useAccionPerfil();
   const { pulsoOperativo } = usePulsoOperativo();
   const { mensajeActivo, cerrarMensajeActivo } = useMensajesCabecera();
-  const {
-    temaActual,
-    temaPendiente,
-    setTemaPendiente,
-    modalTemaAbierto,
-    abrirModalTema,
-    cerrarModalTema: cerrarModalTemaContexto,
-    aplicarTema: aplicarTemaContexto,
-  } = useTema();
 
   const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
   const [perfilAbierto, setPerfilAbierto] = useState(false);
@@ -157,9 +122,6 @@ export function BarraNavegacionSuperior() {
   const menuMovilRef = useRef<HTMLElement>(null);
   const botonMenuRef = useRef<HTMLButtonElement>(null);
   const botonPerfilRef = useRef<HTMLButtonElement>(null);
-  const modalTemaRef = useRef<HTMLDivElement>(null);
-  const modalTemaFueAbiertoRef = useRef(false);
-  const focoTrasCerrarTemaRef = useRef<"perfil" | "menu">("perfil");
 
   const cerrarTodo = useCallback(() => {
     setMenuMovilAbierto(false);
@@ -183,10 +145,6 @@ export function BarraNavegacionSuperior() {
   useEffect(() => {
     const manejarTecla = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (modalTemaAbierto) {
-        cerrarModalTemaContexto();
-        return;
-      }
       if (perfilAbierto) {
         setPerfilAbierto(false);
         botonPerfilRef.current?.focus();
@@ -199,7 +157,7 @@ export function BarraNavegacionSuperior() {
     };
 
     const manejarClicFuera = (event: PointerEvent) => {
-      if (!(event.target instanceof Node) || modalTemaAbierto) return;
+      if (!(event.target instanceof Node)) return;
       if (
         menuMovilAbierto &&
         !menuMovilRef.current?.contains(event.target) &&
@@ -215,38 +173,7 @@ export function BarraNavegacionSuperior() {
       document.removeEventListener("keydown", manejarTecla);
       document.removeEventListener("pointerdown", manejarClicFuera);
     };
-  }, [
-    menuMovilAbierto,
-    perfilAbierto,
-    modalTemaAbierto,
-    cerrarModalTemaContexto,
-  ]);
-
-  // Bloqueo de scroll del documento mientras haya un modal abierto
-  useEffect(() => {
-    if (!modalTemaAbierto) return;
-    const overflowPrevio = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = overflowPrevio;
-    };
-  }, [modalTemaAbierto]);
-
-  // Gestión de foco del modal de tema
-  useEffect(() => {
-    if (modalTemaAbierto) {
-      modalTemaFueAbiertoRef.current = true;
-      modalTemaRef.current
-        ?.querySelector<HTMLElement>("[data-enfoque-inicial]")
-        ?.focus();
-    } else if (modalTemaFueAbiertoRef.current) {
-      modalTemaFueAbiertoRef.current = false;
-      const destino =
-        focoTrasCerrarTemaRef.current === "menu" ? botonMenuRef : botonPerfilRef;
-      focoTrasCerrarTemaRef.current = "perfil";
-      destino.current?.focus();
-    }
-  }, [modalTemaAbierto]);
+  }, [menuMovilAbierto, perfilAbierto]);
 
   const esAdmin = sesion ? esRolDirectivo(sesion.rol) : false;
   const esOperador = sesion?.rol === "OperadorEmparejamientosPactos";
@@ -262,9 +189,10 @@ export function BarraNavegacionSuperior() {
   const ocultarBarra =
     !estaListo ||
     !sesion ||
+    sesion.rol === "UsuarioComun" ||
     rutaActual === "/" ||
-    rutaActual === "/tv" ||
-    Boolean(rutaActual?.startsWith("/tv/")) ||
+    rutaActual === "/pantalla-tv" ||
+    Boolean(rutaActual?.startsWith("/pantalla-tv/")) ||
     rutaActual === "/limpiar-bd" ||
     Boolean(rutaActual?.startsWith("/limpiar-bd/"));
 
@@ -287,8 +215,8 @@ export function BarraNavegacionSuperior() {
     sesion.rolEtiqueta
   );
   const resolverRutaEnlace = (ruta: string) =>
-    ruta === "/tv" && eventoActual?.codigoPublico
-      ? `/tv/${eventoActual.codigoPublico}`
+    ruta === "/pantalla-tv" && eventoActual?.codigoPublico
+      ? `/pantalla-tv/${eventoActual.codigoPublico}`
       : ruta;
 
   const alternarPantallaCompleta = () => {
@@ -302,11 +230,6 @@ export function BarraNavegacionSuperior() {
   const manejarCambioEvento = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const id = Number(event.target.value);
     if (id > 0) void seleccionarEvento(id);
-  };
-
-  const aplicarTema = () => {
-    aplicarTemaContexto();
-    cerrarModalTemaContexto();
   };
 
   const alternarMenuMovil = () => {
@@ -326,8 +249,8 @@ export function BarraNavegacionSuperior() {
         accesosPrioritarios.length === 0 && !tieneMensajeCentro && !mostrarPulsoCentro
           ? "bns-sin-centro"
           : ""
-      } ${modalTemaAbierto ? "bns-tema-abierto" : ""}`}
-      data-tema={temaActual}
+      }`}
+      data-tema="claro"
     >
       <div className="bns-contenedor">
         <div className="bns-fila">
@@ -515,7 +438,7 @@ export function BarraNavegacionSuperior() {
             >
               {accesosPrioritarios.map(({ ruta, etiqueta, Icono }) => {
                 const activo = coincideRuta(rutaActual, ruta);
-                const esTv = ruta === "/tv";
+                const esTv = ruta === "/pantalla-tv";
                 return (
                   <Link
                     key={ruta}
@@ -602,21 +525,10 @@ export function BarraNavegacionSuperior() {
                 aria-haspopup="dialog"
                 aria-label="Abrir perfil de cuenta y empresa"
               >
-                {sesion.fotoPerfilUrl ? (
-                  <Image
-                    src={sesion.fotoPerfilUrl}
-                    alt={sesion.nombreCompleto}
-                    width={22}
-                    height={22}
-                    unoptimized
-                    className="bns-avatar-img"
-                  />
-                ) : (
-                  <IconoUsuario className="bns-icono" />
-                )}
-                <span className="bns-usuario-nombre">
-                  @{sesion.nombreUsuario}
+                <span className="bns-avatar-fallback" aria-hidden="true">
+                  <IconoUsuario className="bns-avatar-fallback-icono" />
                 </span>
+                <span className="bns-etiqueta-perfil">Perfil</span>
               </button>
             </div>
           </div>
@@ -675,7 +587,7 @@ export function BarraNavegacionSuperior() {
                 <span className="bns-movil-subtitulo">Accesos rápidos</span>
                 <div className="bns-movil-grid">
                   {accesosPrioritarios.map(({ ruta, etiqueta, Icono }) => {
-                    const esTv = ruta === "/tv";
+                    const esTv = ruta === "/pantalla-tv";
                     return (
                       <Link
                         key={ruta}
@@ -702,7 +614,7 @@ export function BarraNavegacionSuperior() {
               <div className="bns-movil-bloque">
                 <span className="bns-movil-subtitulo">Pantalla pública</span>
                 <Link
-                  href={resolverRutaEnlace("/tv")}
+                  href={resolverRutaEnlace("/pantalla-tv")}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={cerrarTodo}
@@ -737,24 +649,6 @@ export function BarraNavegacionSuperior() {
               >
                 <IconoPantalla className="bns-icono" />
                 <span>Pantalla completa</span>
-              </button>
-              <button
-                type="button"
-                className="bns-movil-accion"
-                onClick={() => {
-                  focoTrasCerrarTemaRef.current = "menu";
-                  setMenuMovilAbierto(false);
-                  abrirModalTema();
-                }}
-              >
-                {temaActual === "claro" ? (
-                  <IconoSol className="bns-icono" />
-                ) : (
-                  <IconoLuna className="bns-icono" />
-                )}
-                <span>
-                  Tema: {temaActual === "claro" ? "Claro" : "Oscuro"}
-                </span>
               </button>
               {accionPerfil && (
                 <button
@@ -812,122 +706,6 @@ export function BarraNavegacionSuperior() {
           </nav>
         )}
 
-        {/* Modal de selección de tema */}
-        {modalTemaAbierto && (
-          <div
-            className="bns-tema-fondo"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) {
-                cerrarModalTemaContexto();
-              }
-            }}
-          >
-            <div
-              ref={modalTemaRef}
-              id="bns-modal-tema"
-              className="bns-tema-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="bns-tema-titulo"
-              aria-describedby="bns-tema-descripcion"
-              tabIndex={-1}
-              onKeyDown={(event) =>
-                atraparFocoModal(event, modalTemaRef.current)
-              }
-            >
-              <header className="bns-tema-cabecera">
-                <div>
-                  <span className="bns-tema-etiqueta">PERSONALIZACIÓN</span>
-                  <h2 id="bns-tema-titulo">Elige el tema</h2>
-                  <p id="bns-tema-descripcion">
-                    Selecciona la apariencia para todo el sistema.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="bns-tema-cerrar"
-                  aria-label="Cerrar selector de tema"
-                  data-enfoque-inicial
-                  onClick={cerrarModalTemaContexto}
-                >
-                  ×
-                </button>
-              </header>
-
-              <div className="bns-tema-opciones" aria-label="Opciones de tema">
-                <button
-                  type="button"
-                  className="bns-tema-opcion"
-                  aria-pressed={temaPendiente === "claro"}
-                  onClick={() => setTemaPendiente("claro")}
-                >
-                  <span
-                    className="bns-tema-vista bns-tema-vista-clara"
-                    aria-hidden="true"
-                  >
-                    <span className="bns-tema-vista-barra" />
-                    <span className="bns-tema-vista-panel">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                  </span>
-                  <span className="bns-tema-opcion-titulo">
-                    <IconoSol className="bns-icono" />
-                    Claro
-                  </span>
-                  <span className="bns-tema-opcion-descripcion">
-                    Superficies claras y bordes suaves
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  className="bns-tema-opcion"
-                  aria-pressed={temaPendiente === "oscuro"}
-                  onClick={() => setTemaPendiente("oscuro")}
-                >
-                  <span
-                    className="bns-tema-vista bns-tema-vista-oscura"
-                    aria-hidden="true"
-                  >
-                    <span className="bns-tema-vista-barra" />
-                    <span className="bns-tema-vista-panel">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                  </span>
-                  <span className="bns-tema-opcion-titulo">
-                    <IconoLuna className="bns-icono" />
-                    Oscuro
-                  </span>
-                  <span className="bns-tema-opcion-descripcion">
-                    Fondo oscuro con contraste cómodo
-                  </span>
-                </button>
-              </div>
-
-              <footer className="bns-tema-pie">
-                <button
-                  type="button"
-                  className="bns-tema-secundario"
-                  onClick={cerrarModalTemaContexto}
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  className="bns-tema-principal"
-                  onClick={aplicarTema}
-                >
-                  Aplicar tema
-                </button>
-              </footer>
-            </div>
-          </div>
-        )}
-
         <ModalPerfilCuenta
           abierto={perfilAbierto}
           alCerrar={() => {
@@ -961,22 +739,6 @@ export function BarraNavegacionSuperior() {
           border-bottom: 1px solid var(--bns-border);
           font-family: var(--fuente-inter), Inter, sans-serif;
           color-scheme: light;
-        }
-        .bns[data-tema="oscuro"] {
-          --bns-bg: #101216;
-          --bns-surface: #181b21;
-          --bns-surface-alt: #22262f;
-          --bns-border: #2c313c;
-          --bns-text: #f4f4f5;
-          --bns-muted: #9ca3af;
-          --bns-accent: #d6b579;
-          --bns-accent-soft: #2a241b;
-          --bns-accent-text: #111215;
-          --bns-ring: #d6b579;
-          --bns-danger-bg: #321e22;
-          --bns-danger-border: #60343c;
-          --bns-danger-text: #f3bec2;
-          color-scheme: dark;
         }
         .bns *, .bns *::before, .bns *::after { box-sizing: border-box; }
         .bns a { text-decoration: none; color: inherit; }
@@ -1263,39 +1025,70 @@ export function BarraNavegacionSuperior() {
           .bns-pulso-centro { padding: 0 10px; font-size: 11.5px; }
           .bns-estado-pulso { max-width: 150px; }
         }
+
+        /* Botón de perfil: píldora con avatar + etiqueta (solo avatar en móvil) */
         .bns-perfil-contenedor { position: relative; }
         .bns-boton-perfil {
           display: inline-flex;
+          flex-direction: row;
           align-items: center;
-          gap: 7px;
-          height: 38px;
-          max-width: 190px;
-          padding: 0 11px;
+          justify-content: center;
+          gap: 8px;
+          height: 40px;
+          padding: 4px 14px 4px 4px;
           border: 1px solid var(--bns-border);
-          border-radius: 10px;
+          border-radius: 999px;
           background: var(--bns-surface);
           color: var(--bns-text);
-          font-size: 12px;
+          font-size: 13px;
           font-weight: 600;
-          transition: background-color 0.15s, border-color 0.15s;
+          line-height: 1;
+          box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
+          transition:
+            background-color 0.15s,
+            border-color 0.15s,
+            box-shadow 0.15s,
+            transform 0.12s;
         }
-        .bns-boton-perfil:hover,
-        .bns-boton-perfil-activo {
-          background: var(--bns-surface-alt);
+        .bns-boton-perfil:hover {
+          background: var(--bns-accent-soft);
           border-color: var(--bns-accent);
         }
-        .bns-usuario-nombre {
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
+        .bns-boton-perfil:active { transform: scale(0.97); }
+        .bns-boton-perfil-activo {
+          background: var(--bns-accent-soft);
+          border-color: var(--bns-accent);
+          box-shadow: 0 0 0 3px rgb(27 90 135 / 15%);
         }
-        .bns-avatar-img {
-          width: 22px;
-          height: 22px;
-          border-radius: 999px;
-          object-fit: cover;
-          flex-shrink: 0;
+        .bns-etiqueta-perfil {
+          font-size: 13px;
+          line-height: 1;
+          letter-spacing: -0.005em;
         }
+        .bns-avatar-fallback {
+          display: inline-flex;
+          width: 30px;
+          height: 30px;
+          flex: 0 0 30px;
+          align-items: center;
+          justify-content: center;
+          border-radius: 50%;
+          background: var(--bns-accent-soft);
+          color: var(--bns-accent);
+          box-shadow: inset 0 0 0 1px rgb(27 90 135 / 16%);
+          transition: background-color 0.15s, color 0.15s;
+        }
+        .bns-boton-perfil:hover .bns-avatar-fallback,
+        .bns-boton-perfil-activo .bns-avatar-fallback {
+          background: var(--bns-accent);
+          color: var(--bns-accent-text);
+          box-shadow: none;
+        }
+        .bns-avatar-fallback-icono {
+          width: 17px;
+          height: 17px;
+        }
+        .bns-avatar-fallback-icono path { stroke-width: 1.8; }
 
         /* Modal Pantalla TV */
         .bns-modal-fondo {
@@ -1519,14 +1312,14 @@ export function BarraNavegacionSuperior() {
           .bns-estado { padding: 0 8px; height: 28px; }
           .bns-nombre-evento { max-width: 160px; font-size: 13px; }
           .bns-selector-evento { max-width: 160px; font-size: 12px; }
-          .bns-boton-perfil { max-width: 130px; padding: 0 9px; }
+          .bns-boton-perfil {
+            width: 40px;
+            padding: 4px;
+            gap: 0;
+          }
+          .bns-etiqueta-perfil { display: none; }
           .bns-modal-cuerpo { padding: 14px; }
           .bns-modal-cabecera { padding: 14px 16px; }
-        }
-        @media (max-width: 420px) {
-          .bns-usuario-nombre { display: none; }
-          .bns-boton-perfil { padding: 0 10px; }
-          .bns-tema-opciones { grid-template-columns: 1fr; }
         }
 
         /* Drawer móvil y tablet */
@@ -1657,30 +1450,15 @@ export function BarraNavegacionSuperior() {
           background: #e6f9ee;
           color: #065f46;
         }
-        .bns[data-tema="oscuro"] .bns-alerta-inline[data-tipo="exito"] {
-          border-color: rgba(16, 185, 129, 0.48);
-          background: #102a22;
-          color: #a7f3d0;
-        }
         .bns-alerta-inline[data-tipo="aviso"] {
           border-color: #f6d38b;
           background: #fef6e4;
           color: #92400e;
         }
-        .bns[data-tema="oscuro"] .bns-alerta-inline[data-tipo="aviso"] {
-          border-color: rgba(245, 158, 11, 0.5);
-          background: #2e2310;
-          color: #fde68a;
-        }
         .bns-alerta-inline[data-tipo="info"] {
           border-color: #b7d7ec;
           background: #eaf4fb;
           color: #154d75;
-        }
-        .bns[data-tema="oscuro"] .bns-alerta-inline[data-tipo="info"] {
-          border-color: rgba(96, 165, 250, 0.45);
-          background: #132236;
-          color: #bfdbfe;
         }
         .bns-alerta-inline-texto {
           overflow: hidden;
@@ -1758,149 +1536,6 @@ export function BarraNavegacionSuperior() {
           }
         }
 
-        /* Modal selector de tema */
-        .bns-tema-abierto { z-index: 200; }
-        .bns-tema-fondo {
-          position: fixed;
-          inset: 0;
-          z-index: 150;
-          display: grid;
-          place-items: center;
-          padding: 20px;
-          background: rgb(15 30 43 / 54%);
-          backdrop-filter: blur(5px);
-        }
-        .bns-tema-modal {
-          width: min(520px, 100%);
-          max-height: calc(100dvh - 40px);
-          overflow-y: auto;
-          overscroll-behavior: contain;
-          padding: 24px;
-          border: 1px solid var(--bns-border);
-          border-radius: 18px;
-          background: var(--bns-surface);
-          color: var(--bns-text);
-          box-shadow: 0 28px 90px rgb(0 0 0 / 40%);
-          outline: none;
-        }
-        .bns-tema-cabecera {
-          display: flex;
-          align-items: flex-start;
-          justify-content: space-between;
-          gap: 16px;
-        }
-        .bns-tema-etiqueta {
-          color: var(--bns-accent);
-          font-size: 10px;
-          font-weight: 700;
-          letter-spacing: 0.12em;
-        }
-        .bns-tema-cabecera h2 {
-          margin: 6px 0 0;
-          font-size: 20px;
-          font-weight: 700;
-        }
-        .bns-tema-cabecera p {
-          margin: 6px 0 0;
-          color: var(--bns-muted);
-          font-size: 13px;
-        }
-        .bns-tema-cerrar {
-          display: grid;
-          place-items: center;
-          width: 34px;
-          height: 34px;
-          border: 1px solid var(--bns-border);
-          border-radius: 9px;
-          background: var(--bns-surface-alt);
-          color: var(--bns-text);
-          font-size: 20px;
-        }
-        .bns-tema-opciones {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 12px;
-          margin-top: 20px;
-        }
-        .bns-tema-opcion {
-          display: flex;
-          flex-direction: column;
-          gap: 10px;
-          padding: 10px;
-          border: 1px solid var(--bns-border);
-          border-radius: 14px;
-          background: var(--bns-bg);
-          color: var(--bns-text);
-          text-align: left;
-        }
-        .bns-tema-opcion[aria-pressed="true"] {
-          border-color: var(--bns-accent);
-          box-shadow: 0 0 0 2px var(--bns-accent-soft);
-        }
-        .bns-tema-vista {
-          display: flex;
-          height: 80px;
-          flex-direction: column;
-          gap: 6px;
-          padding: 8px;
-          border: 1px solid var(--bns-border);
-          border-radius: 9px;
-        }
-        .bns-tema-vista-clara { background: #f2f7fb; border-color: #d3dee8; }
-        .bns-tema-vista-oscura { background: #101114; border-color: #303238; }
-        .bns-tema-vista-barra { height: 8px; border-radius: 4px; background: #ffffff; }
-        .bns-tema-vista-oscura .bns-tema-vista-barra { background: #27272a; }
-        .bns-tema-vista-panel {
-          display: grid;
-          flex: 1;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 5px;
-        }
-        .bns-tema-vista-panel i {
-          border: 1px solid #dce6ef;
-          border-radius: 5px;
-          background: #ffffff;
-        }
-        .bns-tema-vista-oscura .bns-tema-vista-panel i {
-          border-color: #3f3f46;
-          background: #202228;
-        }
-        .bns-tema-opcion-titulo {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          font-size: 14px;
-          font-weight: 600;
-        }
-        .bns-tema-opcion-descripcion {
-          color: var(--bns-muted);
-          font-size: 11px;
-        }
-        .bns-tema-pie {
-          display: flex;
-          justify-content: flex-end;
-          gap: 10px;
-          margin-top: 20px;
-          padding-top: 16px;
-          border-top: 1px solid var(--bns-border);
-        }
-        .bns-tema-pie button {
-          min-height: 40px;
-          padding: 0 16px;
-          border-radius: 10px;
-          font-size: 13px;
-          font-weight: 600;
-        }
-        .bns-tema-secundario {
-          border: 1px solid var(--bns-border);
-          background: var(--bns-surface);
-          color: var(--bns-text);
-        }
-        .bns-tema-principal {
-          border: 1px solid var(--bns-accent);
-          background: var(--bns-accent);
-          color: var(--bns-accent-text);
-        }
         .bns-girando { animation: bns-girar 1s linear infinite; }
         @keyframes bns-girar { to { transform: rotate(360deg); } }
         @media (prefers-reduced-motion: reduce) {

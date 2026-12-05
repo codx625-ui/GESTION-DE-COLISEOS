@@ -6,7 +6,6 @@ import { apiGallera } from "@/servicios/apiServicio";
 import { useAutenticacion } from "@/contexto/AutenticacionContexto";
 import { useEvento } from "@/contexto/EventoContexto";
 import { useClerkGallera } from "@/contexto/ProveedorClerkOpcional";
-import { useTema } from "@/contexto/TemaContexto";
 import { useAccionPerfil } from "@/contexto/AccionPerfilContexto";
 import {
   REGEX_CELULAR_PERU,
@@ -24,15 +23,13 @@ import {
   IconoCandado,
   IconoCheck,
   IconoEscudo,
-  IconoLuna,
   IconoPantalla,
   IconoRotar,
   IconoSalir,
-  IconoSol,
   IconoUsuario,
 } from "@/componentes/comunes/Iconos";
 
-type PestanaPerfil = "cuenta" | "empresa" | "seguridad" | "apariencia";
+type PestanaPerfil = "cuenta" | "empresa" | "seguridad";
 
 const REGEX_DNI = /^\d{8}$/;
 const REGEX_RUC = /^\d{11}$/;
@@ -55,15 +52,28 @@ const TITULOS_PESTANA: Record<
     titulo: "Seguridad",
     subtitulo: "Contraseña de acceso y recuperación de cuenta.",
   },
-  apariencia: {
-    titulo: "Apariencia",
-    subtitulo: "Preferencias visuales guardadas para tu rol actual.",
-  },
 };
 
 interface ModalPerfilCuentaPropiedades {
   abierto: boolean;
   alCerrar: () => void;
+}
+
+function IconoCerrarLocal({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  );
 }
 
 function EsqueletoPerfil({ pestana }: { pestana: PestanaPerfil }) {
@@ -135,7 +145,6 @@ export function ModalPerfilCuenta({
     useAutenticacion();
   const { eventoIniciado } = useEvento();
   const { clerkHabilitado, abrirPerfilUsuarioClerk } = useClerkGallera();
-  const { temaActual, establecerTemaDirecto } = useTema();
   const { accionPerfil } = useAccionPerfil();
 
   const esDuenio = sesion?.rol === "Duenio";
@@ -327,6 +336,12 @@ export function ModalPerfilCuenta({
         correoElectronico: correo || undefined,
       });
       setPerfil(actualizado);
+      setFormCuenta({
+        nombreCompleto: actualizado.nombreCompleto ?? "",
+        documentoIdentidad: actualizado.documentoIdentidad ?? "",
+        telefono: actualizado.telefono ?? "",
+        correoElectronico: actualizado.correoElectronico ?? "",
+      });
       actualizarDatosSesionLocal({
         nombreCompleto: actualizado.nombreCompleto,
         correoElectronico: actualizado.correoElectronico ?? null,
@@ -473,6 +488,12 @@ export function ModalPerfilCuenta({
           subtitulo: "Identidad asignada por el Dueño del Coliseo.",
         }
       : TITULOS_PESTANA[pestana];
+  const cuentaModificada =
+    perfil !== null &&
+    (formCuenta.nombreCompleto !== (perfil.nombreCompleto ?? "") ||
+      formCuenta.documentoIdentidad !== (perfil.documentoIdentidad ?? "") ||
+      formCuenta.telefono !== (perfil.telefono ?? "") ||
+      formCuenta.correoElectronico !== (perfil.correoElectronico ?? ""));
   const correoInvitacionAceptada =
     perfil?.estadoInvitacion === "Aceptada"
       ? perfil.correoElectronico?.trim()
@@ -494,7 +515,9 @@ export function ModalPerfilCuenta({
       }}
     >
       <section
-        className="mpc-modal"
+        className={`mpc-modal ${
+          !puedeGestionarSuCuenta ? "mpc-modal-compacto" : ""
+        }`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="mpc-titulo"
@@ -507,8 +530,8 @@ export function ModalPerfilCuenta({
                 <Image
                   src={sesion.fotoPerfilUrl}
                   alt={sesion.nombreCompleto}
-                  width={38}
-                  height={38}
+                  width={40}
+                  height={40}
                   unoptimized
                   className="mpc-avatar-img"
                 />
@@ -532,7 +555,7 @@ export function ModalPerfilCuenta({
               onClick={alCerrar}
               aria-label="Cerrar ventana de perfil"
             >
-              ×
+              <IconoCerrarLocal className="mpc-svg" />
             </button>
           </div>
 
@@ -565,35 +588,20 @@ export function ModalPerfilCuenta({
               </button>
             )}
 
-            {puedeGestionarSuCuenta && <button
-              type="button"
-              role="tab"
-              aria-selected={pestana === "seguridad"}
-              onClick={() => cambiarPestana("seguridad")}
-              className={`mpc-nav-item ${
-                pestana === "seguridad" ? "mpc-nav-activa" : ""
-              }`}
-            >
-              <IconoCandado className="mpc-svg" />
-              <span>Seguridad</span>
-            </button>}
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={pestana === "apariencia"}
-              onClick={() => cambiarPestana("apariencia")}
-              className={`mpc-nav-item ${
-                pestana === "apariencia" ? "mpc-nav-activa" : ""
-              }`}
-            >
-              {temaActual === "claro" ? (
-                <IconoSol className="mpc-svg" />
-              ) : (
-                <IconoLuna className="mpc-svg" />
-              )}
-              <span>Apariencia</span>
-            </button>
+            {puedeGestionarSuCuenta && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={pestana === "seguridad"}
+                onClick={() => cambiarPestana("seguridad")}
+                className={`mpc-nav-item ${
+                  pestana === "seguridad" ? "mpc-nav-activa" : ""
+                }`}
+              >
+                <IconoCandado className="mpc-svg" />
+                <span>Seguridad</span>
+              </button>
+            )}
           </nav>
 
           <div className="mpc-lateral-pie">
@@ -644,7 +652,7 @@ export function ModalPerfilCuenta({
               onClick={alCerrar}
               aria-label="Cerrar ventana de perfil"
             >
-              ×
+              <IconoCerrarLocal className="mpc-svg" />
             </button>
           </header>
 
@@ -757,15 +765,50 @@ export function ModalPerfilCuenta({
                       </label>
                     </div>
 
-                    <div className="mpc-form-acciones">
-                      <button
-                        type="submit"
-                        disabled={guardando}
-                        className="mpc-btn-primario"
-                      >
-                        {guardando ? "Guardando..." : "Guardar cambios"}
-                      </button>
-                    </div>
+                    {cuentaModificada && (
+                      <div className="mpc-form-acciones">
+                        <button
+                          type="submit"
+                          disabled={guardando}
+                          className="mpc-btn-primario"
+                        >
+                          {guardando ? "Guardando..." : "Guardar cambios"}
+                        </button>
+                      </div>
+                    )}
+
+                    {accionPerfil && (
+                      <>
+                        <hr className="mpc-divisor" />
+                        <section className="mpc-seccion">
+                          <div className="mpc-seccion-cab">
+                            <div>
+                              <h3>Acción rápida del módulo</h3>
+                              <p>
+                                Ejecuta la actualización del panel en el que te
+                                encuentras.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              className="mpc-btn-secundario"
+                              disabled={accionPerfil.cargando}
+                              onClick={() => {
+                                void accionPerfil.alEjecutar();
+                                alCerrar();
+                              }}
+                            >
+                              <IconoRotar className="mpc-svg" />
+                              <span>
+                                {accionPerfil.cargando
+                                  ? "Actualizando..."
+                                  : accionPerfil.etiqueta}
+                              </span>
+                            </button>
+                          </div>
+                        </section>
+                      </>
+                    )}
                   </form>
                 )}
 
@@ -1128,120 +1171,6 @@ export function ModalPerfilCuenta({
                     )}
                   </div>
                 )}
-
-                {pestana === "apariencia" && (
-                  <div className="mpc-secciones">
-                    <section className="mpc-seccion">
-                      <div className="mpc-seccion-cab">
-                        <div>
-                          <h3>Tema del sistema</h3>
-                          <p>
-                            Elige la iluminación más cómoda para tu jornada.
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="mpc-tema-grid">
-                        <button
-                          type="button"
-                          aria-pressed={temaActual === "claro"}
-                          className={`mpc-tema-opcion ${
-                            temaActual === "claro" ? "mpc-tema-activa" : ""
-                          }`}
-                          onClick={() => establecerTemaDirecto("claro")}
-                        >
-                          <div
-                            className="mpc-tema-preview mpc-preview-claro"
-                            aria-hidden="true"
-                          >
-                            <span className="mpc-pv-rail" />
-                            <span className="mpc-pv-body">
-                              <i />
-                              <i />
-                            </span>
-                          </div>
-                          <div className="mpc-tema-pie">
-                            <IconoSol className="mpc-svg" />
-                            <div>
-                              <strong>Claro</strong>
-                              <small>Ambientes iluminados</small>
-                            </div>
-                            {temaActual === "claro" && (
-                              <span className="mpc-tema-check">
-                                <IconoCheck className="mpc-svg-xs" />
-                              </span>
-                            )}
-                          </div>
-                        </button>
-
-                        <button
-                          type="button"
-                          aria-pressed={temaActual === "oscuro"}
-                          className={`mpc-tema-opcion ${
-                            temaActual === "oscuro" ? "mpc-tema-activa" : ""
-                          }`}
-                          onClick={() => establecerTemaDirecto("oscuro")}
-                        >
-                          <div
-                            className="mpc-tema-preview mpc-preview-oscuro"
-                            aria-hidden="true"
-                          >
-                            <span className="mpc-pv-rail" />
-                            <span className="mpc-pv-body">
-                              <i />
-                              <i />
-                            </span>
-                          </div>
-                          <div className="mpc-tema-pie">
-                            <IconoLuna className="mpc-svg" />
-                            <div>
-                              <strong>Oscuro</strong>
-                              <small>Jornadas prolongadas</small>
-                            </div>
-                            {temaActual === "oscuro" && (
-                              <span className="mpc-tema-check">
-                                <IconoCheck className="mpc-svg-xs" />
-                              </span>
-                            )}
-                          </div>
-                        </button>
-                      </div>
-                    </section>
-
-                    {accionPerfil && (
-                      <>
-                        <hr className="mpc-divisor" />
-                        <section className="mpc-seccion">
-                          <div className="mpc-seccion-cab">
-                            <div>
-                              <h3>Acción rápida del módulo</h3>
-                              <p>
-                                Ejecuta la actualización del panel en el que te
-                                encuentras.
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              className="mpc-btn-secundario"
-                              disabled={accionPerfil.cargando}
-                              onClick={() => {
-                                void accionPerfil.alEjecutar();
-                                alCerrar();
-                              }}
-                            >
-                              <IconoRotar className="mpc-svg" />
-                              <span>
-                                {accionPerfil.cargando
-                                  ? "Actualizando..."
-                                  : accionPerfil.etiqueta}
-                              </span>
-                            </button>
-                          </div>
-                        </section>
-                      </>
-                    )}
-                  </div>
-                )}
               </div>
             )}
           </div>
@@ -1270,7 +1199,7 @@ export function ModalPerfilCuenta({
                   aria-label="Ocultar mensaje"
                   className="mpc-alerta-x"
                 >
-                  ×
+                  <IconoCerrarLocal className="mpc-svg-xs" />
                 </button>
               </div>
             </div>
@@ -1322,7 +1251,7 @@ export function ModalPerfilCuenta({
         @keyframes mpcModalIn {
           from {
             opacity: 0;
-            transform: translateY(10px) scale(0.985);
+            transform: translateY(8px) scale(0.985);
           }
           to {
             opacity: 1;
@@ -1330,10 +1259,21 @@ export function ModalPerfilCuenta({
           }
         }
 
+        @keyframes mpcSheetIn {
+          from {
+            opacity: 0;
+            transform: translateY(24px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
         @keyframes mpcPanelIn {
           from {
             opacity: 0;
-            transform: translateY(5px);
+            transform: translateY(4px);
           }
           to {
             opacity: 1;
@@ -1360,34 +1300,28 @@ export function ModalPerfilCuenta({
           align-items: center;
           justify-content: center;
           padding: 16px;
-          background: rgb(15 23 42 / 36%);
-          backdrop-filter: blur(8px);
-          -webkit-backdrop-filter: blur(8px);
+          background: rgb(15 23 42 / 40%);
+          backdrop-filter: blur(6px);
+          -webkit-backdrop-filter: blur(6px);
           overscroll-behavior: contain;
           animation: mpcFondoIn 180ms ease-out;
         }
 
-        body[data-tema="oscuro"] .mpc-fondo {
-          background: rgb(5 7 11 / 62%);
-        }
-
         .mpc-modal {
           --mpc-bg: #ffffff;
-          --mpc-rail: #f8f9fb;
-          --mpc-surface: #f4f6f9;
+          --mpc-rail: #f7f8fa;
+          --mpc-surface: #f5f7fa;
           --mpc-input: #ffffff;
           --mpc-input-hover: #fbfcfd;
-          --mpc-hover: rgb(15 23 42 / 4.5%);
+          --mpc-hover: rgb(15 23 42 / 5%);
           --mpc-border: rgb(15 23 42 / 8%);
-          --mpc-border-strong: rgb(15 23 42 / 14%);
+          --mpc-border-strong: rgb(15 23 42 / 15%);
           --mpc-text: #0f172a;
           --mpc-muted: #64748b;
           --mpc-accent: #1b5a87;
-          --mpc-accent-soft: rgb(27 90 135 / 8%);
-          --mpc-accent-ring: rgb(27 90 135 / 16%);
+          --mpc-accent-soft: rgb(27 90 135 / 9%);
+          --mpc-accent-ring: rgb(27 90 135 / 18%);
           --mpc-accent-text: #ffffff;
-          --mpc-nav-active-bg: #ffffff;
-          --mpc-nav-active-shadow: 0 1px 2px rgb(15 23 42 / 6%), 0 0 0 1px rgb(15 23 42 / 5%);
           --mpc-danger-bg: #fef2f2;
           --mpc-danger-border: #fecaca;
           --mpc-danger-text: #b91c1c;
@@ -1397,51 +1331,23 @@ export function ModalPerfilCuenta({
           --mpc-sk-a: #edf1f5;
           --mpc-sk-b: #f7f9fb;
 
-          width: min(790px, 100%);
-          height: min(575px, 88dvh);
-          max-height: 92dvh;
+          width: min(740px, 100%);
+          height: auto;
+          min-height: min(430px, 88dvh);
+          max-height: 90dvh;
           display: grid;
-          grid-template-columns: 214px minmax(0, 1fr);
+          grid-template-columns: 208px minmax(0, 1fr);
+          grid-template-rows: minmax(0, 1fr);
           border: 1px solid var(--mpc-border);
-          border-radius: 20px;
+          border-radius: 18px;
           background: var(--mpc-bg);
           color: var(--mpc-text);
           box-shadow:
-            0 24px 60px -16px rgb(15 23 42 / 22%),
-            0 4px 16px -4px rgb(15 23 42 / 8%);
+            0 28px 64px -18px rgb(15 23 42 / 26%),
+            0 4px 14px -4px rgb(15 23 42 / 8%);
           overflow: hidden;
-          animation: mpcModalIn 230ms cubic-bezier(0.16, 1, 0.3, 1);
-        }
-
-        body[data-tema="oscuro"] .mpc-modal {
-          --mpc-bg: #13161c;
-          --mpc-rail: #0f1217;
-          --mpc-surface: #181c24;
-          --mpc-input: #171b22;
-          --mpc-input-hover: #1b2029;
-          --mpc-hover: rgb(255 255 255 / 5%);
-          --mpc-border: rgb(255 255 255 / 8%);
-          --mpc-border-strong: rgb(255 255 255 / 15%);
-          --mpc-text: #f3f4f6;
-          --mpc-muted: #8e98a8;
-          --mpc-accent: #d6b579;
-          --mpc-accent-soft: rgb(214 181 121 / 11%);
-          --mpc-accent-ring: rgb(214 181 121 / 22%);
-          --mpc-accent-text: #111318;
-          --mpc-nav-active-bg: #1c2029;
-          --mpc-nav-active-shadow: 0 1px 3px rgb(0 0 0 / 28%), 0 0 0 1px rgb(255 255 255 / 6%);
-          --mpc-danger-bg: #261417;
-          --mpc-danger-border: rgb(239 68 68 / 28%);
-          --mpc-danger-text: #fca5a5;
-          --mpc-ok-bg: #10241e;
-          --mpc-ok-border: rgb(16 185 129 / 28%);
-          --mpc-ok-text: #6ee7b7;
-          --mpc-sk-a: #1c2029;
-          --mpc-sk-b: #252b36;
-
-          box-shadow:
-            0 28px 70px -14px rgb(0 0 0 / 60%),
-            0 0 0 1px rgb(255 255 255 / 6%);
+          animation: mpcModalIn 220ms cubic-bezier(0.16, 1, 0.3, 1);
+          -webkit-font-smoothing: antialiased;
         }
 
         .mpc-modal *,
@@ -1450,9 +1356,19 @@ export function ModalPerfilCuenta({
           box-sizing: border-box;
         }
 
-        .mpc-svg { width: 15px; height: 15px; flex-shrink: 0; }
+        .mpc-svg { width: 16px; height: 16px; flex-shrink: 0; }
         .mpc-svg-xs { width: 12px; height: 12px; flex-shrink: 0; }
-        .mpc-svg-lg { width: 18px; height: 18px; flex-shrink: 0; }
+        .mpc-svg-lg { width: 19px; height: 19px; flex-shrink: 0; }
+
+        /* Vista simple (solo identidad): modal compacto que se ajusta al contenido */
+        .mpc-modal.mpc-modal-compacto {
+          width: min(520px, 100%);
+          min-height: 0;
+          grid-template-columns: 184px minmax(0, 1fr);
+        }
+        .mpc-modal-compacto .mpc-cuerpo {
+          padding-bottom: 20px;
+        }
 
         /* Riel lateral */
         .mpc-lateral {
@@ -1462,23 +1378,25 @@ export function ModalPerfilCuenta({
           background: var(--mpc-rail);
           border-right: 1px solid var(--mpc-border);
           padding: 18px 12px 14px;
-          gap: 18px;
+          gap: 16px;
         }
 
         .mpc-identidad {
           display: flex;
           align-items: center;
-          gap: 10px;
-          padding: 2px 6px;
+          gap: 11px;
+          padding: 4px 6px 14px;
+          border-bottom: 1px solid var(--mpc-border);
           min-width: 0;
         }
 
         .mpc-avatar {
-          width: 38px;
-          height: 38px;
+          width: 40px;
+          height: 40px;
           border-radius: 999px;
           background: var(--mpc-accent-soft);
           color: var(--mpc-accent);
+          box-shadow: 0 0 0 1px var(--mpc-border);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -1486,8 +1404,8 @@ export function ModalPerfilCuenta({
           flex-shrink: 0;
         }
         .mpc-avatar-img {
-          width: 38px;
-          height: 38px;
+          width: 40px;
+          height: 40px;
           object-fit: cover;
         }
 
@@ -1501,7 +1419,7 @@ export function ModalPerfilCuenta({
         .mpc-identidad-texto strong {
           font-size: 13px;
           font-weight: 650;
-          line-height: 1.2;
+          line-height: 1.25;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
@@ -1523,11 +1441,12 @@ export function ModalPerfilCuenta({
         }
 
         .mpc-nav-item {
+          position: relative;
           display: flex;
           align-items: center;
-          gap: 9px;
+          gap: 10px;
           width: 100%;
-          padding: 8px 11px;
+          padding: 9px 12px;
           border: none;
           border-radius: 10px;
           background: transparent;
@@ -1539,7 +1458,6 @@ export function ModalPerfilCuenta({
           transition:
             background-color 160ms ease,
             color 160ms ease,
-            box-shadow 160ms ease,
             transform 120ms ease;
         }
         .mpc-nav-item:hover {
@@ -1549,53 +1467,61 @@ export function ModalPerfilCuenta({
         .mpc-nav-item:active {
           transform: scale(0.985);
         }
-        .mpc-nav-activa {
-          background: var(--mpc-nav-active-bg);
-          color: var(--mpc-text);
-          font-weight: 600;
-          box-shadow: var(--mpc-nav-active-shadow);
-        }
-        .mpc-nav-activa .mpc-svg {
-          color: var(--mpc-accent);
-        }
+        .mpc-nav-activa,
         .mpc-nav-activa:hover {
-          background: var(--mpc-nav-active-bg);
+          background: var(--mpc-accent-soft);
+          color: var(--mpc-accent);
+          font-weight: 620;
+        }
+        .mpc-nav-activa::before {
+          content: "";
+          position: absolute;
+          left: -12px;
+          top: 9px;
+          bottom: 9px;
+          width: 3px;
+          border-radius: 0 3px 3px 0;
+          background: var(--mpc-accent);
         }
 
         .mpc-lateral-pie {
           display: flex;
           flex-direction: column;
           gap: 2px;
-          padding-top: 8px;
+          padding-top: 10px;
+          border-top: 1px solid var(--mpc-border);
         }
 
         .mpc-accion-sutil {
           display: flex;
           align-items: center;
-          gap: 9px;
+          gap: 10px;
           width: 100%;
-          padding: 7px 11px;
+          padding: 8px 12px;
           border: none;
           border-radius: 9px;
           background: transparent;
           color: var(--mpc-muted);
           font-size: 12.5px;
           font-weight: 550;
+          text-align: left;
           cursor: pointer;
           transition: background-color 150ms ease, color 150ms ease;
         }
-        .mpc-accion-sutil:hover {
+        .mpc-accion-sutil:hover:not(:disabled) {
           background: var(--mpc-hover);
           color: var(--mpc-text);
         }
+        .mpc-accion-sutil:disabled {
+          opacity: 0.55;
+          cursor: not-allowed;
+        }
         .mpc-accion-peligro {
           color: var(--mpc-danger-text);
-          opacity: 0.88;
         }
-        .mpc-accion-peligro:hover {
+        .mpc-accion-peligro:hover:not(:disabled) {
           background: var(--mpc-danger-bg);
           color: var(--mpc-danger-text);
-          opacity: 1;
         }
 
         /* Lienzo derecho */
@@ -1614,24 +1540,26 @@ export function ModalPerfilCuenta({
           align-items: flex-start;
           justify-content: space-between;
           gap: 12px;
-          padding: 20px 26px 12px;
+          padding: 22px 28px 14px;
+          border-bottom: 1px solid var(--mpc-border);
         }
         .mpc-cabecera-texto h2 {
           margin: 0;
-          font-size: 16.5px;
+          font-size: 17px;
           font-weight: 700;
           letter-spacing: -0.015em;
           line-height: 1.2;
         }
         .mpc-cabecera-texto p {
-          margin: 3px 0 0;
+          margin: 4px 0 0;
           font-size: 12.5px;
           color: var(--mpc-muted);
+          line-height: 1.4;
         }
 
         .mpc-btn-cerrar {
-          width: 30px;
-          height: 30px;
+          width: 32px;
+          height: 32px;
           border-radius: 999px;
           border: none;
           background: transparent;
@@ -1658,12 +1586,12 @@ export function ModalPerfilCuenta({
           min-height: 0;
           overflow-y: auto;
           overscroll-behavior: contain;
-          padding: 6px 26px 22px;
+          padding: 20px 28px 26px;
           scrollbar-width: thin;
           scrollbar-color: var(--mpc-border-strong) transparent;
         }
         .mpc-cuerpo::-webkit-scrollbar {
-          width: 5px;
+          width: 6px;
         }
         .mpc-cuerpo::-webkit-scrollbar-thumb {
           background: var(--mpc-border-strong);
@@ -1677,9 +1605,9 @@ export function ModalPerfilCuenta({
         /* Toast flotante */
         .mpc-toast-wrap {
           position: absolute;
-          left: 26px;
+          left: 28px;
           bottom: 18px;
-          max-width: calc(100% - 190px);
+          max-width: calc(100% - 56px);
           z-index: 10;
           pointer-events: none;
         }
@@ -1689,26 +1617,29 @@ export function ModalPerfilCuenta({
           display: inline-flex;
           align-items: center;
           gap: 8px;
-          padding: 8px 12px;
-          border-radius: 10px;
-          font-size: 12px;
+          padding: 9px 12px;
+          border-radius: 11px;
+          font-size: 12.5px;
           font-weight: 600;
-          box-shadow: 0 8px 24px -6px rgb(0 0 0 / 18%);
+          box-shadow: 0 10px 26px -8px rgb(0 0 0 / 22%);
           animation: mpcToastIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
         }
         .mpc-alerta span {
           min-width: 0;
-          line-height: 1.3;
+          line-height: 1.35;
         }
         .mpc-alerta-x {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
           border: none;
           background: transparent;
           color: inherit;
-          opacity: 0.65;
-          font-size: 15px;
+          opacity: 0.6;
           line-height: 1;
           cursor: pointer;
-          padding: 2px 3px;
+          padding: 4px;
+          border-radius: 6px;
         }
         .mpc-alerta-x:hover {
           opacity: 1;
@@ -1739,7 +1670,7 @@ export function ModalPerfilCuenta({
           font-weight: 600;
         }
         .mpc-meta-compacta {
-          margin-top: 3px;
+          margin-top: 4px;
           font-size: 11.5px;
         }
         .mpc-sep {
@@ -1757,7 +1688,7 @@ export function ModalPerfilCuenta({
           justify-content: space-between;
           gap: 12px;
           flex-wrap: wrap;
-          padding: 11px 14px;
+          padding: 13px 15px;
           border-radius: 12px;
           background: var(--mpc-surface);
           border: 1px solid var(--mpc-border);
@@ -1776,18 +1707,23 @@ export function ModalPerfilCuenta({
           font-weight: 700;
           color: var(--mpc-accent);
           text-transform: uppercase;
-          letter-spacing: 0.05em;
+          letter-spacing: 0.06em;
         }
         .mpc-codigo-valor {
+          display: block;
           font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
           font-size: 15.5px;
           font-weight: 750;
           letter-spacing: 0.06em;
           color: var(--mpc-text);
+          overflow-wrap: anywhere;
+        }
+        .mpc-destacado-linea .mpc-codigo-valor {
+          display: inline;
         }
         .mpc-destacado small {
           display: block;
-          margin-top: 2px;
+          margin-top: 3px;
           font-size: 11.5px;
           color: var(--mpc-muted);
         }
@@ -1797,16 +1733,16 @@ export function ModalPerfilCuenta({
         .mpc-secciones {
           display: flex;
           flex-direction: column;
-          gap: 15px;
+          gap: 18px;
         }
 
         .mpc-seccion {
           display: flex;
           flex-direction: column;
-          gap: 12px;
+          gap: 14px;
         }
         .mpc-bloque-suave {
-          padding: 16px;
+          padding: 18px;
           border-radius: 12px;
           background: var(--mpc-surface);
           border: 1px solid var(--mpc-border);
@@ -1820,7 +1756,7 @@ export function ModalPerfilCuenta({
           margin: 3px 0 0;
           font-size: 12px;
           color: var(--mpc-muted);
-          line-height: 1.45;
+          line-height: 1.5;
         }
         .mpc-seccion-cab {
           display: flex;
@@ -1833,6 +1769,7 @@ export function ModalPerfilCuenta({
           display: flex;
           align-items: center;
           gap: 8px;
+          flex-wrap: wrap;
         }
         .mpc-seccion-acciones {
           display: flex;
@@ -1850,38 +1787,42 @@ export function ModalPerfilCuenta({
         .mpc-grid {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 12px;
+          gap: 14px;
         }
         .mpc-campo {
           display: flex;
           flex-direction: column;
-          gap: 5px;
+          gap: 6px;
           min-width: 0;
         }
         .mpc-campo-full {
           grid-column: 1 / -1;
         }
         .mpc-campo span {
-          font-size: 11.5px;
-          font-weight: 550;
-          color: var(--mpc-muted);
+          font-size: 12px;
+          font-weight: 600;
+          color: #475569;
         }
         .mpc-campo input {
-          height: 36px;
+          height: 38px;
           width: 100%;
-          padding: 0 11px;
-          border-radius: 9px;
+          padding: 0 12px;
+          border-radius: 10px;
           border: 1px solid var(--mpc-border-strong);
           background: var(--mpc-input);
           color: var(--mpc-text);
-          font-size: 13px;
+          font-size: 13.5px;
           transition:
             border-color 150ms ease,
             background-color 150ms ease,
             box-shadow 150ms ease;
         }
+        .mpc-campo input::placeholder {
+          color: #94a3b8;
+        }
         .mpc-campo input:hover {
           background: var(--mpc-input-hover);
+          border-color: rgb(15 23 42 / 24%);
         }
         .mpc-campo input:focus {
           outline: none;
@@ -1894,11 +1835,11 @@ export function ModalPerfilCuenta({
           display: flex;
           justify-content: flex-end;
           gap: 8px;
-          padding-top: 4px;
+          padding-top: 2px;
         }
 
         .mpc-estado-tag {
-          padding: 2px 8px;
+          padding: 2px 9px;
           border-radius: 999px;
           font-size: 10.5px;
           font-weight: 650;
@@ -1913,118 +1854,6 @@ export function ModalPerfilCuenta({
           color: var(--mpc-muted);
         }
 
-        /* Selector de tema con miniatura */
-        .mpc-tema-grid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 12px;
-        }
-        .mpc-tema-opcion {
-          display: flex;
-          flex-direction: column;
-          gap: 10px;
-          padding: 10px;
-          border-radius: 13px;
-          border: 1px solid var(--mpc-border-strong);
-          background: transparent;
-          color: var(--mpc-text);
-          text-align: left;
-          cursor: pointer;
-          transition:
-            border-color 160ms ease,
-            background-color 160ms ease,
-            box-shadow 160ms ease,
-            transform 120ms ease;
-        }
-        .mpc-tema-opcion:hover {
-          background: var(--mpc-hover);
-        }
-        .mpc-tema-opcion:active {
-          transform: scale(0.985);
-        }
-        .mpc-tema-activa {
-          border-color: var(--mpc-accent);
-          background: var(--mpc-accent-soft);
-          box-shadow: 0 0 0 1px var(--mpc-accent);
-        }
-
-        .mpc-tema-preview {
-          height: 58px;
-          border-radius: 8px;
-          display: grid;
-          grid-template-columns: 32% 1fr;
-          overflow: hidden;
-          border: 1px solid rgb(128 128 128 / 18%);
-        }
-        .mpc-preview-claro {
-          background: #ffffff;
-        }
-        .mpc-preview-claro .mpc-pv-rail {
-          background: #f1f5f9;
-          border-right: 1px solid #e2e8f0;
-        }
-        .mpc-preview-claro .mpc-pv-body i {
-          background: #e2e8f0;
-        }
-        .mpc-preview-oscuro {
-          background: #13161c;
-        }
-        .mpc-preview-oscuro .mpc-pv-rail {
-          background: #0c0e13;
-          border-right: 1px solid #232834;
-        }
-        .mpc-preview-oscuro .mpc-pv-body i {
-          background: #252b38;
-        }
-        .mpc-pv-body {
-          display: flex;
-          flex-direction: column;
-          justify-content: center;
-          gap: 6px;
-          padding: 10px;
-        }
-        .mpc-pv-body i {
-          display: block;
-          height: 6px;
-          border-radius: 999px;
-          width: 78%;
-        }
-        .mpc-pv-body i:last-child {
-          width: 48%;
-          opacity: 0.7;
-        }
-
-        .mpc-tema-pie {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          padding: 0 2px;
-        }
-        .mpc-tema-pie strong {
-          display: block;
-          font-size: 13px;
-          font-weight: 650;
-          line-height: 1.2;
-        }
-        .mpc-tema-pie small {
-          display: block;
-          margin-top: 1px;
-          font-size: 11px;
-          color: var(--mpc-muted);
-        }
-        .mpc-tema-check {
-          margin-left: auto;
-          width: 20px;
-          height: 20px;
-          border-radius: 999px;
-          background: var(--mpc-accent);
-          color: var(--mpc-accent-text);
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-        }
-
         /* Botones */
         .mpc-btn-primario,
         .mpc-btn-secundario,
@@ -2032,10 +1861,10 @@ export function ModalPerfilCuenta({
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 6px;
-          height: 35px;
-          padding: 0 14px;
-          border-radius: 9px;
+          gap: 7px;
+          height: 36px;
+          padding: 0 15px;
+          border-radius: 10px;
           font-size: 12.5px;
           font-weight: 600;
           cursor: pointer;
@@ -2046,6 +1875,7 @@ export function ModalPerfilCuenta({
             border-color 140ms ease,
             background-color 140ms ease,
             color 140ms ease,
+            box-shadow 140ms ease,
             transform 110ms ease;
         }
         .mpc-btn-primario:active:not(:disabled),
@@ -2056,9 +1886,11 @@ export function ModalPerfilCuenta({
         .mpc-btn-primario {
           background: var(--mpc-accent);
           color: var(--mpc-accent-text);
+          box-shadow: 0 1px 2px rgb(15 23 42 / 14%);
         }
         .mpc-btn-primario:hover:not(:disabled) {
-          opacity: 0.9;
+          opacity: 0.92;
+          box-shadow: 0 4px 12px -4px rgb(27 90 135 / 50%);
         }
         .mpc-btn-secundario {
           background: var(--mpc-bg);
@@ -2067,9 +1899,11 @@ export function ModalPerfilCuenta({
         }
         .mpc-btn-secundario:hover:not(:disabled) {
           border-color: var(--mpc-accent);
-          background: var(--mpc-hover);
+          background: var(--mpc-accent-soft);
+          color: var(--mpc-accent);
         }
-        .mpc-btn-exito {
+        .mpc-btn-exito,
+        .mpc-btn-exito:hover:not(:disabled) {
           border-color: var(--mpc-ok-border);
           background: var(--mpc-ok-bg);
           color: var(--mpc-ok-text);
@@ -2080,7 +1914,8 @@ export function ModalPerfilCuenta({
           color: var(--mpc-danger-text);
         }
         .mpc-btn-primario:disabled,
-        .mpc-btn-secundario:disabled {
+        .mpc-btn-secundario:disabled,
+        .mpc-btn-peligro:disabled {
           opacity: 0.5;
           cursor: not-allowed;
         }
@@ -2090,8 +1925,7 @@ export function ModalPerfilCuenta({
         .mpc-btn-cerrar:focus-visible,
         .mpc-btn-primario:focus-visible,
         .mpc-btn-secundario:focus-visible,
-        .mpc-btn-peligro:focus-visible,
-        .mpc-tema-opcion:focus-visible {
+        .mpc-btn-peligro:focus-visible {
           outline: 2px solid var(--mpc-accent);
           outline-offset: 2px;
         }
@@ -2104,7 +1938,7 @@ export function ModalPerfilCuenta({
         .mpc-skeleton {
           display: flex;
           flex-direction: column;
-          gap: 15px;
+          gap: 18px;
         }
         .mpc-sk-meta {
           display: flex;
@@ -2131,8 +1965,8 @@ export function ModalPerfilCuenta({
         }
         .mpc-sk-pill { width: 92px; height: 14px; }
         .mpc-sk-sm { width: 38%; height: 11px; }
-        .mpc-sk-input { width: 100%; height: 36px; border-radius: 9px; }
-        .mpc-sk-boton { width: 136px; height: 35px; border-radius: 9px; }
+        .mpc-sk-input { width: 100%; height: 38px; border-radius: 10px; }
+        .mpc-sk-boton { width: 136px; height: 36px; border-radius: 10px; }
 
         @media (prefers-reduced-motion: reduce) {
           .mpc-fondo,
@@ -2151,53 +1985,82 @@ export function ModalPerfilCuenta({
           display: none;
         }
 
+        /* Tablet / escritorio angosto */
+        @media (max-width: 780px) and (min-width: 701px) {
+          .mpc-modal {
+            grid-template-columns: 188px minmax(0, 1fr);
+          }
+          .mpc-modal.mpc-modal-compacto {
+            grid-template-columns: 172px minmax(0, 1fr);
+          }
+          .mpc-cabecera {
+            padding: 20px 22px 12px;
+          }
+          .mpc-cuerpo {
+            padding: 18px 22px 22px;
+          }
+          .mpc-toast-wrap {
+            left: 22px;
+            max-width: calc(100% - 44px);
+          }
+        }
+
         /* Pantallas de poca altura */
         @media (max-height: 660px) {
           .mpc-modal {
-            height: min(535px, 94dvh);
+            min-height: 0;
+            max-height: 94dvh;
           }
           .mpc-cabecera {
-            padding: 15px 22px 8px;
+            padding: 16px 24px 10px;
           }
           .mpc-cuerpo {
-            padding: 4px 22px 16px;
+            padding: 14px 24px 18px;
           }
           .mpc-form,
           .mpc-secciones {
-            gap: 11px;
+            gap: 13px;
           }
           .mpc-grid {
             gap: 10px;
           }
           .mpc-campo input {
-            height: 33px;
+            height: 35px;
           }
         }
 
-        /* Móvil y tablet angosto */
+        /* Móvil: hoja inferior */
         @media (max-width: 700px) {
           .mpc-fondo {
-            padding: 10px;
+            padding: 0;
+            align-items: flex-end;
           }
-          .mpc-modal {
-            height: min(670px, 94dvh);
-            border-radius: 16px;
+          .mpc-modal,
+          .mpc-modal.mpc-modal-compacto {
+            width: 100%;
+            height: auto;
+            min-height: 0;
+            max-height: 92dvh;
+            border-radius: 20px 20px 0 0;
+            border-bottom: none;
             grid-template-columns: minmax(0, 1fr);
             grid-template-rows: auto minmax(0, 1fr);
+            animation: mpcSheetIn 260ms cubic-bezier(0.16, 1, 0.3, 1);
           }
           .mpc-lateral {
             border-right: none;
             border-bottom: 1px solid var(--mpc-border);
-            padding: 12px 14px 10px;
+            padding: 14px 14px 10px;
             gap: 10px;
           }
           .mpc-identidad {
             padding: 0;
+            border-bottom: none;
           }
           .mpc-nav {
             flex-direction: row;
             overflow-x: auto;
-            gap: 4px;
+            gap: 6px;
             scrollbar-width: none;
           }
           .mpc-nav::-webkit-scrollbar {
@@ -2206,8 +2069,12 @@ export function ModalPerfilCuenta({
           .mpc-nav-item {
             width: auto;
             flex-shrink: 0;
-            padding: 7px 11px;
-            font-size: 12px;
+            padding: 8px 13px;
+            font-size: 12.5px;
+            border-radius: 999px;
+          }
+          .mpc-nav-activa::before {
+            display: none;
           }
           .mpc-lateral-pie,
           .mpc-solo-escritorio {
@@ -2217,30 +2084,59 @@ export function ModalPerfilCuenta({
             display: inline-flex;
           }
           .mpc-cabecera {
-            padding: 14px 16px 8px;
+            padding: 14px 16px 10px;
           }
           .mpc-cuerpo {
-            padding: 4px 16px 16px;
+            padding: 16px 16px 18px;
           }
-          .mpc-grid,
-          .mpc-tema-grid {
-            grid-template-columns: 1fr;
+          .mpc-grid {
+            grid-template-columns: minmax(0, 1fr);
+          }
+          .mpc-campo input {
+            height: 42px;
+            font-size: 16px; /* evita el zoom automático en iOS */
+          }
+          .mpc-btn-primario,
+          .mpc-btn-secundario,
+          .mpc-btn-peligro {
+            height: 42px;
+          }
+          .mpc-form-acciones .mpc-btn-primario {
+            width: 100%;
+          }
+          .mpc-destacado .mpc-btn-secundario {
+            width: 100%;
+          }
+          .mpc-seccion-cab > .mpc-btn-secundario {
+            width: 100%;
           }
           .mpc-toast-wrap {
             left: 16px;
             right: 16px;
-            bottom: 66px;
+            bottom: calc(72px + env(safe-area-inset-bottom, 0px));
             max-width: none;
+          }
+          .mpc-alerta {
+            width: 100%;
+          }
+          .mpc-alerta span {
+            flex: 1;
           }
           .mpc-pie-movil {
             flex-shrink: 0;
-            display: flex;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
             align-items: center;
-            justify-content: space-between;
             gap: 8px;
-            padding: 10px 16px;
+            padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
             border-top: 1px solid var(--mpc-border);
             background: var(--mpc-rail);
+          }
+        }
+
+        @media (max-width: 380px) {
+          .mpc-pie-movil {
+            grid-template-columns: minmax(0, 1fr);
           }
         }
       `}</style>

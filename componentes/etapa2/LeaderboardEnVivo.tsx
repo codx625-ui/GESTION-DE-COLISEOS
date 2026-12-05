@@ -232,7 +232,6 @@ export function LeaderboardEnVivo({
             <div className="flex items-center gap-4">
               <div className="relative">
                 <AvatarGalpon
-                  fotoUrl={lider.fotoUrl}
                   nombreGalpon={lider.nombreGalpon}
                   claseContenedor="h-16 w-16 rounded-2xl border-2 border-[var(--rol-acento)] bg-[var(--rol-superficie)]"
                   claseTextoFallback="text-xl font-black"
@@ -346,7 +345,6 @@ export function LeaderboardEnVivo({
                   <td>
                     <div className="flex items-center gap-3">
                       <AvatarGalpon
-                        fotoUrl={item.fotoUrl}
                         nombreGalpon={item.nombreGalpon}
                         claseContenedor="h-9 w-9 bg-[var(--rol-panel)]"
                         claseTextoFallback="text-xs font-bold"

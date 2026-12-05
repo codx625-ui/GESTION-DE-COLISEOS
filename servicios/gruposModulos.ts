@@ -65,7 +65,7 @@ export const gruposModulos: readonly GrupoModulo[] = [
         nivel: "complementario",
       },
       {
-        ruta: "/tv",
+        ruta: "/pantalla-tv",
         etiqueta: "Pantalla TV en vivo",
         puesto: "Proyección en pantalla externa",
         rolCorto: "Público",

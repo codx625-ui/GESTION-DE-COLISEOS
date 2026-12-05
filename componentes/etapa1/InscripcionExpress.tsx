@@ -126,53 +126,6 @@ const IconoTresPuntos = ({ className = "" }: { className?: string }) => (
   </svg>
 );
 
-async function validarYLeerFotoGalpon(archivo: File): Promise<string> {
-  const tiposPermitidos = ["image/jpeg", "image/png", "image/webp"];
-  if (!tiposPermitidos.includes(archivo.type.toLowerCase())) {
-    throw new Error("Solo se permiten imágenes JPEG, PNG o WEBP.");
-  }
-  const maximoBytes = 2 * 1024 * 1024;
-  if (archivo.size <= 0 || archivo.size > maximoBytes) {
-    throw new Error("La fotografía del galpón debe pesar como máximo 2 MB.");
-  }
-  const buffer = await archivo.slice(0, 12).arrayBuffer();
-  const bytes = new Uint8Array(buffer);
-  const esJpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-  const esPng =
-    bytes.length >= 4 &&
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47;
-  const esWebp =
-    bytes.length >= 12 &&
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x46 &&
-    bytes[8] === 0x57 &&
-    bytes[9] === 0x45 &&
-    bytes[10] === 0x42 &&
-    bytes[11] === 0x50;
-
-  if (!esJpeg && !esPng && !esWebp) {
-    throw new Error("El contenido real de la imagen no corresponde a JPEG, PNG o WEBP.");
-  }
-
-  return await new Promise<string>((resolve, reject) => {
-    const lector = new FileReader();
-    lector.onload = () => {
-      if (typeof lector.result === "string" && lector.result.startsWith("data:image/")) {
-        resolve(lector.result);
-      } else {
-        reject(new Error("No se pudo procesar la fotografía seleccionada."));
-      }
-    };
-    lector.onerror = () => reject(new Error("No se pudo leer el archivo seleccionado."));
-    lector.readAsDataURL(archivo);
-  });
-}
-
 export function InscripcionExpress({
   galpones,
   gallos,
@@ -201,9 +154,6 @@ export function InscripcionExpress({
   );
   const [avisoPrefijoCelular, setAvisoPrefijoCelular] = useState(false);
   const [ciudad, setCiudad] = useState(borradorInicial?.ciudad ?? "");
-  const [fotoUrl, setFotoUrl] = useState<string | undefined>(
-    borradorInicial?.fotoUrl
-  );
 
   // Menú contextual de 3 puntos y modales de confirmación
   const [menuFlotante, setMenuFlotante] = useState<MenuFlotanteGalpon | null>(
@@ -460,7 +410,6 @@ export function InscripcionExpress({
       telefono: celularLimpio,
       ciudad: ciudad.trim(),
       pais: "Perú",
-      fotoUrl,
     });
   };
 
@@ -534,7 +483,6 @@ export function InscripcionExpress({
         <form
           onSubmit={manejarContinuarAPesaje}
           className="ie-card ie-form-card"
-          style={{ border: "none", background: "transparent", padding: "4px 12px 4px 4px" }}
         >
           <div className="ie-fields ie-fields-scroll">
             <div className="ie-field">
@@ -719,47 +667,7 @@ export function InscripcionExpress({
                 />
               </div>
             </div>
-
-            <div className="ie-field">
-              <div className="ie-label-row">
-                <label htmlFor="fotoGalpon" className="ie-label">
-                  Foto o insignia del galpón (opcional)
-                </label>
-                {fotoUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setFotoUrl(undefined)}
-                    className="ie-counter cursor-pointer underline"
-                  >
-                    Quitar imagen
-                  </button>
-                )}
-              </div>
-              <input
-                id="fotoGalpon"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={async (e) => {
-                  const archivo = e.target.files?.[0];
-                  if (!archivo) return;
-                  try {
-                    const dataUrl = await validarYLeerFotoGalpon(archivo);
-                    setErrorFormulario(null);
-                    setFotoUrl(dataUrl);
-                  } catch (err: unknown) {
-                    setFotoUrl(undefined);
-                    setErrorFormulario(
-                      err instanceof Error
-                        ? err.message
-                        : "Archivo de imagen no válido."
-                    );
-                    e.target.value = "";
-                  }
-                }}
-                className="ie-input"
-              />
-            </div>
-          </div>
+</div>
 
           <div className="ie-footer-stack">
             <button
@@ -906,16 +814,8 @@ export function InscripcionExpress({
                             <div className="ie-item-avatar">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
-                                src={
-                                  galpon.fotoUrl ||
-                                  generarAvatar(galpon.nombreDuenio)
-                                }
+                                src={generarAvatar(galpon.nombreDuenio)}
                                 alt={galpon.nombreDuenio}
-                                onError={(e) => {
-                                  e.currentTarget.src = generarAvatar(
-                                    galpon.nombreDuenio
-                                  );
-                                }}
                               />
                             </div>
 

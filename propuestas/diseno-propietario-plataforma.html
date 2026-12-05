@@ -1,0 +1,628 @@
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<div id="propuesta-panel-plataforma">
+  <style>
+    #propuesta-panel-plataforma,
+    #propuesta-panel-plataforma *,
+    #propuesta-panel-plataforma *::before,
+    #propuesta-panel-plataforma *::after { box-sizing: border-box; }
+
+    #propuesta-panel-plataforma {
+      --fondo: var(--background, #eef2f7);
+      --superficie: var(--card, #ffffff);
+      --texto: var(--foreground, #111827);
+      --texto-secundario: var(--muted-foreground, #596579);
+      --borde: var(--border, #dce3ec);
+      --borde-fuerte: #c8d3df;
+      --azul: var(--primary, #1d356b);
+      --azul-oscuro: #172042;
+      --azul-suave: #e8eff8;
+      --verde: #047857;
+      --verde-suave: #e7f5ed;
+      --ambar: #a16207;
+      --ambar-suave: #fff6e5;
+      --rojo: #b42318;
+      --rojo-suave: #fff0ef;
+      width: 100%;
+      min-height: 100vh;
+      color: var(--texto);
+      background: var(--fondo);
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    #propuesta-panel-plataforma * { box-sizing: border-box; }
+    #propuesta-panel-plataforma button,
+    #propuesta-panel-plataforma input,
+    #propuesta-panel-plataforma textarea { font: inherit; }
+    #propuesta-panel-plataforma button { cursor: pointer; }
+    #propuesta-panel-plataforma :is(button, input, textarea, [role="tab"]):focus-visible {
+      outline: 2px solid #3988bd;
+      outline-offset: 2px;
+    }
+
+    /* La barra global conserva el puesto del mensaje y el perfil. */
+    #propuesta-panel-plataforma .barra-global {
+      position: sticky;
+      z-index: 30;
+      top: 0;
+      width: 100%;
+      border-bottom: 1px solid #d3dee8;
+      background: #f8fbfe;
+      color: #0f1e2b;
+    }
+    #propuesta-panel-plataforma .barra-interna {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: min(100%, 1380px);
+      min-height: 64px;
+      margin: 0 auto;
+      padding: 8px clamp(12px, 2vw, 24px);
+    }
+    #propuesta-panel-plataforma .identidad { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; }
+    #propuesta-panel-plataforma .rol { color: #1b5a87; font-size: 11px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+    #propuesta-panel-plataforma .nombre-seccion { overflow: hidden; font-size: 14px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+    #propuesta-panel-plataforma .mensaje-global {
+      position: absolute;
+      z-index: 2;
+      top: 50%;
+      left: 50%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: min(620px, calc(100% - 420px));
+      min-width: 0;
+      padding: 5px 8px 5px 13px;
+      transform: translate(-50%, -50%);
+      border: 1px solid #f1d38e;
+      border-radius: 10px;
+      color: #854d0e;
+      background: #fff6e4;
+      font-size: 12px;
+      line-height: 1.3;
+    }
+    #propuesta-panel-plataforma .mensaje-global[data-tipo="exito"] { border-color: #9ae6b4; color: #065f46; background: #e6f9ee; }
+    #propuesta-panel-plataforma .mensaje-global[data-tipo="error"] { border-color: #f2b5bd; color: #9c0c24; background: #fde8ea; }
+    #propuesta-panel-plataforma .mensaje-global[hidden] { display: none; }
+    #propuesta-panel-plataforma .mensaje-icono { display: grid; width: 22px; height: 22px; flex: 0 0 22px; place-items: center; border-radius: 50%; background: color-mix(in srgb, currentColor 12%, transparent); font-weight: 800; }
+    #propuesta-panel-plataforma .mensaje-texto { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #propuesta-panel-plataforma .mensaje-texto strong { font-weight: 750; }
+    #propuesta-panel-plataforma .mensaje-revisar { min-height: 28px; flex: 0 0 auto; padding: 3px 10px; border: 1px solid #1b5a87; border-radius: 7px; color: #ffffff; background: #1b5a87; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    #propuesta-panel-plataforma .mensaje-cerrar { width: 24px; height: 24px; flex: 0 0 24px; border: 0; border-radius: 6px; color: currentColor; background: transparent; font-size: 17px; line-height: 1; }
+    #propuesta-panel-plataforma .mensaje-cerrar:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+    #propuesta-panel-plataforma .boton-perfil { display: inline-flex; width: 52px; height: 50px; flex: 0 0 auto; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1px solid #d3dee8; border-radius: 10px; color: #0f1e2b; background: #ffffff; font-size: 11px; font-weight: 650; }
+    #propuesta-panel-plataforma .avatar-perfil { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid #f2b5bd; border-radius: 50%; color: #9c0c24; background: #fde8ea; font-size: 11px; font-weight: 750; }
+
+    #propuesta-panel-plataforma .contenido { width: min(100%, 1380px); margin: 0 auto; padding: 12px clamp(12px, 2vw, 24px) 18px; }
+    #propuesta-panel-plataforma .pantalla { display: flex; min-height: calc(100vh - 90px); flex-direction: column; gap: 14px; }
+    #propuesta-panel-plataforma .indicadores { display: grid; flex: 0 0 auto; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    #propuesta-panel-plataforma .indicador {
+      position: relative;
+      display: flex;
+      min-width: 0;
+      min-height: 132px;
+      flex-direction: column;
+      gap: 7px;
+      padding: 17px 18px;
+      border: 1px solid var(--borde);
+      border-radius: 12px;
+      background: var(--superficie);
+      box-shadow: 0 2px 8px rgb(15 23 42 / 3%);
+    }
+    #propuesta-panel-plataforma .indicador-destacado { border-top: 3px solid var(--azul); padding-top: 15px; }
+    #propuesta-panel-plataforma .indicador-con-accion { padding-right: 110px; }
+    #propuesta-panel-plataforma .indicador-etiqueta { color: var(--texto-secundario); font-size: 12px; font-weight: 650; }
+    #propuesta-panel-plataforma .indicador-valor { display: block; font-size: 29px; font-weight: 760; line-height: 1.05; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+    #propuesta-panel-plataforma .indicador-valor.alerta { color: var(--rojo); }
+    #propuesta-panel-plataforma .indicador-detalle { display: flex; min-width: 0; flex-wrap: wrap; gap: 5px 8px; margin-top: auto; color: var(--texto-secundario); font-size: 11px; }
+    #propuesta-panel-plataforma .indicador-detalle .activo { color: var(--verde); font-weight: 700; }
+    #propuesta-panel-plataforma .indicador-detalle span { overflow-wrap: anywhere; }
+    #propuesta-panel-plataforma .accion-indicador { position: absolute; top: 13px; right: 13px; min-height: 30px; padding: 0 9px; border: 1px solid var(--borde-fuerte); border-radius: 8px; color: var(--azul-oscuro); background: #ffffff; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+    #propuesta-panel-plataforma .accion-indicador:hover { border-color: var(--azul); background: var(--azul-suave); }
+    #propuesta-panel-plataforma .crecimiento-linea { display: flex; align-items: center; gap: 12px; }
+    #propuesta-panel-plataforma .crecimiento-linea .indicador-valor { flex: 0 0 auto; }
+    #propuesta-panel-plataforma .barra-crecimiento { height: 7px; flex: 1 1 auto; overflow: hidden; border-radius: 99px; background: #e5eaf0; }
+    #propuesta-panel-plataforma .barra-crecimiento span { display: block; width: 72%; height: 100%; border-radius: inherit; background: var(--azul); }
+
+    #propuesta-panel-plataforma .registros { display: flex; min-height: 360px; flex: 1 1 auto; flex-direction: column; overflow: hidden; border: 1px solid var(--borde); border-radius: 12px; background: var(--superficie); box-shadow: 0 2px 8px rgb(15 23 42 / 3%); }
+    #propuesta-panel-plataforma .barra-registros { display: grid; flex: 0 0 auto; grid-template-columns: minmax(250px, 1fr) minmax(340px, 440px) minmax(210px, 257px); align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--borde); background: var(--superficie); }
+    #propuesta-panel-plataforma .busqueda { display: block; width: 100%; min-width: 0; }
+    #propuesta-panel-plataforma .busqueda input { width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--borde-fuerte); border-radius: 8px; color: var(--texto); background: var(--superficie); font-size: 12px; }
+    #propuesta-panel-plataforma .busqueda input::placeholder { color: #64748b; }
+    #propuesta-panel-plataforma .pestanas { display: flex; min-width: 0; gap: 5px; padding: 3px; border: 1px solid var(--borde); border-radius: 9px; background: #f8fafc; }
+    #propuesta-panel-plataforma .pestana { display: inline-flex; min-width: 0; min-height: 36px; flex: 1 1 0; align-items: center; justify-content: center; gap: 7px; padding: 0 9px; border: 0; border-radius: 7px; color: #334155; background: transparent; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    #propuesta-panel-plataforma .pestana[aria-selected="true"] { color: #ffffff; background: var(--azul-oscuro); }
+    #propuesta-panel-plataforma .pestana-contador { display: inline-grid; min-width: 21px; height: 20px; place-items: center; padding: 0 5px; border-radius: 99px; color: #854d0e; background: #fef0d2; font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    #propuesta-panel-plataforma .pestana[aria-selected="true"] .pestana-contador { color: #ffffff; background: rgb(255 255 255 / 20%); }
+    #propuesta-panel-plataforma .filtros-estado { display: flex; justify-content: flex-end; gap: 4px; }
+    #propuesta-panel-plataforma .filtros-estado[hidden] { display: none; }
+    #propuesta-panel-plataforma .filtro { min-height: 32px; padding: 0 9px; border: 1px solid transparent; border-radius: 7px; color: var(--texto-secundario); background: transparent; font-size: 11px; font-weight: 650; white-space: nowrap; }
+    #propuesta-panel-plataforma .filtro[aria-pressed="true"] { border-color: var(--borde); color: var(--azul-oscuro); background: #ffffff; }
+    #propuesta-panel-plataforma .espacio-filtros { min-height: 32px; }
+
+    #propuesta-panel-plataforma .panel-registro { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; overflow: hidden; }
+    #propuesta-panel-plataforma .panel-registro[hidden] { display: none; }
+    #propuesta-panel-plataforma .cabecera-solicitudes { display: grid; flex: 0 0 auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 120px; align-items: center; gap: 12px; padding: 11px 22px; border-bottom: 1px solid var(--borde); color: var(--texto-secundario); font-size: 11px; font-weight: 750; }
+    #propuesta-panel-plataforma .lista-solicitudes { display: flex; min-height: 0; max-height: 440px; flex-direction: column; gap: 8px; overflow: auto; overscroll-behavior: contain; padding: 10px 12px; }
+    #propuesta-panel-plataforma .solicitud { display: grid; min-height: 62px; flex: 0 0 62px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 120px; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--borde); border-radius: 9px; background: #f8fafc; }
+    #propuesta-panel-plataforma .solicitud-identidad,
+    #propuesta-panel-plataforma .solicitud-empresa { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+    #propuesta-panel-plataforma .solicitud strong { overflow: hidden; color: var(--texto); font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    #propuesta-panel-plataforma .solicitud span { overflow: hidden; color: var(--texto-secundario); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    #propuesta-panel-plataforma .boton-revisar { min-height: 36px; padding: 0 12px; border: 1px solid #c7d3df; border-radius: 8px; color: var(--azul-oscuro); background: #ffffff; font-size: 11px; font-weight: 750; white-space: nowrap; }
+    #propuesta-panel-plataforma .boton-revisar:hover { border-color: var(--azul); background: var(--azul-suave); }
+    #propuesta-panel-plataforma .vacio { margin: 0; padding: 28px 16px; color: var(--texto-secundario); text-align: center; font-size: 12px; }
+    #propuesta-panel-plataforma .tabla-contenedor { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+    #propuesta-panel-plataforma table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    #propuesta-panel-plataforma th { position: sticky; z-index: 1; top: 0; padding: 11px 14px; border-bottom: 1px solid var(--borde); color: var(--texto-secundario); background: #f8fafc; font-size: 10.5px; font-weight: 750; letter-spacing: .035em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+    #propuesta-panel-plataforma td { padding: 10px 14px; border-bottom: 1px solid #e9edf2; vertical-align: middle; }
+    #propuesta-panel-plataforma .celda-apilada { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+    #propuesta-panel-plataforma .celda-apilada strong { overflow: hidden; font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+    #propuesta-panel-plataforma .celda-apilada span { overflow: hidden; color: var(--texto-secundario); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
+    #propuesta-panel-plataforma .estado { display: inline-flex; width: max-content; align-items: center; padding: 4px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 750; }
+    #propuesta-panel-plataforma .estado-activo { color: var(--verde); background: var(--verde-suave); }
+    #propuesta-panel-plataforma .estado-suspendido { color: var(--rojo); background: var(--rojo-suave); }
+    #propuesta-panel-plataforma .accion-cuenta { min-height: 32px; padding: 0 10px; border: 1px solid var(--borde-fuerte); border-radius: 7px; color: var(--azul-oscuro); background: var(--superficie); font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+    #propuesta-panel-plataforma .accion-cuenta.suspender { color: var(--rojo); }
+    #propuesta-panel-plataforma .accion-cuenta:hover { background: #f1f5f9; }
+
+    #propuesta-panel-plataforma .fondo-modal[hidden] { display: none; }
+    #propuesta-panel-plataforma .fondo-modal { position: fixed; z-index: 80; inset: 0; display: grid; place-items: center; padding: 18px; background: rgb(15 23 42 / 48%); }
+    #propuesta-panel-plataforma .modal { width: min(560px, 100%); max-height: min(84vh, 760px); overflow: auto; border: 1px solid var(--borde); border-radius: 14px; background: var(--superficie); box-shadow: 0 24px 70px rgb(15 23 42 / 22%); }
+    #propuesta-panel-plataforma .modal-cabecera { position: sticky; z-index: 2; top: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 18px 20px; border-bottom: 1px solid var(--borde); background: var(--superficie); }
+    #propuesta-panel-plataforma .modal-cabecera h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+    #propuesta-panel-plataforma .modal-cabecera p { margin: 4px 0 0; color: var(--texto-secundario); font-size: 12px; }
+    #propuesta-panel-plataforma .cerrar-modal { width: 32px; height: 32px; border: 1px solid var(--borde); border-radius: 8px; color: var(--texto); background: var(--superficie); font-size: 18px; }
+    #propuesta-panel-plataforma .modal-cuerpo { padding: 18px 20px; }
+    #propuesta-panel-plataforma .campo { display: grid; gap: 6px; margin-bottom: 13px; }
+    #propuesta-panel-plataforma .campo label { font-size: 11px; font-weight: 750; }
+    #propuesta-panel-plataforma .campo input,
+    #propuesta-panel-plataforma .campo textarea { width: 100%; min-height: 38px; padding: 9px 11px; border: 1px solid var(--borde-fuerte); border-radius: 8px; color: var(--texto); background: var(--superficie); font-size: 12px; }
+    #propuesta-panel-plataforma .campo textarea { min-height: 72px; resize: vertical; }
+    #propuesta-panel-plataforma .ayuda { color: var(--texto-secundario); font-size: 10.5px; }
+    #propuesta-panel-plataforma .datos-solicitud { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-bottom: 12px; }
+    #propuesta-panel-plataforma .dato { padding: 10px; border: 1px solid var(--borde); border-radius: 8px; background: #f8fafc; }
+    #propuesta-panel-plataforma .dato span { display: block; color: var(--texto-secundario); font-size: 10px; }
+    #propuesta-panel-plataforma .dato strong { display: block; margin-top: 3px; font-size: 11.5px; overflow-wrap: anywhere; }
+    #propuesta-panel-plataforma .nota-validacion { margin: 0; padding: 10px 11px; border-radius: 8px; color: #334155; background: #f1f5f9; font-size: 10.5px; }
+    #propuesta-panel-plataforma .acciones-modal { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 0 20px 18px; }
+    #propuesta-panel-plataforma .boton { min-height: 38px; padding: 0 13px; border: 1px solid var(--borde-fuerte); border-radius: 8px; color: var(--texto); background: var(--superficie); font-size: 11px; font-weight: 700; }
+    #propuesta-panel-plataforma .boton-primario { border-color: var(--azul-oscuro); color: #ffffff; background: var(--azul-oscuro); }
+    #propuesta-panel-plataforma .boton-peligro { border-color: #e7b7b4; color: var(--rojo); background: #fffafa; }
+    #propuesta-panel-plataforma .rechazo[hidden],
+    #propuesta-panel-plataforma .confirmacion[hidden],
+    #propuesta-panel-plataforma .actas[hidden] { display: none; }
+    #propuesta-panel-plataforma .pestanas-modal { display: flex; gap: 12px; padding: 0 20px; border-bottom: 1px solid var(--borde); }
+    #propuesta-panel-plataforma .pestanas-modal button { min-height: 38px; padding: 0 3px; border: 0; border-bottom: 2px solid transparent; color: var(--texto-secundario); background: transparent; font-size: 11px; font-weight: 750; }
+    #propuesta-panel-plataforma .pestanas-modal button[aria-selected="true"] { border-bottom-color: var(--azul); color: var(--azul-oscuro); }
+    #propuesta-panel-plataforma .grupo-depuracion { margin: 0 0 14px; }
+    #propuesta-panel-plataforma .grupo-depuracion h3 { margin: 0 0 7px; color: var(--texto-secundario); font-size: 10.5px; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; }
+    #propuesta-panel-plataforma .elemento-depuracion { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border: 1px solid var(--borde); border-radius: 8px; font-size: 11px; }
+    #propuesta-panel-plataforma .elemento-depuracion + .elemento-depuracion { margin-top: 6px; }
+    #propuesta-panel-plataforma .elemento-depuracion span { display: grid; gap: 2px; }
+    #propuesta-panel-plataforma .elemento-depuracion small { color: var(--texto-secundario); font-size: 10px; }
+    #propuesta-panel-plataforma .acta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--borde); }
+    #propuesta-panel-plataforma .acta strong { font-size: 11px; }
+    #propuesta-panel-plataforma .acta span { display: block; margin-top: 3px; color: var(--texto-secundario); font-size: 10px; }
+    #propuesta-panel-plataforma .pie-acta { margin: 12px 0 0; color: var(--texto-secundario); font-size: 10.5px; line-height: 1.5; }
+
+    @media (max-width: 1023px) {
+      #propuesta-panel-plataforma .barra-interna { flex-wrap: wrap; }
+      #propuesta-panel-plataforma .mensaje-global { position: static; order: 3; width: 100%; max-width: 100%; transform: none; margin: 2px 0 0; }
+      #propuesta-panel-plataforma .indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #propuesta-panel-plataforma .barra-registros { grid-template-columns: minmax(0, 1fr) auto; }
+      #propuesta-panel-plataforma .busqueda { grid-column: 1 / -1; }
+      #propuesta-panel-plataforma .espacio-filtros { display: none; }
+    }
+    @media (max-width: 700px) {
+      #propuesta-panel-plataforma .barra-interna { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; padding: 8px 12px; }
+      #propuesta-panel-plataforma .identidad { grid-column: 1; }
+      #propuesta-panel-plataforma .boton-perfil { grid-column: 2; grid-row: 1; }
+      #propuesta-panel-plataforma .mensaje-global { grid-column: 1 / -1; width: 100%; max-width: none; margin: 0; }
+      #propuesta-panel-plataforma .contenido { padding: 10px 12px 16px; }
+      #propuesta-panel-plataforma .indicadores { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+      #propuesta-panel-plataforma .indicador { min-height: 112px; padding: 14px 16px; }
+      #propuesta-panel-plataforma .indicador-destacado { padding-top: 12px; }
+      #propuesta-panel-plataforma .barra-registros { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px; }
+      #propuesta-panel-plataforma .busqueda { grid-column: 1; }
+      #propuesta-panel-plataforma .pestanas { width: 100%; }
+      #propuesta-panel-plataforma .pestana { overflow: hidden; gap: 4px; padding-right: 4px; padding-left: 4px; font-size: 10px; }
+      #propuesta-panel-plataforma .filtros-estado { justify-content: flex-start; flex-wrap: wrap; }
+      #propuesta-panel-plataforma .espacio-filtros { display: none; }
+      #propuesta-panel-plataforma .cabecera-solicitudes { grid-template-columns: minmax(0, 1fr) auto; padding: 9px 13px; }
+      #propuesta-panel-plataforma .cabecera-solicitudes span:not(:last-child) { display: none; }
+      #propuesta-panel-plataforma .cabecera-solicitudes::before { content: "Usuario y coliseo"; }
+      #propuesta-panel-plataforma .solicitud { min-height: 78px; flex-basis: 78px; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 9px 10px; }
+      #propuesta-panel-plataforma .solicitud-identidad { grid-column: 1; }
+      #propuesta-panel-plataforma .solicitud-empresa { grid-column: 1; }
+      #propuesta-panel-plataforma .solicitud .boton-revisar { grid-column: 2; grid-row: 1 / span 2; }
+      #propuesta-panel-plataforma .tabla-contenedor { padding: 8px; }
+      #propuesta-panel-plataforma table,
+      #propuesta-panel-plataforma tbody,
+      #propuesta-panel-plataforma tr,
+      #propuesta-panel-plataforma td { display: block; width: 100%; }
+      #propuesta-panel-plataforma thead { display: none; }
+      #propuesta-panel-plataforma tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; margin-bottom: 8px; padding: 10px; border: 1px solid var(--borde); border-radius: 9px; background: #f8fafc; }
+      #propuesta-panel-plataforma td { padding: 3px 0; border: 0; }
+      #propuesta-panel-plataforma td[data-etiqueta]::before { display: block; margin-bottom: 2px; color: var(--texto-secundario); content: attr(data-etiqueta); font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .025em; }
+      #propuesta-panel-plataforma td:last-child { width: auto; grid-column: 2; grid-row: 1 / span 5; align-self: center; justify-self: end; text-align: right !important; }
+      #propuesta-panel-plataforma .datos-solicitud { grid-template-columns: minmax(0, 1fr); }
+      #propuesta-panel-plataforma .acciones-modal { flex-direction: column-reverse; }
+      #propuesta-panel-plataforma .acciones-modal .boton { width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #propuesta-panel-plataforma *,
+      #propuesta-panel-plataforma *::before,
+      #propuesta-panel-plataforma *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+
+  <header class="barra-global">
+    <div class="barra-interna">
+      <div class="identidad">
+        <span class="rol">Propietario de Plataforma</span>
+        <strong class="nombre-seccion">Padrón de Personas</strong>
+      </div>
+      <div class="mensaje-global" role="alert" aria-live="polite" data-mensaje-global data-tipo="aviso">
+        <span class="mensaje-icono" aria-hidden="true">!</span>
+        <span class="mensaje-texto"><strong data-mensaje-titulo>Sugerencia de espacio:</strong> <span data-mensaje-texto>Hay 2 cuentas inactivas, 1 empresa abandonada y 1 con exceso de eventos.</span></span>
+        <button class="mensaje-revisar" type="button" data-abrir="depuracion">Revisar</button>
+        <button class="mensaje-cerrar" type="button" aria-label="Cerrar mensaje" data-cerrar-mensaje>×</button>
+      </div>
+      <button class="boton-perfil" type="button" aria-label="Abrir perfil">
+        <span class="avatar-perfil" aria-hidden="true">PP</span><span>Perfil</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="contenido">
+    <div class="pantalla">
+      <section class="indicadores" aria-label="Métricas generales de la plataforma">
+        <article class="indicador indicador-destacado">
+          <span class="indicador-etiqueta">Dueños registrados</span>
+          <strong class="indicador-valor">128</strong>
+          <div class="indicador-detalle"><span class="activo">123 activos</span><span>5 suspendidos</span></div>
+        </article>
+        <article class="indicador">
+          <span class="indicador-etiqueta">Personas en empresas</span>
+          <strong class="indicador-valor">846</strong>
+          <div class="indicador-detalle"><span>Total entre dueños y su personal</span></div>
+        </article>
+        <article class="indicador indicador-con-accion">
+          <button class="accion-indicador" type="button" data-abrir="contacto">Configurar</button>
+          <span class="indicador-etiqueta">Dueños suspendidos</span>
+          <strong class="indicador-valor alerta">5</strong>
+          <div class="indicador-detalle"><span>WhatsApp: +51 987 654 321</span><span>Correo: soporte@coliseopro.pe</span></div>
+        </article>
+        <article class="indicador indicador-con-accion">
+          <button class="accion-indicador" type="button" data-abrir="depuracion">Depurar</button>
+          <span class="indicador-etiqueta">Crecimiento reciente</span>
+          <div class="crecimiento-linea"><strong class="indicador-valor">14</strong><span class="barra-crecimiento" aria-hidden="true"><span></span></span></div>
+          <div class="indicador-detalle"><span>Altas en 30 días</span><span>3 activas hoy</span></div>
+        </article>
+      </section>
+
+      <section class="registros" aria-label="Solicitudes y dueños">
+        <div class="barra-registros">
+          <label class="busqueda">
+            <input type="search" id="busqueda-registros" placeholder="Buscar por nombre, usuario, DNI, celular o coliseo..." aria-label="Buscar solicitudes">
+          </label>
+          <div class="pestanas" role="tablist" aria-label="Registros de la plataforma">
+            <button class="pestana" type="button" role="tab" aria-selected="true" aria-controls="panel-solicitudes" data-pestana="solicitudes">Solicitudes <span class="pestana-contador">4</span></button>
+            <button class="pestana" type="button" role="tab" aria-selected="false" aria-controls="panel-duenios" data-pestana="duenios" tabindex="-1">Dueños registrados <span class="pestana-contador">128</span></button>
+          </div>
+          <div class="filtros-estado" role="group" aria-label="Filtrar dueños por estado" data-filtros hidden>
+            <button class="filtro" type="button" aria-pressed="true" data-filtro="Todos">Todos</button>
+            <button class="filtro" type="button" aria-pressed="false" data-filtro="Activos">Activos</button>
+            <button class="filtro" type="button" aria-pressed="false" data-filtro="Suspendidos">Suspendidos</button>
+          </div>
+          <div class="espacio-filtros" aria-hidden="true" data-espacio-filtros></div>
+        </div>
+
+        <section class="panel-registro" id="panel-solicitudes" role="tabpanel" aria-label="Solicitudes pendientes" data-panel="solicitudes">
+          <div class="cabecera-solicitudes"><span>Usuario</span><span>Coliseo</span><span>Acciones</span></div>
+          <div class="lista-solicitudes" data-lista-solicitudes>
+            <article class="solicitud" data-texto="lucia fernandez luciaf 48276135 987654321 coliseo las palmeras chiclayo">
+              <div class="solicitud-identidad"><strong>Lucía Fernández</strong><span>@luciaf · lucia.fernandez@ejemplo.pe</span></div>
+              <div class="solicitud-empresa"><strong>Coliseo Las Palmeras</strong><span>Chiclayo · 04/12/2026</span></div>
+              <button class="boton-revisar" type="button" data-revisar data-nombre="Lucía Fernández" data-correo="lucia.fernandez@ejemplo.pe" data-dni="48276135" data-celular="987654321" data-empresa="Coliseo Las Palmeras" data-ciudad="Chiclayo">Revisar</button>
+            </article>
+            <article class="solicitud" data-texto="marco quispe mquispe 71482963 986123456 coliseo el ruedo arequipa">
+              <div class="solicitud-identidad"><strong>Marco Quispe</strong><span>@mquispe · marco.quispe@ejemplo.pe</span></div>
+              <div class="solicitud-empresa"><strong>Coliseo El Ruedo</strong><span>Arequipa · 03/12/2026</span></div>
+              <button class="boton-revisar" type="button" data-revisar data-nombre="Marco Quispe" data-correo="marco.quispe@ejemplo.pe" data-dni="71482963" data-celular="986123456" data-empresa="Coliseo El Ruedo" data-ciudad="Arequipa">Revisar</button>
+            </article>
+            <article class="solicitud" data-texto="ana salazar anasalazar coliseo san miguel lima datos incompletos">
+              <div class="solicitud-identidad"><strong>Ana Salazar</strong><span>@anasalazar · Datos por verificar</span></div>
+              <div class="solicitud-empresa"><strong>Coliseo San Miguel</strong><span>Lima · 02/12/2026</span></div>
+              <button class="boton-revisar" type="button" data-revisar data-nombre="Ana Salazar" data-correo="ana.salazar@ejemplo.pe" data-dni="45890127" data-celular="912345678" data-empresa="Coliseo San Miguel" data-ciudad="Lima">Revisar</button>
+            </article>
+            <article class="solicitud" data-texto="pedro flores pflores 41903827 955123456 coliseo los laureles piura">
+              <div class="solicitud-identidad"><strong>Pedro Flores</strong><span>@pflores · pedro.flores@ejemplo.pe</span></div>
+              <div class="solicitud-empresa"><strong>Coliseo Los Laureles</strong><span>Piura · 01/12/2026</span></div>
+              <button class="boton-revisar" type="button" data-revisar data-nombre="Pedro Flores" data-correo="pedro.flores@ejemplo.pe" data-dni="41903827" data-celular="955123456" data-empresa="Coliseo Los Laureles" data-ciudad="Piura">Revisar</button>
+            </article>
+            <p class="vacio" data-vacio-solicitudes hidden>No se encontraron coincidencias. Prueba otro nombre o número.</p>
+          </div>
+        </section>
+
+        <section class="panel-registro" id="panel-duenios" role="tabpanel" aria-label="Dueños registrados" data-panel="duenios" hidden>
+          <div class="tabla-contenedor">
+            <table>
+              <thead><tr><th>Dueño</th><th>Empresa / Coliseo</th><th>Personas registradas</th><th>Estado</th><th>Registro</th><th>Acción</th></tr></thead>
+              <tbody data-lista-duenios>
+                <tr data-estado="Activo" data-texto="rosa chavez rosachavez rosa ejemplo pe coliseo la bravura lima 7 personas activo">
+                  <td data-etiqueta="Dueño"><div class="celda-apilada"><strong>Rosa Chávez</strong><span>@rosachavez · rosa@ejemplo.pe</span></div></td>
+                  <td data-etiqueta="Empresa / Coliseo"><div class="celda-apilada"><strong>Coliseo La Bravura</strong><span>Lima</span></div></td>
+                  <td data-etiqueta="Personas registradas"><div class="celda-apilada"><strong>7 personas</strong><span>6 operadores + dueño</span></div></td>
+                  <td data-etiqueta="Estado"><span class="estado estado-activo">Activo</span></td>
+                  <td data-etiqueta="Registro"><div class="celda-apilada"><strong>12/04/2026</strong><span>Últ. acceso: 03/12/2026</span></div></td>
+                  <td><button class="accion-cuenta suspender" type="button" data-accion-cuenta data-nombre="Rosa Chávez" data-empresa="Coliseo La Bravura">Suspender</button></td>
+                </tr>
+                <tr data-estado="Suspendido" data-texto="jose quispe joseq jose ejemplo pe coliseo el triunfo piura 4 personas suspendido">
+                  <td data-etiqueta="Dueño"><div class="celda-apilada"><strong>José Quispe</strong><span>@joseq · jose@ejemplo.pe</span></div></td>
+                  <td data-etiqueta="Empresa / Coliseo"><div class="celda-apilada"><strong>Coliseo El Triunfo</strong><span>Piura</span></div></td>
+                  <td data-etiqueta="Personas registradas"><div class="celda-apilada"><strong>4 personas</strong><span>3 operadores + dueño</span></div></td>
+                  <td data-etiqueta="Estado"><span class="estado estado-suspendido">Suspendido</span></td>
+                  <td data-etiqueta="Registro"><div class="celda-apilada"><strong>28/02/2026</strong><span>Sin accesos recientes</span></div></td>
+                  <td><button class="accion-cuenta" type="button" data-accion-cuenta data-reactivar data-nombre="José Quispe" data-empresa="Coliseo El Triunfo">Reactivar</button></td>
+                </tr>
+                <tr data-estado="Activo" data-texto="ana paredes anaparedes ana ejemplo pe coliseo santa rosa cusco 12 personas activo">
+                  <td data-etiqueta="Dueño"><div class="celda-apilada"><strong>Ana Paredes</strong><span>@anaparedes · ana@ejemplo.pe</span></div></td>
+                  <td data-etiqueta="Empresa / Coliseo"><div class="celda-apilada"><strong>Coliseo Santa Rosa</strong><span>Cusco</span></div></td>
+                  <td data-etiqueta="Personas registradas"><div class="celda-apilada"><strong>12 personas</strong><span>11 operadores + dueño</span></div></td>
+                  <td data-etiqueta="Estado"><span class="estado estado-activo">Activo</span></td>
+                  <td data-etiqueta="Registro"><div class="celda-apilada"><strong>15/09/2025</strong><span>Últ. acceso: 01/12/2026</span></div></td>
+                  <td><button class="accion-cuenta suspender" type="button" data-accion-cuenta data-nombre="Ana Paredes" data-empresa="Coliseo Santa Rosa">Suspender</button></td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="vacio" data-vacio-duenios hidden>No se encontraron dueños con los filtros actuales.</p>
+          </div>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <div class="fondo-modal" data-modal="contacto" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-contacto">
+      <header class="modal-cabecera"><div><h2 id="titulo-contacto">Canales de contacto</h2><p>Se muestran en el área de ayuda.</p></div><button class="cerrar-modal" type="button" data-cerrar aria-label="Cerrar ventana">×</button></header>
+      <form data-form-contacto>
+        <div class="modal-cuerpo">
+          <div class="campo"><label for="telefono-soporte">WhatsApp</label><input id="telefono-soporte" type="tel" inputmode="numeric" value="987654321" maxlength="9"><span class="ayuda">Celular peruano de 9 dígitos. Prefijo +51.</span></div>
+          <div class="campo"><label for="correo-soporte">Correo de soporte</label><input id="correo-soporte" type="email" value="soporte@coliseopro.pe"><span class="ayuda">Configura al menos un canal de atención.</span></div>
+        </div>
+        <div class="acciones-modal"><button class="boton" type="button" data-cerrar>Cancelar</button><button class="boton boton-primario" type="submit">Guardar contactos</button></div>
+      </form>
+    </section>
+  </div>
+
+  <div class="fondo-modal" data-modal="solicitud" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-solicitud">
+      <header class="modal-cabecera"><div><h2 id="titulo-solicitud">Revisar solicitud</h2><p>Comprueba los datos antes de asignar el rol Dueño.</p></div><button class="cerrar-modal" type="button" data-cerrar aria-label="Cerrar ventana">×</button></header>
+      <div class="modal-cuerpo">
+        <div class="datos-solicitud">
+          <div class="dato"><span>Solicitante</span><strong data-dato="nombre">Lucía Fernández</strong></div>
+          <div class="dato"><span>Correo</span><strong data-dato="correo">lucia.fernandez@ejemplo.pe</strong></div>
+          <div class="dato"><span>DNI</span><strong data-dato="dni">48276135</strong></div>
+          <div class="dato"><span>Celular personal</span><strong data-dato="celular">987654321</strong></div>
+          <div class="dato"><span>Empresa / Coliseo</span><strong data-dato="empresa">Coliseo Las Palmeras</strong></div>
+          <div class="dato"><span>Ciudad</span><strong data-dato="ciudad">Chiclayo</strong></div>
+        </div>
+        <p class="nota-validacion">Para aprobar: nombre comercial, DNI de 8 dígitos y celular peruano de 9 dígitos. Para rechazar, registra un motivo de 5 a 300 caracteres.</p>
+        <div class="rechazo" data-rechazo hidden><div class="campo" style="margin-top:12px"><label for="motivo-rechazo">Motivo del rechazo</label><textarea id="motivo-rechazo" minlength="5" maxlength="300" placeholder="Indica qué dato debe corregirse"></textarea><span class="ayuda" data-error-rechazo aria-live="polite"></span></div><div class="acciones-modal" style="padding:0"><button class="boton" type="button" data-cancelar-rechazo>Volver</button><button class="boton boton-peligro" type="button" data-confirmar-rechazo>Confirmar rechazo</button></div></div>
+      </div>
+      <div class="acciones-modal" data-acciones-solicitud><button class="boton boton-peligro" type="button" data-iniciar-rechazo>Rechazar</button><button class="boton boton-primario" type="button" data-aprobar>Aprobar solicitud</button></div>
+    </section>
+  </div>
+
+  <div class="fondo-modal" data-modal="cuenta" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-cuenta">
+      <header class="modal-cabecera"><div><h2 id="titulo-cuenta">Suspender cuenta</h2><p><span data-cuenta-nombre>Rosa Chávez</span> · <span data-cuenta-empresa>Coliseo La Bravura</span></p></div><button class="cerrar-modal" type="button" data-cerrar aria-label="Cerrar ventana">×</button></header>
+      <div class="modal-cuerpo"><div class="campo"><label for="motivo-cuenta">Motivo</label><textarea id="motivo-cuenta" minlength="5" placeholder="Describe brevemente la razón de este cambio"></textarea><span class="ayuda">El motivo queda asociado a la acción.</span></div></div>
+      <div class="acciones-modal"><button class="boton" type="button" data-cerrar>Cancelar</button><button class="boton boton-primario" type="button" data-confirmar-cuenta>Confirmar suspensión</button></div>
+    </section>
+  </div>
+
+  <div class="fondo-modal" data-modal="depuracion" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-depuracion">
+      <header class="modal-cabecera"><div><h2 id="titulo-depuracion">Depuración de datos</h2><p>Revisa las sugerencias y las actas registradas.</p></div><button class="cerrar-modal" type="button" data-cerrar aria-label="Cerrar ventana">×</button></header>
+      <div class="pestanas-modal" role="tablist" aria-label="Secciones de depuración"><button type="button" role="tab" aria-selected="true" data-pestana-depuracion="sugerencias">Sugerencias (4)</button><button type="button" role="tab" aria-selected="false" data-pestana-depuracion="actas">Reportes (2)</button></div>
+      <div class="modal-cuerpo" data-contenido-depuracion="sugerencias">
+        <div data-lista-depuracion>
+          <section class="grupo-depuracion"><h3>Usuarios sin acceso</h3><label class="elemento-depuracion"><input type="checkbox"><span><strong>2 cuentas inactivas</strong><small>Revisa antes de retirar usuarios.</small></span></label></section>
+          <section class="grupo-depuracion"><h3>Empresas inactivas</h3><label class="elemento-depuracion"><input type="checkbox"><span><strong>1 empresa abandonada</strong><small>Confirma si aún opera.</small></span></label></section>
+          <section class="grupo-depuracion"><h3>Exceso de eventos</h3><label class="elemento-depuracion"><input type="checkbox"><span><strong>1 empresa con eventos excedentes</strong><small>Se conservarían los dos eventos más recientes.</small></span></label></section>
+          <div class="acciones-modal" style="padding:8px 0 0"><button class="boton boton-primario" type="button" data-continuar disabled>Continuar con selección</button></div>
+        </div>
+        <div class="confirmacion" data-confirmacion hidden>
+          <div class="campo"><label for="confirmacion-eliminar">Escribe ELIMINAR para confirmar</label><input id="confirmacion-eliminar" type="text" autocomplete="off"></div>
+          <div class="campo"><label for="motivo-depuracion">Motivo</label><textarea id="motivo-depuracion" placeholder="Opcional; se incluirá en el acta"></textarea></div>
+          <div class="acciones-modal" style="padding:0"><button class="boton" type="button" data-volver>Volver</button><button class="boton boton-peligro" type="button" data-ejecutar disabled>Confirmar depuración</button></div>
+        </div>
+      </div>
+      <div class="modal-cuerpo actas" data-contenido-depuracion="actas" hidden>
+        <article class="acta"><div><strong>ACTA-DP-2026-004</strong><span>02/12/2026 · 18 registros depurados</span></div><button class="boton" type="button" data-ver-acta>Ver acta</button></article>
+        <article class="acta"><div><strong>ACTA-DP-2026-003</strong><span>18/11/2026 · 9 registros depurados</span></div><button class="boton" type="button" data-ver-acta>Ver acta</button></article>
+        <p class="pie-acta" data-detalle-acta hidden>El acta incluye totales, registros afectados, eventos conservados o eliminados y huella SHA-256.</p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const raiz = document.getElementById("propuesta-panel-plataforma");
+      if (!raiz) return;
+      let controlOrigenModal = null;
+      let temporizadorMensaje = 0;
+
+      const mostrarMensajeGlobal = (tipo, titulo, texto) => {
+        const mensaje = raiz.querySelector("[data-mensaje-global]");
+        mensaje.dataset.tipo = tipo;
+        raiz.querySelector("[data-mensaje-titulo]").textContent = `${titulo}:`;
+        raiz.querySelector("[data-mensaje-texto]").textContent = texto;
+        mensaje.hidden = false;
+        window.clearTimeout(temporizadorMensaje);
+        temporizadorMensaje = window.setTimeout(() => { mensaje.hidden = true; }, 4500);
+      };
+      const abrirModal = (nombre, origen = document.activeElement) => {
+        const modal = raiz.querySelector(`[data-modal="${nombre}"]`);
+        if (!modal) return;
+        controlOrigenModal = origen instanceof HTMLElement ? origen : null;
+        modal.hidden = false;
+        modal.querySelector("button:not([disabled]), input:not([disabled]), textarea")?.focus();
+      };
+      const cerrarModal = (modal) => {
+        modal.hidden = true;
+        controlOrigenModal?.focus();
+        controlOrigenModal = null;
+      };
+      raiz.querySelectorAll("[data-abrir]").forEach((boton) => boton.addEventListener("click", () => abrirModal(boton.dataset.abrir, boton)));
+      raiz.querySelectorAll("[data-cerrar]").forEach((boton) => boton.addEventListener("click", () => cerrarModal(boton.closest(".fondo-modal"))));
+      raiz.querySelectorAll(".fondo-modal").forEach((modal) => modal.addEventListener("click", (evento) => { if (evento.target === modal) cerrarModal(modal); }));
+      raiz.querySelector("[data-cerrar-mensaje]").addEventListener("click", () => { raiz.querySelector("[data-mensaje-global]").hidden = true; });
+      document.addEventListener("keydown", (evento) => {
+        const modal = raiz.querySelector(".fondo-modal:not([hidden])");
+        if (!modal) return;
+        if (evento.key === "Escape") { cerrarModal(modal); return; }
+        if (evento.key !== "Tab") return;
+        const controles = [...modal.querySelectorAll("button:not([disabled]), input:not([disabled]), textarea")];
+        const primero = controles[0];
+        const ultimo = controles[controles.length - 1];
+        if (evento.shiftKey && document.activeElement === primero) { evento.preventDefault(); ultimo.focus(); }
+        else if (!evento.shiftKey && document.activeElement === ultimo) { evento.preventDefault(); primero.focus(); }
+      });
+
+      const seleccionarPestana = (nombre) => {
+        raiz.querySelectorAll("[data-pestana]").forEach((boton) => {
+          const activa = boton.dataset.pestana === nombre;
+          boton.setAttribute("aria-selected", String(activa));
+          boton.tabIndex = activa ? 0 : -1;
+        });
+        raiz.querySelectorAll("[data-panel]").forEach((panel) => { panel.hidden = panel.dataset.panel !== nombre; });
+        const busqueda = raiz.querySelector("#busqueda-registros");
+        busqueda.setAttribute("aria-label", nombre === "solicitudes" ? "Buscar solicitudes por texto o número" : "Buscar dueños por texto o número");
+        busqueda.placeholder = nombre === "solicitudes" ? "Buscar por nombre, usuario, DNI, celular o coliseo..." : "Buscar dueño, usuario, coliseo, ciudad o número...";
+        raiz.querySelector("[data-filtros]").hidden = nombre !== "duenios";
+        raiz.querySelector("[data-espacio-filtros]").hidden = nombre === "duenios";
+        aplicarFiltros();
+      };
+      raiz.querySelectorAll("[data-pestana]").forEach((boton) => {
+        boton.addEventListener("click", () => seleccionarPestana(boton.dataset.pestana));
+        boton.addEventListener("keydown", (evento) => {
+          if (evento.key !== "ArrowLeft" && evento.key !== "ArrowRight") return;
+          evento.preventDefault();
+          const siguiente = boton.dataset.pestana === "solicitudes" ? "duenios" : "solicitudes";
+          seleccionarPestana(siguiente);
+          raiz.querySelector(`[data-pestana="${siguiente}"]`).focus();
+        });
+      });
+
+      const busqueda = raiz.querySelector("#busqueda-registros");
+      const aplicarFiltros = () => {
+        const panel = raiz.querySelector('[data-panel]:not([hidden])');
+        if (!panel) return;
+        const consulta = busqueda.value.trim().toLocaleLowerCase("es");
+        const filtroActivo = panel.dataset.panel === "duenios" ? raiz.querySelector('[data-filtro][aria-pressed="true"]')?.dataset.filtro : "Todos";
+        const filtro = filtroActivo === "Activos" ? "Activo" : filtroActivo === "Suspendidos" ? "Suspendido" : "Todos";
+        const filas = [...panel.querySelectorAll("[data-texto]")];
+        let visibles = 0;
+        filas.forEach((fila) => {
+          const coincideTexto = fila.dataset.texto.toLocaleLowerCase("es").includes(consulta);
+          const coincideEstado = panel.dataset.panel !== "duenios" || filtro === "Todos" || fila.dataset.estado === filtro;
+          fila.hidden = !coincideTexto || !coincideEstado;
+          if (!fila.hidden) visibles += 1;
+        });
+        const vacio = panel.querySelector("[data-vacio-solicitudes], [data-vacio-duenios]");
+        if (vacio) vacio.hidden = visibles > 0;
+      };
+      busqueda.addEventListener("input", aplicarFiltros);
+      raiz.querySelectorAll("[data-filtro]").forEach((boton) => boton.addEventListener("click", () => {
+        raiz.querySelectorAll("[data-filtro]").forEach((otro) => otro.setAttribute("aria-pressed", String(otro === boton)));
+        aplicarFiltros();
+      }));
+
+      raiz.querySelectorAll("[data-revisar]").forEach((boton) => boton.addEventListener("click", () => {
+        ["nombre", "correo", "dni", "celular", "empresa", "ciudad"].forEach((campo) => {
+          raiz.querySelector(`[data-dato="${campo}"]`).textContent = boton.dataset[campo];
+        });
+        raiz.querySelector("[data-rechazo]").hidden = true;
+        raiz.querySelector("[data-acciones-solicitud]").hidden = false;
+        raiz.querySelector("#motivo-rechazo").value = "";
+        raiz.querySelector("[data-error-rechazo]").textContent = "";
+        abrirModal("solicitud", boton);
+      }));
+      raiz.querySelector("[data-aprobar]").addEventListener("click", () => {
+        cerrarModal(raiz.querySelector('[data-modal="solicitud"]'));
+        mostrarMensajeGlobal("exito", "Solicitud aprobada", "La aprobación conserva sus validaciones y deja el resultado en la cabecera.");
+      });
+      raiz.querySelector("[data-iniciar-rechazo]").addEventListener("click", () => {
+        raiz.querySelector("[data-acciones-solicitud]").hidden = true;
+        raiz.querySelector("[data-rechazo]").hidden = false;
+        raiz.querySelector("#motivo-rechazo").focus();
+      });
+      raiz.querySelector("[data-cancelar-rechazo]").addEventListener("click", () => {
+        raiz.querySelector("[data-rechazo]").hidden = true;
+        raiz.querySelector("[data-acciones-solicitud]").hidden = false;
+      });
+      raiz.querySelector("[data-confirmar-rechazo]").addEventListener("click", () => {
+        const motivo = raiz.querySelector("#motivo-rechazo").value.trim();
+        const error = raiz.querySelector("[data-error-rechazo]");
+        if (motivo.length < 5 || motivo.length > 300) { error.textContent = "El motivo debe tener entre 5 y 300 caracteres."; return; }
+        cerrarModal(raiz.querySelector('[data-modal="solicitud"]'));
+        mostrarMensajeGlobal("exito", "Solicitud rechazada", "El motivo queda asociado a la solicitud.");
+      });
+
+      raiz.querySelectorAll("[data-accion-cuenta]").forEach((boton) => boton.addEventListener("click", () => {
+        const reactivar = boton.hasAttribute("data-reactivar");
+        raiz.querySelector("[data-cuenta-nombre]").textContent = boton.dataset.nombre;
+        raiz.querySelector("[data-cuenta-empresa]").textContent = boton.dataset.empresa;
+        raiz.querySelector("#titulo-cuenta").textContent = reactivar ? "Reactivar cuenta" : "Suspender cuenta";
+        raiz.querySelector("[data-confirmar-cuenta]").textContent = reactivar ? "Confirmar reactivación" : "Confirmar suspensión";
+        raiz.querySelector("#motivo-cuenta").value = "";
+        raiz.querySelector("#motivo-cuenta").setCustomValidity("");
+        raiz.querySelector("[data-confirmar-cuenta]").dataset.reactivar = String(reactivar);
+        abrirModal("cuenta", boton);
+      }));
+      raiz.querySelector("#motivo-cuenta").addEventListener("input", (evento) => evento.currentTarget.setCustomValidity(""));
+      raiz.querySelector("[data-confirmar-cuenta]").addEventListener("click", (evento) => {
+        const campo = raiz.querySelector("#motivo-cuenta");
+        if (campo.value.trim().length < 5) { campo.setCustomValidity("Indica un motivo de al menos 5 caracteres."); campo.reportValidity(); return; }
+        const verbo = evento.currentTarget.dataset.reactivar === "true" ? "reactivada" : "suspendida";
+        cerrarModal(raiz.querySelector('[data-modal="cuenta"]'));
+        mostrarMensajeGlobal("exito", "Cuenta actualizada", `La cuenta de ${raiz.querySelector("[data-cuenta-nombre]").textContent} fue ${verbo} con su motivo.`);
+      });
+
+      raiz.querySelector("[data-form-contacto]").addEventListener("submit", (evento) => {
+        evento.preventDefault();
+        cerrarModal(raiz.querySelector('[data-modal="contacto"]'));
+        mostrarMensajeGlobal("exito", "Canales actualizados", "La configuración de atención se guardó correctamente.");
+      });
+
+      raiz.querySelectorAll("[data-pestana-depuracion]").forEach((boton) => boton.addEventListener("click", () => {
+        raiz.querySelectorAll("[data-pestana-depuracion]").forEach((otra) => otra.setAttribute("aria-selected", String(otra === boton)));
+        raiz.querySelectorAll("[data-contenido-depuracion]").forEach((panel) => { panel.hidden = panel.dataset.contenidoDepuracion !== boton.dataset.pestanaDepuracion; });
+      }));
+      const casillas = [...raiz.querySelectorAll('[data-lista-depuracion] input[type="checkbox"]')];
+      const continuar = raiz.querySelector("[data-continuar]");
+      const actualizarSeleccion = () => {
+        const cantidad = casillas.filter((casilla) => casilla.checked).length;
+        continuar.disabled = cantidad === 0;
+        continuar.textContent = cantidad ? `Continuar con ${cantidad} seleccionados` : "Continuar con selección";
+      };
+      casillas.forEach((casilla) => casilla.addEventListener("change", actualizarSeleccion));
+      continuar.addEventListener("click", () => { raiz.querySelector("[data-lista-depuracion]").hidden = true; raiz.querySelector("[data-confirmacion]").hidden = false; raiz.querySelector("#confirmacion-eliminar").focus(); });
+      raiz.querySelector("[data-volver]").addEventListener("click", () => { raiz.querySelector("[data-lista-depuracion]").hidden = false; raiz.querySelector("[data-confirmacion]").hidden = true; });
+      const confirmacion = raiz.querySelector("#confirmacion-eliminar");
+      const ejecutar = raiz.querySelector("[data-ejecutar]");
+      confirmacion.addEventListener("input", () => { ejecutar.disabled = confirmacion.value.trim().toUpperCase() !== "ELIMINAR"; });
+      ejecutar.addEventListener("click", () => {
+        cerrarModal(raiz.querySelector('[data-modal="depuracion"]'));
+        mostrarMensajeGlobal("exito", "Depuración completada", "Se generó un acta con el detalle de los cambios.");
+      });
+      raiz.querySelectorAll("[data-ver-acta]").forEach((boton) => boton.addEventListener("click", () => { raiz.querySelector("[data-detalle-acta]").hidden = false; }));
+    })();
+  </script>
+</div>

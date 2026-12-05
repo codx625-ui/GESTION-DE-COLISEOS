@@ -484,8 +484,8 @@ export const BarraRolesAdministrador = memo(function BarraRolesAdministrador() {
       : "bra-barra-supervision";
 
   const hrefTv = eventoActual?.codigoPublico
-    ? `/tv/${eventoActual.codigoPublico}`
-    : "/tv";
+    ? `/pantalla-tv/${eventoActual.codigoPublico}`
+    : "/pantalla-tv";
 
   return (
     <div className="bra-franja print:hidden">

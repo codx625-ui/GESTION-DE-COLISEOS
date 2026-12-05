@@ -41,7 +41,7 @@ const RUTAS_EXCLUIDAS_MODO: readonly string[] = [
   "/registro",
   "/aceptar-invitacion",
   "/sso-callback",
-  "/tv",
+  "/pantalla-tv",
   "/limpiar-bd",
 ];
 
@@ -91,16 +91,16 @@ export const ENLACES_ROLES_OPERATIVOS: readonly EnlaceRolBarra[] = [
     Icono: IconoTicket,
   },
   {
-    ruta: "/inscripcion",
-    coincidencias: ["/inscripcion", "/balanza"],
+    ruta: "/inscripcion-y-balanza",
+    coincidencias: ["/inscripcion-y-balanza", "/balanza"],
     etiqueta: "Inscripción y balanza",
     categoria: "rolOperativo",
     Icono: IconoBalanza,
   },
   {
-    ruta: "/cotejo",
+    ruta: "/emparejamientos",
     coincidencias: [
-      "/cotejo",
+      "/emparejamientos",
       "/presentacion",
       "/ranking",
       "/campeones",
@@ -110,8 +110,8 @@ export const ENLACES_ROLES_OPERATIVOS: readonly EnlaceRolBarra[] = [
     Icono: IconoEspadas,
   },
   {
-    ruta: "/ruedo",
-    coincidencias: ["/ruedo"],
+    ruta: "/juez-de-ruedo",
+    coincidencias: ["/juez-de-ruedo"],
     etiqueta: "Juez de ruedo",
     categoria: "rolOperativo",
     Icono: IconoMazo,
@@ -124,8 +124,8 @@ export const ENLACES_ROLES_OPERATIVOS: readonly EnlaceRolBarra[] = [
     Icono: IconoDados,
   },
   {
-    ruta: "/liquidacion",
-    coincidencias: ["/liquidacion"],
+    ruta: "/tesoreria",
+    coincidencias: ["/tesoreria"],
     etiqueta: "Tesorería",
     categoria: "rolOperativo",
     Icono: IconoBilletera,
@@ -254,7 +254,7 @@ export function resolverRutaDestinoPorModo(
   }
 
   if (coincideConRutas(rutaActual, RUTAS_SOLO_LECTURA_EMPAREJAMIENTOS)) {
-    return "/cotejo";
+    return "/emparejamientos";
   }
 
   if (esRutaPermitidaEnModo(rutaActual, "gobierno", esDuenio)) {

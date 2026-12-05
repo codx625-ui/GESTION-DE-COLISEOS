@@ -45,8 +45,8 @@ export function TaleOfTheTape({
   const [modoProyeccion, setModoProyeccion] = useState(false);
   const { eventoActual } = useEvento();
   const rutaPantallaTv = eventoActual?.codigoPublico
-    ? `/tv/${eventoActual.codigoPublico}`
-    : "/tv";
+    ? `/pantalla-tv/${eventoActual.codigoPublico}`
+    : "/pantalla-tv";
 
   const peleasOrdenadas = useMemo(
     () =>
@@ -128,7 +128,7 @@ export function TaleOfTheTape({
             Genera el cotejo o registra un pacto para proyectar la comparativa
             cara a cara.
           </p>
-          <Link href="/cotejo" className="rol-btn rol-btn-primario rol-btn-sm">
+          <Link href="/emparejamientos" className="rol-btn rol-btn-primario rol-btn-sm">
             Ir a Emparejamientos y pactos
           </Link>
         </div>
@@ -313,7 +313,6 @@ export function TaleOfTheTape({
           </div>
 
           <AvatarGalpon
-            fotoUrl={galponRoja?.fotoUrl}
             nombreGalpon={galponRoja?.nombreGalpon}
             inicialAlternativa="R"
             claseContenedor="h-28 w-28 sm:h-32 sm:w-32 rounded-2xl border-2 border-[var(--rol-roja-acento)] bg-[var(--rol-superficie)] text-[var(--rol-roja-texto)] shadow-lg"
@@ -426,7 +425,6 @@ export function TaleOfTheTape({
           </div>
 
           <AvatarGalpon
-            fotoUrl={galponAzul?.fotoUrl}
             nombreGalpon={galponAzul?.nombreGalpon}
             inicialAlternativa="A"
             claseContenedor="h-28 w-28 sm:h-32 sm:w-32 rounded-2xl border-2 border-[var(--rol-azul-acento)] bg-[var(--rol-superficie)] text-[var(--rol-azul-texto)] shadow-lg"

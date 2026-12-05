@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { isValidPhoneNumber } from "libphonenumber-js/min";
 import { apiGallera } from "@/servicios/apiServicio";
 import { ProtectorRuta } from "@/componentes/comunes/ProtectorRuta";
 import { useAutenticacion } from "@/contexto/AutenticacionContexto";
@@ -10,27 +11,56 @@ import type {
   ActaDepuracionDatos,
   DuenioResumenPlataforma,
   ListadoDueniosPlataforma,
+  ListadoUsuariosComunesPlataforma,
   ResumenPersonasPlataforma,
   ResumenSugerenciasPlataforma,
+  UsuarioComunResumenPlataforma,
 } from "@/types/gallera";
 import { ModalDepuracionPlataforma } from "@/componentes/depuracion/ModalDepuracionPlataforma";
 import { ModalHojaReporteDepuracion } from "@/componentes/depuracion/ModalHojaReporteDepuracion";
 import {
-  IconoEscudo,
-  IconoRotar,
+  IconoBasura,
+  IconoTelefono,
   IconoUsuarios,
 } from "@/componentes/comunes/Iconos";
 import "./estilosPropietario.css";
 
 type FiltroEstadoDuenio = "Todos" | "Activos" | "Suspendidos";
+type PestanaRegistrosPlataforma = "solicitudes" | "duenios";
+
+function obtenerCelularPeruano(valor: string | null | undefined): string {
+  const digitos = valor?.replace(/\D/g, "") ?? "";
+  const numeroNacional =
+    digitos.startsWith("51") && digitos.length > 9
+      ? digitos.slice(2)
+      : digitos;
+  return numeroNacional.slice(0, 9);
+}
+
+function solicitudCompletaParaAprobacion(
+  solicitud: UsuarioComunResumenPlataforma
+): boolean {
+  return Boolean(
+    solicitud.nombreComercialSolicitudDuenio?.trim() &&
+      solicitud.documentoIdentidad &&
+      /^\d{8}$/.test(solicitud.documentoIdentidad) &&
+      solicitud.telefono &&
+      /^9\d{8}$/.test(solicitud.telefono)
+  );
+}
 
 export default function PaginaPanelPropietarioPlataforma() {
   const { sesion } = useAutenticacion();
 
   const [resumen, setResumen] = useState<ResumenPersonasPlataforma | null>(null);
   const [listado, setListado] = useState<ListadoDueniosPlataforma | null>(null);
-  const [busqueda, setBusqueda] = useState("");
+  const [listadoUsuariosComunes, setListadoUsuariosComunes] =
+    useState<ListadoUsuariosComunesPlataforma | null>(null);
+  const [busquedaDuenios, setBusquedaDuenios] = useState("");
+  const [busquedaSolicitudes, setBusquedaSolicitudes] = useState("");
   const [estadoFiltro, setEstadoFiltro] = useState<FiltroEstadoDuenio>("Todos");
+  const [pestanaRegistros, setPestanaRegistros] =
+    useState<PestanaRegistrosPlataforma>("solicitudes");
 
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -42,28 +72,83 @@ export default function PaginaPanelPropietarioPlataforma() {
   const [motivoAccion, setMotivoAccion] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [errorModal, setErrorModal] = useState<string | null>(null);
+  const [solicitudSeleccionada, setSolicitudSeleccionada] =
+    useState<UsuarioComunResumenPlataforma | null>(null);
+  const [rechazandoSolicitud, setRechazandoSolicitud] = useState(false);
+  const [motivoRechazoSolicitud, setMotivoRechazoSolicitud] = useState("");
+  const [guardandoSolicitud, setGuardandoSolicitud] = useState(false);
+  const [errorSolicitud, setErrorSolicitud] = useState<string | null>(null);
   const [sugerenciasDepuracion, setSugerenciasDepuracion] =
     useState<ResumenSugerenciasPlataforma | null>(null);
   const [modalDepuracionAbierto, setModalDepuracionAbierto] = useState(false);
   const [actaReporteVisible, setActaReporteVisible] =
     useState<ActaDepuracionDatos | null>(null);
+  const [modalContactoAbierto, setModalContactoAbierto] = useState(false);
+  const [telefonoWhatsapp, setTelefonoWhatsapp] = useState("");
+  const [correoSoporte, setCorreoSoporte] = useState("");
+  const [guardandoContacto, setGuardandoContacto] = useState(false);
+  const [errorContacto, setErrorContacto] = useState<string | null>(null);
+  const botonContactoRef = useRef<HTMLButtonElement | null>(null);
+  const dialogoContactoRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!modalContactoAbierto) return;
+
+    const botonOrigen = botonContactoRef.current;
+    dialogoContactoRef.current
+      ?.querySelector<HTMLInputElement>("input")
+      ?.focus();
+
+    return () => botonOrigen?.focus();
+  }, [modalContactoAbierto]);
+
+  useEffect(() => {
+    if (!modalContactoAbierto) return;
+
+    const manejarTecla = (evento: KeyboardEvent) => {
+      if (evento.key === "Escape" && !guardandoContacto) {
+        setModalContactoAbierto(false);
+      }
+    };
+
+    window.addEventListener("keydown", manejarTecla);
+    return () => {
+      window.removeEventListener("keydown", manejarTecla);
+    };
+  }, [guardandoContacto, modalContactoAbierto]);
 
   const cargarDatos = useCallback(async () => {
     setCargando(true);
     try {
-      const [resGeneral, resDuenios, resSugerencias] = await Promise.all([
+      const [
+        resGeneral,
+        resDuenios,
+        resUsuariosComunes,
+        resSugerencias,
+        resContacto,
+      ] = await Promise.all([
         apiGallera.obtenerResumenPlataforma(),
         apiGallera.obtenerDueniosPlataforma({
-          busqueda: busqueda.trim() || undefined,
+          busqueda: busquedaDuenios.trim() || undefined,
           estado: estadoFiltro === "Todos" ? undefined : estadoFiltro,
+        }),
+        apiGallera.obtenerUsuariosComunesPlataforma({
+          busqueda: busquedaSolicitudes.trim() || undefined,
+          estado: "solicitante",
+          pagina: 1,
+          tamanoPagina: 100,
         }),
         apiGallera
           .obtenerSugerenciasDepuracionPlataforma()
           .catch(() => null),
+        apiGallera.obtenerContactoSoportePlataforma(),
       ]);
       setResumen(resGeneral);
       setListado(resDuenios);
+      setListadoUsuariosComunes(resUsuariosComunes);
       setSugerenciasDepuracion(resSugerencias);
+      setTelefonoWhatsapp(obtenerCelularPeruano(resContacto.telefonoWhatsapp));
+      setCorreoSoporte(resContacto.correoSoporte ?? "");
       setError(null);
     } catch (err: unknown) {
       setError(
@@ -74,7 +159,7 @@ export default function PaginaPanelPropietarioPlataforma() {
     } finally {
       setCargando(false);
     }
-  }, [busqueda, estadoFiltro]);
+  }, [busquedaDuenios, busquedaSolicitudes, estadoFiltro]);
 
   useEffect(() => {
     if (sesion?.rol !== "PropietarioPlataforma") return;
@@ -98,7 +183,19 @@ export default function PaginaPanelPropietarioPlataforma() {
             texto: aviso,
             alCerrar: () => setAviso(null),
           }
-        : null
+        : (sugerenciasDepuracion?.totalSugerenciasPendientes ?? 0) > 0
+          ? {
+              tipo: "aviso",
+              titulo: "Sugerencia de espacio",
+              texto: `Hay ${sugerenciasDepuracion?.cuentasSugeridasEliminar.length ?? 0} cuentas inactivas, ${sugerenciasDepuracion?.empresasAbandonadasSugeridas.length ?? 0} empresas abandonadas y ${sugerenciasDepuracion?.empresasConExcesoEventos.length ?? 0} con exceso de eventos.`,
+              acciones: [
+                {
+                  etiqueta: "Revisar",
+                  alEjecutar: () => setModalDepuracionAbierto(true),
+                },
+              ],
+            }
+          : null
   );
 
   const abrirModalSuspension = (duenio: DuenioResumenPlataforma) => {
@@ -143,12 +240,159 @@ export default function PaginaPanelPropietarioPlataforma() {
     }
   };
 
+  const aprobarSolicitudDuenio = async () => {
+    if (!solicitudSeleccionada) return;
+    if (!solicitudCompletaParaAprobacion(solicitudSeleccionada)) {
+      setErrorSolicitud(
+        "La solicitud no tiene DNI, celular y nombre de coliseo válidos. El usuario debe completar sus datos antes de aprobarla."
+      );
+      return;
+    }
+
+    setGuardandoSolicitud(true);
+    setErrorSolicitud(null);
+    try {
+      const resultado = await apiGallera.asignarDuenioPlataforma(
+        solicitudSeleccionada.id,
+        {
+          nombreComercial:
+            solicitudSeleccionada.nombreComercialSolicitudDuenio!.trim(),
+          ciudad: solicitudSeleccionada.ciudadSolicitudDuenio?.trim() || "Lima",
+          ...(solicitudSeleccionada.rucSolicitudDuenio
+            ? { ruc: solicitudSeleccionada.rucSolicitudDuenio }
+            : {}),
+          ...(solicitudSeleccionada.telefonoEmpresaSolicitudDuenio
+            ? {
+                telefonoEmpresa:
+                  solicitudSeleccionada.telefonoEmpresaSolicitudDuenio,
+              }
+            : {}),
+        }
+      );
+      setAviso(
+        `Solicitud aprobada. Se creó ${resultado.nombreColiseo}; ${resultado.nombreCompleto} deberá volver a iniciar sesión para ingresar como Dueño.`
+      );
+      setSolicitudSeleccionada(null);
+      await cargarDatos();
+    } catch (err: unknown) {
+      setErrorSolicitud(
+        err instanceof Error
+          ? err.message
+          : "No se pudo aprobar la solicitud."
+      );
+    } finally {
+      setGuardandoSolicitud(false);
+    }
+  };
+
+  const rechazarSolicitudDuenio = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!solicitudSeleccionada) return;
+    const motivo = motivoRechazoSolicitud.trim();
+    if (motivo.length < 5 || motivo.length > 300) {
+      setErrorSolicitud("El motivo debe tener entre 5 y 300 caracteres.");
+      return;
+    }
+
+    setGuardandoSolicitud(true);
+    setErrorSolicitud(null);
+    try {
+      await apiGallera.rechazarSolicitudDuenioPlataforma(
+        solicitudSeleccionada.id,
+        { motivo }
+      );
+      setAviso(
+        `Solicitud de ${solicitudSeleccionada.nombreCompleto} rechazada. Podrá volver a enviarla con los datos corregidos.`
+      );
+      setSolicitudSeleccionada(null);
+      setRechazandoSolicitud(false);
+      setMotivoRechazoSolicitud("");
+      await cargarDatos();
+    } catch (err: unknown) {
+      setErrorSolicitud(
+        err instanceof Error
+          ? err.message
+          : "No se pudo rechazar la solicitud."
+      );
+    } finally {
+      setGuardandoSolicitud(false);
+    }
+  };
+
+  const guardarContactoSoporte = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const telefonoLimpio = telefonoWhatsapp.trim();
+    const correoLimpio = correoSoporte.trim();
+    const campoCorreo =
+      e.currentTarget.querySelector<HTMLInputElement>("#ppp-contacto-correo");
+
+    if (!telefonoLimpio && !correoLimpio) {
+      setErrorContacto("Configura al menos un canal de contacto.");
+      return;
+    }
+
+    if (telefonoLimpio) {
+      if (!isValidPhoneNumber(telefonoLimpio, "PE")) {
+        setErrorContacto("Ingresa un celular peruano válido.");
+        return;
+      }
+    }
+
+    if (
+      correoLimpio &&
+      (correoLimpio.length > 254 || !campoCorreo?.checkValidity())
+    ) {
+      setErrorContacto("Ingresa una dirección de correo válida.");
+      return;
+    }
+
+    setGuardandoContacto(true);
+    setErrorContacto(null);
+    try {
+      const actualizado = await apiGallera.actualizarContactoSoportePlataforma({
+        telefonoWhatsapp: telefonoLimpio ? `+51${telefonoLimpio}` : "",
+        correoSoporte: correoLimpio,
+      });
+      setTelefonoWhatsapp(obtenerCelularPeruano(actualizado.telefonoWhatsapp));
+      setCorreoSoporte(actualizado.correoSoporte ?? "");
+      setModalContactoAbierto(false);
+      setAviso("Los canales de atención se actualizaron correctamente.");
+      await cargarDatos();
+    } catch (err: unknown) {
+      setErrorContacto(
+        err instanceof Error
+          ? err.message
+          : "No se pudieron guardar los canales de atención."
+      );
+    } finally {
+      setGuardandoContacto(false);
+    }
+  };
+
   const duenios = listado?.duenios ?? [];
+  const solicitudesPendientes = listadoUsuariosComunes?.usuarios ?? [];
   const totalDuenios = listado?.totalDuenios ?? resumen?.totalTitularesRegistrados ?? 0;
   const totalPersonas =
     listado?.totalPersonasEnEmpresas ?? resumen?.totalPersonasRegistradas ?? 0;
   const totalSuspendidos = listado?.totalDueniosSuspendidos ?? 0;
-  const whatsappSoporte = listado?.whatsappSoporte || "+51 999 000 000";
+  const whatsappSoporte = resumen?.whatsappSoporte || "No configurado";
+  const correoContactoSoporte = resumen?.correoSoporte || "No configurado";
+  const busquedaActiva =
+    pestanaRegistros === "solicitudes"
+      ? busquedaSolicitudes
+      : busquedaDuenios;
+
+  const manejarTeclasPestana = (
+    evento: React.KeyboardEvent<HTMLButtonElement>,
+    pestanaActual: PestanaRegistrosPlataforma
+  ) => {
+    if (evento.key !== "ArrowLeft" && evento.key !== "ArrowRight") return;
+    evento.preventDefault();
+    const pestanaSiguiente =
+      pestanaActual === "solicitudes" ? "duenios" : "solicitudes";
+    setPestanaRegistros(pestanaSiguiente);
+    document.getElementById(`ppp-tab-${pestanaSiguiente}`)?.focus();
+  };
 
   return (
     <ProtectorRuta
@@ -156,72 +400,17 @@ export default function PaginaPanelPropietarioPlataforma() {
       requiereEventoActivo={false}
     >
       <div className="ppp-pantalla">
-        {/* Cabecera simple */}
-        <header className="ppp-barra-superior">
-          <div className="ppp-titulo-grupo">
-            <h1>Panel de Plataforma</h1>
-            <span className="ppp-etiqueta-aislado">
-              <IconoEscudo className="w-3.5 h-3.5" />
-              <span>Solo métricas y control de dueños</span>
-            </span>
-          </div>
-
-          <div className="ppp-controles-derecha">
-            <button
-              type="button"
-              className="ppp-btn-secundario"
-              onClick={() => setModalDepuracionAbierto(true)}
-            >
-              <span>Depuración y espacio</span>
-              {(sugerenciasDepuracion?.totalSugerenciasPendientes ?? 0) > 0 && (
-                <span className="ml-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
-                  {sugerenciasDepuracion?.totalSugerenciasPendientes}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              className="ppp-btn-secundario"
-              onClick={() => void cargarDatos()}
-              disabled={cargando}
-            >
-              <IconoRotar
-                className={`w-3.5 h-3.5 ${cargando ? "animate-spin" : ""}`}
-              />
-              <span>Actualizar</span>
-            </button>
-          </div>
-        </header>
-
-        {(sugerenciasDepuracion?.totalSugerenciasPendientes ?? 0) > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs text-amber-950 shrink-0">
-            <span>
-              Sugerencia de espacio: hay{" "}
-              <strong>{sugerenciasDepuracion?.cuentasSugeridasEliminar.length ?? 0}</strong>{" "}
-              cuenta(s) inexistentes/inactivas,{" "}
-              <strong>{sugerenciasDepuracion?.empresasAbandonadasSugeridas.length ?? 0}</strong>{" "}
-              empresa(s) abandonada(s) y{" "}
-              <strong>{sugerenciasDepuracion?.empresasConExcesoEventos.length ?? 0}</strong>{" "}
-              empresa(s) con más de 2 eventos.
-            </span>
-            <button
-              type="button"
-              onClick={() => setModalDepuracionAbierto(true)}
-              className="rounded-lg bg-amber-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-amber-700 cursor-pointer"
-            >
-              Revisar y depurar
-            </button>
-          </div>
-        )}
+        <h1 className="sr-only">Panel de Plataforma</h1>
 
         {/* 4 métricas globales de la plataforma */}
         <section className="ppp-kpis" aria-label="Métricas generales de la plataforma">
-          <article className="ppp-kpi-tarjeta">
+          <article className="ppp-kpi-tarjeta ppp-kpi-tarjeta-destacada">
             <span className="ppp-kpi-etiqueta">Dueños registrados</span>
             <strong className="ppp-kpi-valor">{totalDuenios}</strong>
             <div className="ppp-kpi-desglose">
-              <span>{Math.max(0, totalDuenios - totalSuspendidos)} activos</span>
+              <span className="ppp-kpi-pill-clara">
+                {Math.max(0, totalDuenios - totalSuspendidos)} activos
+              </span>
             </div>
           </article>
 
@@ -233,7 +422,26 @@ export default function PaginaPanelPropietarioPlataforma() {
             </div>
           </article>
 
-          <article className="ppp-kpi-tarjeta">
+          <article className="ppp-kpi-tarjeta ppp-kpi-tarjeta-con-accion">
+            <button
+              ref={botonContactoRef}
+              type="button"
+              className="ppp-kpi-accion"
+              title="Canales de atención"
+              aria-label="Abrir canales de atención"
+              onClick={() => {
+                setErrorContacto(null);
+                setTelefonoWhatsapp(
+                  obtenerCelularPeruano(resumen?.whatsappSoporte)
+                );
+                setCorreoSoporte(resumen?.correoSoporte ?? "");
+                setModalContactoAbierto(true);
+              }}
+            >
+              <span aria-hidden="true">
+                <IconoTelefono className="w-4 h-4" />
+              </span>
+            </button>
             <span className="ppp-kpi-etiqueta">Dueños suspendidos</span>
             <strong
               className="ppp-kpi-valor"
@@ -242,15 +450,54 @@ export default function PaginaPanelPropietarioPlataforma() {
               {totalSuspendidos}
             </strong>
             <div className="ppp-kpi-desglose">
-              <span>WhatsApp asesor: {whatsappSoporte}</span>
+              <span>WhatsApp: {whatsappSoporte}</span>
+              <span>Correo: {correoContactoSoporte}</span>
             </div>
           </article>
 
-          <article className="ppp-kpi-tarjeta">
+          <article className="ppp-kpi-tarjeta ppp-kpi-tarjeta-con-accion">
+            <button
+              type="button"
+              className="ppp-kpi-accion"
+              title="Depuración y espacio"
+              aria-label={`Abrir depuración y espacio. ${sugerenciasDepuracion?.totalSugerenciasPendientes ?? 0} sugerencias pendientes.`}
+              onClick={() => setModalDepuracionAbierto(true)}
+            >
+              <span aria-hidden="true">
+                <IconoBasura className="w-4 h-4" />
+              </span>
+            </button>
             <span className="ppp-kpi-etiqueta">Crecimiento reciente</span>
-            <strong className="ppp-kpi-valor">
-              {resumen?.totalNuevasUltimos30Dias ?? 0}
-            </strong>
+            <div className="ppp-kpi-valor-barra">
+              <strong className="ppp-kpi-valor">
+                {resumen?.totalNuevasUltimos30Dias ?? 0}
+              </strong>
+              <div className="ppp-kpi-barra-pista" aria-hidden="true">
+                <div
+                  className="ppp-kpi-barra-relleno"
+                  style={{
+                    width: `${
+                      (resumen?.totalNuevasUltimos30Dias ?? 0) > 0
+                        ? Math.min(
+                            100,
+                            Math.max(
+                              24,
+                              Math.round(
+                                ((resumen?.totalNuevasUltimos30Dias ?? 0) /
+                                  Math.max(
+                                    resumen?.totalNuevasUltimos30Dias ?? 1,
+                                    16
+                                  )) *
+                                  100
+                              )
+                            )
+                          )
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
             <div className="ppp-kpi-desglose">
               <span>
                 Altas en 30 días · {resumen?.totalActivasUltimas24Horas ?? 0} activas hoy
@@ -259,20 +506,82 @@ export default function PaginaPanelPropietarioPlataforma() {
           </article>
         </section>
 
-        {/* Tabla principal única: dueños registrados y cantidad de personas en su empresa */}
-        <section className="ppp-contenido" aria-label="Dueños registrados por empresa">
-          <div className="ppp-tabla-panel">
-            <div className="ppp-filtros-barra">
-              <input
-                type="search"
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar dueño, @usuario, coliseo o ciudad..."
-                aria-label="Buscar dueño o empresa"
-                className="ppp-input-busqueda"
-              />
+        <section className="ppp-registros" aria-label="Solicitudes y dueños">
+          <div className="ppp-registros-barra">
+            <input
+              type="search"
+              value={busquedaActiva}
+              onChange={(evento) => {
+                if (pestanaRegistros === "solicitudes") {
+                  setBusquedaSolicitudes(evento.target.value);
+                } else {
+                  setBusquedaDuenios(evento.target.value);
+                }
+              }}
+              placeholder={
+                pestanaRegistros === "solicitudes"
+                  ? "Buscar por nombre, usuario, DNI, celular o coliseo..."
+                  : "Buscar dueño, usuario, coliseo, ciudad o número..."
+              }
+              aria-label={
+                pestanaRegistros === "solicitudes"
+                  ? "Buscar solicitudes por texto o número"
+                  : "Buscar dueños por texto o número"
+              }
+              className="ppp-input-busqueda"
+            />
 
-              <div className="ppp-pestanas" role="group" aria-label="Filtrar dueños por estado">
+            <div
+              className="ppp-registros-pestanas"
+              role="tablist"
+              aria-label="Registros de la plataforma"
+            >
+              <button
+                id="ppp-tab-solicitudes"
+                type="button"
+                role="tab"
+                aria-selected={pestanaRegistros === "solicitudes"}
+                aria-controls="ppp-panel-solicitudes"
+                tabIndex={pestanaRegistros === "solicitudes" ? 0 : -1}
+                className={`ppp-registros-pestana ${
+                  pestanaRegistros === "solicitudes"
+                    ? "ppp-registros-pestana-activa"
+                    : ""
+                }`}
+                onClick={() => setPestanaRegistros("solicitudes")}
+                onKeyDown={(evento) =>
+                  manejarTeclasPestana(evento, "solicitudes")
+                }
+              >
+                Solicitudes
+                <span>{listadoUsuariosComunes?.totalSolicitantes ?? 0}</span>
+              </button>
+              <button
+                id="ppp-tab-duenios"
+                type="button"
+                role="tab"
+                aria-selected={pestanaRegistros === "duenios"}
+                aria-controls="ppp-panel-duenios"
+                tabIndex={pestanaRegistros === "duenios" ? 0 : -1}
+                className={`ppp-registros-pestana ${
+                  pestanaRegistros === "duenios"
+                    ? "ppp-registros-pestana-activa"
+                    : ""
+                }`}
+                onClick={() => setPestanaRegistros("duenios")}
+                onKeyDown={(evento) => manejarTeclasPestana(evento, "duenios")}
+              >
+                Dueños registrados
+                <span>{listado?.totalDuenios ?? 0}</span>
+              </button>
+            </div>
+
+            {pestanaRegistros === "duenios" ? (
+              <div
+                className="ppp-registros-filtros ppp-pestanas"
+                role="group"
+                aria-label="Filtrar dueños por estado"
+              >
                 {(["Todos", "Activos", "Suspendidos"] as const).map((opcion) => (
                   <button
                     key={opcion}
@@ -286,15 +595,112 @@ export default function PaginaPanelPropietarioPlataforma() {
                   </button>
                 ))}
               </div>
-            </div>
+            ) : (
+              <div
+                className="ppp-registros-filtros-reserva"
+                aria-hidden="true"
+              />
+            )}
+          </div>
 
+          <section
+            id="ppp-panel-solicitudes"
+            hidden={pestanaRegistros !== "solicitudes"}
+            className="ppp-solicitudes ppp-registro-panel"
+            role="tabpanel"
+            aria-labelledby="ppp-tab-solicitudes"
+            tabIndex={0}
+          >
+              <div className="ppp-solicitudes-cabecera">
+                <span className="ppp-solicitudes-columna ppp-solicitudes-columna-usuario">
+                  Usuario
+                </span>
+                <span className="ppp-solicitudes-columna ppp-solicitudes-columna-coliseo">
+                  Coliseo
+                </span>
+                <span className="ppp-solicitudes-columna ppp-solicitudes-columna-acciones">
+                  Acciones
+                </span>
+                <span className="ppp-solicitudes-columna-movil">
+                  Usuario y coliseo
+                </span>
+              </div>
+
+              {cargando && solicitudesPendientes.length === 0 ? (
+                <p className="ppp-solicitudes-vacio">Cargando solicitudes...</p>
+              ) : solicitudesPendientes.length === 0 ? (
+                <p className="ppp-solicitudes-vacio">
+                  {busquedaSolicitudes.trim()
+                    ? "No se encontraron coincidencias. Prueba otro nombre o número."
+                    : "No hay solicitudes pendientes de revisión."}
+                </p>
+              ) : (
+                <div className="ppp-solicitudes-lista">
+                  {solicitudesPendientes.map((solicitud) => (
+                    <article
+                      className="ppp-solicitud-tarjeta"
+                      key={solicitud.id}
+                    >
+                      <div className="ppp-solicitud-identidad">
+                        <strong>{solicitud.nombreCompleto}</strong>
+                        <span>
+                          @{solicitud.nombreUsuario}
+                          {solicitud.correoElectronico
+                            ? ` · ${solicitud.correoElectronico}`
+                            : ""}
+                        </span>
+                      </div>
+                      <div className="ppp-solicitud-coliseo">
+                        <strong>
+                          {solicitud.nombreComercialSolicitudDuenio ||
+                            "Datos de coliseo incompletos"}
+                        </strong>
+                        <span>
+                          {solicitud.ciudadSolicitudDuenio || "Ciudad pendiente"}
+                          {solicitud.fechaSolicitudDuenioUtc
+                            ? ` · ${formatearFechaLima(
+                                solicitud.fechaSolicitudDuenioUtc
+                              )}`
+                            : ""}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="ppp-btn-revisar-solicitud"
+                        onClick={() => {
+                          setSolicitudSeleccionada(solicitud);
+                          setRechazandoSolicitud(false);
+                          setMotivoRechazoSolicitud("");
+                          setErrorSolicitud(null);
+                        }}
+                      >
+                        Revisar
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              )}
+          </section>
+
+          <section
+            id="ppp-panel-duenios"
+            hidden={pestanaRegistros !== "duenios"}
+            className="ppp-tabla-panel ppp-registro-panel"
+            role="tabpanel"
+            aria-labelledby="ppp-tab-duenios"
+            tabIndex={0}
+          >
             <div className="ppp-tabla-scroll">
               {cargando && duenios.length === 0 ? (
                 <div className="ppp-estado-vacio">Cargando dueños registrados...</div>
               ) : duenios.length === 0 ? (
                 <div className="ppp-estado-vacio">
                   <IconoUsuarios className="w-7 h-7 opacity-50" />
-                  <p>No se encontraron dueños con los filtros actuales.</p>
+                  <p>
+                    {busquedaDuenios.trim()
+                      ? "No se encontraron coincidencias. Prueba otro nombre o número."
+                      : "No se encontraron dueños con los filtros actuales."}
+                  </p>
                 </div>
               ) : (
                 <table className="ppp-tabla">
@@ -402,8 +808,170 @@ export default function PaginaPanelPropietarioPlataforma() {
                 </table>
               )}
             </div>
-          </div>
+          </section>
         </section>
+
+        {solicitudSeleccionada && (
+          <div
+            className="ppp-modal-fondo"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ppp-modal-solicitud-titulo"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget && !guardandoSolicitud) {
+                setSolicitudSeleccionada(null);
+                setRechazandoSolicitud(false);
+                setErrorSolicitud(null);
+              }
+            }}
+          >
+            <div className="ppp-modal-caja ppp-modal-solicitud">
+              <div className="ppp-modal-cabecera">
+                <h2 id="ppp-modal-solicitud-titulo">Revisar solicitud</h2>
+                <button
+                  type="button"
+                  className="ppp-modal-cerrar"
+                  aria-label="Cerrar ventana"
+                  onClick={() => {
+                    setSolicitudSeleccionada(null);
+                    setRechazandoSolicitud(false);
+                    setErrorSolicitud(null);
+                  }}
+                  disabled={guardandoSolicitud}
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="ppp-modal-solicitud-contenido">
+                <dl className="ppp-solicitud-datos">
+                  <div>
+                    <dt>Solicitante</dt>
+                    <dd>{solicitudSeleccionada.nombreCompleto}</dd>
+                  </div>
+                  <div>
+                    <dt>Correo</dt>
+                    <dd>{solicitudSeleccionada.correoElectronico || "No registrado"}</dd>
+                  </div>
+                  <div>
+                    <dt>DNI</dt>
+                    <dd>{solicitudSeleccionada.documentoIdentidad || "Incompleto"}</dd>
+                  </div>
+                  <div>
+                    <dt>Celular personal</dt>
+                    <dd>{solicitudSeleccionada.telefono || "Incompleto"}</dd>
+                  </div>
+                  <div>
+                    <dt>Coliseo o empresa</dt>
+                    <dd>
+                      {solicitudSeleccionada.nombreComercialSolicitudDuenio ||
+                        "No indicado"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Ciudad</dt>
+                    <dd>{solicitudSeleccionada.ciudadSolicitudDuenio || "Lima"}</dd>
+                  </div>
+                  <div>
+                    <dt>RUC</dt>
+                    <dd>{solicitudSeleccionada.rucSolicitudDuenio || "No indicado"}</dd>
+                  </div>
+                  <div>
+                    <dt>Teléfono del coliseo</dt>
+                    <dd>
+                      {solicitudSeleccionada.telefonoEmpresaSolicitudDuenio ||
+                        "No indicado"}
+                    </dd>
+                  </div>
+                  {solicitudSeleccionada.notaSolicitudDuenio && (
+                    <div className="ppp-solicitud-datos-nota">
+                      <dt>Nota del solicitante</dt>
+                      <dd>{solicitudSeleccionada.notaSolicitudDuenio}</dd>
+                    </div>
+                  )}
+                </dl>
+
+                {!solicitudCompletaParaAprobacion(solicitudSeleccionada) && (
+                  <p className="ppp-solicitud-advertencia" role="status">
+                    Faltan datos válidos. El usuario debe completar su DNI,
+                    celular y nombre de coliseo antes de poder aprobar la solicitud.
+                  </p>
+                )}
+
+                {errorSolicitud && (
+                  <p className="ppp-solicitud-error" role="alert">
+                    {errorSolicitud}
+                  </p>
+                )}
+
+                {rechazandoSolicitud ? (
+                  <form
+                    className="ppp-solicitud-rechazo-formulario"
+                    onSubmit={rechazarSolicitudDuenio}
+                  >
+                    <label htmlFor="ppp-motivo-rechazo">
+                      Motivo del rechazo *
+                    </label>
+                    <textarea
+                      id="ppp-motivo-rechazo"
+                      required
+                      minLength={5}
+                      maxLength={300}
+                      rows={3}
+                      value={motivoRechazoSolicitud}
+                      onChange={(e) => setMotivoRechazoSolicitud(e.target.value)}
+                      disabled={guardandoSolicitud}
+                    />
+                    <div className="ppp-solicitud-acciones">
+                      <button
+                        type="button"
+                        className="ppp-btn-secundario"
+                        onClick={() => setRechazandoSolicitud(false)}
+                        disabled={guardandoSolicitud}
+                      >
+                        Volver
+                      </button>
+                      <button
+                        type="submit"
+                        className="ppp-btn-rechazar-solicitud"
+                        disabled={guardandoSolicitud}
+                      >
+                        {guardandoSolicitud ? "Guardando..." : "Confirmar rechazo"}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="ppp-solicitud-acciones">
+                    <button
+                      type="button"
+                      className="ppp-btn-secundario"
+                      onClick={() => {
+                        setRechazandoSolicitud(true);
+                        setErrorSolicitud(null);
+                      }}
+                      disabled={guardandoSolicitud}
+                    >
+                      Rechazar
+                    </button>
+                    <button
+                      type="button"
+                      className="ppp-btn-aprobar-solicitud"
+                      onClick={() => void aprobarSolicitudDuenio()}
+                      disabled={
+                        guardandoSolicitud ||
+                        !solicitudCompletaParaAprobacion(solicitudSeleccionada)
+                      }
+                    >
+                      {guardandoSolicitud
+                        ? "Creando coliseo..."
+                        : "Aprobar y crear coliseo"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Modal simple de suspensión / reactivación */}
         {duenioSeleccionado && (
@@ -446,8 +1014,10 @@ export default function PaginaPanelPropietarioPlataforma() {
                 {!duenioSeleccionado.suspendidoPorPlataforma && (
                   <div className="ppp-whatsapp-nota">
                     Al intentar iniciar sesión, este dueño verá un aviso de{" "}
-                    <strong>Cuenta suspendida</strong> con el motivo indicado y el
-                    número de WhatsApp del asesor (<strong>{whatsappSoporte}</strong>).
+                    <strong>Cuenta suspendida</strong> con el motivo indicado y los
+                    canales de soporte configurados: WhatsApp (
+                    <strong>{whatsappSoporte}</strong>) y correo (
+                    <strong>{correoContactoSoporte}</strong>).
                   </div>
                 )}
 
@@ -504,6 +1074,124 @@ export default function PaginaPanelPropietarioPlataforma() {
                 </div>
               </form>
             </div>
+          </div>
+        )}
+
+        {modalContactoAbierto && (
+          <div
+            className="ppp-modal-fondo"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget && !guardandoContacto) {
+                setModalContactoAbierto(false);
+              }
+            }}
+          >
+            <section
+              ref={dialogoContactoRef}
+              className="ppp-modal-caja"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="ppp-contacto-titulo"
+            >
+              <div className="ppp-modal-cabecera">
+                <div>
+                  <span className="ppp-modal-subtitulo">Atención a usuarios</span>
+                  <h2 id="ppp-contacto-titulo">Canales de contacto</h2>
+                </div>
+                <button
+                  type="button"
+                  className="ppp-modal-cerrar"
+                  aria-label="Cerrar configuración de contacto"
+                  onClick={() => setModalContactoAbierto(false)}
+                  disabled={guardandoContacto}
+                >
+                  ×
+                </button>
+              </div>
+
+              <form
+                className="ppp-modal-form"
+                noValidate
+                onSubmit={guardarContactoSoporte}
+              >
+                <p className="ppp-modal-resumen">
+                  Se mostrarán en el área de ayuda. Configura al menos un canal.
+                </p>
+
+                <label className="ppp-campo-label" htmlFor="ppp-contacto-whatsapp">
+                  WhatsApp
+                </label>
+                <div className="ppp-campo-telefono">
+                  <span aria-hidden="true">+51</span>
+                  <input
+                    id="ppp-contacto-whatsapp"
+                    className="ppp-campo-telefono-input"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    maxLength={9}
+                    pattern="9[0-9]{8}"
+                    placeholder="987654321"
+                    value={telefonoWhatsapp}
+                    onChange={(e) =>
+                      setTelefonoWhatsapp(obtenerCelularPeruano(e.target.value))
+                    }
+                    disabled={guardandoContacto}
+                    aria-describedby="ppp-contacto-whatsapp-ayuda"
+                  />
+                </div>
+                <small
+                  id="ppp-contacto-whatsapp-ayuda"
+                  className="ppp-contacto-ayuda"
+                >
+                  Celular peruano: 9 dígitos.
+                </small>
+
+                <label className="ppp-campo-label" htmlFor="ppp-contacto-correo">
+                  Correo de soporte
+                </label>
+                <input
+                  id="ppp-contacto-correo"
+                  className="ppp-campo-contacto"
+                  type="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={254}
+                  placeholder="soporte@tuempresa.pe"
+                  value={correoSoporte}
+                  onChange={(e) => setCorreoSoporte(e.target.value)}
+                  disabled={guardandoContacto}
+                />
+                <small className="ppp-contacto-ayuda">
+                  Déjalo vacío si prefieres ofrecer solo WhatsApp.
+                </small>
+
+                {errorContacto && (
+                  <p className="ppp-error-modal" role="alert">
+                    {errorContacto}
+                  </p>
+                )}
+
+                <div className="ppp-modal-acciones">
+                  <button
+                    type="button"
+                    className="ppp-btn-secundario"
+                    onClick={() => setModalContactoAbierto(false)}
+                    disabled={guardandoContacto}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="ppp-btn-marino"
+                    disabled={guardandoContacto}
+                  >
+                    {guardandoContacto ? "Guardando..." : "Guardar contactos"}
+                  </button>
+                </div>
+              </form>
+            </section>
           </div>
         )}
 

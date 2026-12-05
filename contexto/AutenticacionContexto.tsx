@@ -56,6 +56,16 @@ export const CUENTAS_OFICIALES_COLISEO: Record<
     descripcion:
       "Administra el padrón global de personas registradas sin acceso a ninguna empresa.",
   },
+  UsuarioComun: {
+    usuario: "usuario",
+    nombre: "Usuario común",
+    rol: "UsuarioComun",
+    nivel: 90,
+    etiqueta: "Usuario común",
+    rutaPrincipal: "/usuario-comun",
+    descripcion:
+      "Consulta el estado de su cuenta y solicita la aprobación para administrar un coliseo.",
+  },
   Duenio: {
     usuario: "duenio",
     nombre: "Dueño del Coliseo",
@@ -81,7 +91,7 @@ export const CUENTAS_OFICIALES_COLISEO: Record<
     rol: "Tesorero",
     nivel: 2,
     etiqueta: "Tesorería",
-    rutaPrincipal: "/liquidacion",
+    rutaPrincipal: "/tesoreria",
     descripcion:
       "Registra ingresos y pagos del evento, y consulta saldo y auditoría financiera.",
   },
@@ -91,7 +101,7 @@ export const CUENTAS_OFICIALES_COLISEO: Record<
     rol: "JuezPelea",
     nivel: 3,
     etiqueta: "Juez de Pelea",
-    rutaPrincipal: "/ruedo",
+    rutaPrincipal: "/juez-de-ruedo",
     descripcion:
       "Puesto de juez asignado para el control y dictamen oficial de peleas.",
   },
@@ -101,7 +111,7 @@ export const CUENTAS_OFICIALES_COLISEO: Record<
     rol: "OperadorEmparejamientosPactos",
     nivel: 4,
     etiqueta: "Emparejamientos y Pactos",
-    rutaPrincipal: "/cotejo",
+    rutaPrincipal: "/emparejamientos",
     descripcion:
       "Gestiona cotejos, pactos, programación de combates, presentación, TV y posiciones.",
   },
@@ -111,7 +121,7 @@ export const CUENTAS_OFICIALES_COLISEO: Record<
     rol: "MesaInscripcionBalanza",
     nivel: 5,
     etiqueta: "Inscripción y Balanza",
-    rutaPrincipal: "/inscripcion",
+    rutaPrincipal: "/inscripcion-y-balanza",
     descripcion:
       "Registra galpones y gallos, y gestiona pesaje y control sanitario.",
   },
@@ -141,6 +151,7 @@ export const CUENTAS_OFICIALES_COLISEO: Record<
 export function convertirRolAlModeloActual(rol: unknown): RolUsuario | null {
   switch (rol) {
     case "PropietarioPlataforma":
+    case "UsuarioComun":
     case "Duenio":
     case "Administrador":
     case "Tesorero":

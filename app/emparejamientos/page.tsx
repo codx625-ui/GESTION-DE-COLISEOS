@@ -36,8 +36,8 @@ function ContenidoPaginaCotejo() {
   const refrescarDatosCotejo = useCallback(async (evId: number) => {
     try {
       const [listaGallos, listaPeleas] = await Promise.all([
-        apiGallera.obtenerGallos(evId, undefined, { incluirFotos: false }),
-        apiGallera.obtenerPeleas(evId, undefined, { incluirFotos: false }),
+        apiGallera.obtenerGallos(evId, undefined, { respuestaLigera: true }),
+        apiGallera.obtenerPeleas(evId, undefined, { respuestaLigera: true }),
       ]);
       setGallos(listaGallos);
       setPeleas(listaPeleas);
@@ -79,10 +79,10 @@ function ContenidoPaginaCotejo() {
       try {
         const [listaGallos, listaPeleas] = await Promise.all([
           apiGallera.obtenerGallos(eventoActual.id, undefined, {
-            incluirFotos: false,
+            respuestaLigera: true,
           }),
           apiGallera.obtenerPeleas(eventoActual.id, undefined, {
-            incluirFotos: false,
+            respuestaLigera: true,
           }),
         ]);
         if (!cancelado) {

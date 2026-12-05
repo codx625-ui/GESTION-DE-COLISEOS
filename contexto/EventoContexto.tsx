@@ -80,14 +80,15 @@ export function ProveedorEvento({ children }: { children: ReactNode }) {
     rutaActual === "/" && esRolOperativoBloqueadoEnEvento(sesion?.rol);
   const esRutaSinCargaEventos =
     esPropietarioPlataforma ||
+    sesion?.rol === "UsuarioComun" ||
     (rutaActual === "/" && !esOperativoEnPortada) ||
     rutaActual === "/propietario" ||
     rutaActual?.startsWith("/propietario/") ||
     rutaActual === "/login" ||
     rutaActual === "/registro" ||
     rutaActual === "/sso-callback" ||
-    rutaActual === "/tv" ||
-    rutaActual?.startsWith("/tv/") ||
+    rutaActual === "/pantalla-tv" ||
+    rutaActual?.startsWith("/pantalla-tv/") ||
     rutaActual?.startsWith("/aceptar-invitacion");
   const [eventos, setEventos] = useState<EventoGallera[]>([]);
   const [eventoActual, setEventoActual] = useState<EventoGallera | null>(null);

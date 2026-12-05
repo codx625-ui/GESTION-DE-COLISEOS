@@ -25,7 +25,6 @@ import {
   type ResumenLiquidacionFinanciera,
   type RolUsuario,
 } from "@/types/gallera";
-import { IconoEscudo } from "@/componentes/comunes/Iconos";
 import { useSincronizarMensajeCabecera } from "@/contexto/MensajesCabeceraContexto";
 
 type VistaTabla = "auditoria" | "eventos";
@@ -48,6 +47,12 @@ const ETIQUETAS_ESTADO_EVENTO: Record<EstadoEvento, string> = {
   EnProgreso: "En progreso",
   Finalizado: "Finalizado",
 };
+
+const PASOS_PRIMER_EVENTO: readonly { titulo: string; detalle: string }[] = [
+  { titulo: "Crea el evento", detalle: "Fecha, sede y reglamento" },
+  { titulo: "Define tarifas", detalle: "Inscripción, taquilla y comisiones" },
+  { titulo: "Habilita puestos", detalle: "Asigna los roles del equipo" },
+];
 
 function obtenerTonoEstadoEvento(
   estado: EstadoEvento
@@ -646,22 +651,52 @@ export default function PaginaPanelDirectivo() {
         aria-label="Auditoría financiera y operativa en tiempo real"
       >
       {!eventoEnVista ? (
-        <div className="pg-vacio">
-          <IconoEscudo className="pg-vacio-icono" />
-          <h2>Sin eventos registrados todavía</h2>
-          <p>
-            Tu espacio está en blanco. Explora los roles disponibles o crea tu
-            primer evento cuando estés listo para operar.
-          </p>
-          <div className="pg-vacio-acciones">
-            {sesion.rol === "Duenio" && (
-              <Link href="/equipo" className="pg-btn-secundario">
-                Ver roles disponibles
+        <div className="pg-vacio" aria-labelledby="pg-vacio-titulo">
+          <div className="pg-vacio-contenido">
+            <h2 id="pg-vacio-titulo" className="pg-vacio-titulo">
+              Aún no hay eventos registrados
+            </h2>
+
+            <div className="pg-vacio-acciones">
+              <Link
+                href="/configuracion"
+                className="pg-vacio-btn pg-vacio-btn-primario"
+              >
+                <svg
+                  className="pg-control-icono"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <path d="M8 3.25v9.5M3.25 8h9.5" strokeLinecap="round" />
+                </svg>
+                <span>Crear primer evento</span>
               </Link>
-            )}
-            <Link href="/configuracion" className="pg-btn-primario">
-              Crear primer evento
-            </Link>
+              {sesion.rol === "Duenio" && (
+                <Link
+                  href="/equipo"
+                  className="pg-vacio-btn pg-vacio-btn-secundario"
+                >
+                  <span>Ver roles disponibles</span>
+                </Link>
+              )}
+            </div>
+
+            <ol className="pg-vacio-pasos" aria-label="Pasos para empezar">
+              {PASOS_PRIMER_EVENTO.map((paso, idx) => (
+                <li key={paso.titulo} className="pg-vacio-paso">
+                  <span className="pg-vacio-paso-num" aria-hidden="true">
+                    {String(idx + 1).padStart(2, "0")}
+                  </span>
+                  <span className="pg-vacio-paso-cuerpo">
+                    <strong>{paso.titulo}</strong>
+                    <small>{paso.detalle}</small>
+                  </span>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       ) : (
@@ -671,12 +706,12 @@ export default function PaginaPanelDirectivo() {
             className="pg-resumen-kpi"
             aria-label="Indicadores financieros consolidados"
           >
-            <article>
+            <article className="pg-kpi-destacada">
               <span>Recaudación general</span>
               <strong>
                 {formatearSoles(liquidacion?.totalGeneralRecaudadoSoles)}
               </strong>
-              <small>Inscripciones y taquilla</small>
+              <small className="pg-kpi-pill-clara">Inscripciones y taquilla</small>
             </article>
             <article>
               <span>Taquilla</span>
@@ -699,7 +734,21 @@ export default function PaginaPanelDirectivo() {
             </article>
             <article>
               <span>Operaciones auditadas</span>
-              <strong>{totalOperaciones}</strong>
+              <div className="pg-kpi-valor-barra">
+                <strong>{totalOperaciones}</strong>
+                <div className="pg-kpi-barra-pista" aria-hidden="true">
+                  <div
+                    className="pg-kpi-barra-relleno"
+                    style={{
+                      width: `${
+                        totalOperaciones > 0
+                          ? Math.min(100, Math.max(24, Math.round((totalOperaciones / Math.max(totalOperaciones, 20)) * 100)))
+                          : 0
+                      }%`,
+                    }}
+                  />
+                </div>
+              </div>
               <small>
                 {totalDirectivos > 0
                   ? [
@@ -1441,25 +1490,26 @@ export default function PaginaPanelDirectivo() {
 
       <style>{`
         .pg-dashboard {
-          --pg-alto-cabecera: 36px;
-          --pg-alto-fila: 48px;
+          --pg-alto-cabecera: 38px;
+          --pg-alto-fila: 52px;
           --pg-max-tabla: calc(
             var(--pg-alto-cabecera) + 6 * var(--pg-alto-fila) + 2px
           );
           --pg-superficie: #ffffff;
           --pg-superficie-suave: #f8fafc;
-          --pg-superficie-hover: #f1f5f9;
+          --pg-superficie-hover: #f8fafc;
           --pg-borde: #e2e8f0;
-          --pg-borde-fuerte: #cbd5e1;
-          --pg-texto: #0f172a;
+          --pg-borde-fuerte: #d0dae7;
+          --pg-texto: #111827;
           --pg-suave: #64748b;
-          --pg-acento: #1b5a87;
-          --pg-acento-suave: rgba(27, 90, 135, 0.09);
+          --pg-acento: #172042;
+          --pg-acento-suave: rgba(23, 32, 66, 0.08);
           --pg-acento-texto: #ffffff;
-          --pg-coincidencia-bg: rgba(27, 90, 135, 0.22);
+          --pg-naranja: #c2560f;
+          --pg-coincidencia-bg: rgba(29, 53, 107, 0.18);
           --pg-exito: #047857;
-          --pg-exito-bg: #ecfdf5;
-          --pg-error: #b91c1c;
+          --pg-exito-bg: #dcfce7;
+          --pg-error: #c81e1e;
           --pg-error-bg: #fef2f2;
           --pg-alerta-bg: #fffbeb;
           --pg-alerta-borde: #f59e0b;
@@ -1469,35 +1519,13 @@ export default function PaginaPanelDirectivo() {
 
           display: flex;
           flex-direction: column;
-          gap: 12px;
+          gap: 14px;
           width: 100%;
           min-width: 0;
           height: auto;
           overflow: visible;
           color: var(--pg-texto);
-        }
-
-        body[data-tema="oscuro"] .pg-dashboard {
-          --pg-superficie: #14161b;
-          --pg-superficie-suave: #191c22;
-          --pg-superficie-hover: #1f232b;
-          --pg-borde: #262a34;
-          --pg-borde-fuerte: #363c4a;
-          --pg-texto: #f1f5f9;
-          --pg-suave: #8b95a5;
-          --pg-acento: #d6b579;
-          --pg-acento-suave: rgba(214, 181, 121, 0.13);
-          --pg-acento-texto: #111215;
-          --pg-coincidencia-bg: rgba(214, 181, 121, 0.3);
-          --pg-exito: #34d399;
-          --pg-exito-bg: rgba(16, 185, 129, 0.12);
-          --pg-error: #f87171;
-          --pg-error-bg: rgba(239, 68, 68, 0.12);
-          --pg-alerta-bg: #231e14;
-          --pg-alerta-borde: #5c4926;
-          --pg-alerta-texto: #e5c994;
-          --pg-scroll-thumb: #333947;
-          --pg-modal-sombra: 0 14px 36px rgba(0, 0, 0, 0.54);
+          color-scheme: light;
         }
 
         .pg-dashboard *,
@@ -1519,43 +1547,86 @@ export default function PaginaPanelDirectivo() {
           flex-shrink: 0;
         }
 
-        /* KPI sobrio */
+        /* KPI uniforme con primera tarjeta naranja destacada */
         .pg-resumen-kpi {
           flex-shrink: 0;
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
-          border: 1px solid var(--pg-borde);
-          border-radius: 10px;
-          background: var(--pg-superficie);
+          gap: 14px;
         }
         .pg-resumen-kpi article {
-          padding: 12px 16px;
+          padding: 18px 20px;
           display: flex;
           flex-direction: column;
-          gap: 2px;
+          gap: 6px;
           min-width: 0;
+          border: 1px solid var(--pg-borde);
+          border-radius: 14px;
+          background: var(--pg-superficie);
+          box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
         }
-        .pg-resumen-kpi article + article {
-          border-left: 1px solid var(--pg-borde);
+        .pg-resumen-kpi article.pg-kpi-destacada {
+          border: none;
+          background: linear-gradient(135deg, #f96715 0%, #f96715 47%, #fb851d 47.4%, #ff9b30 100%);
+          color: #ffffff;
+          box-shadow: 0 10px 24px -4px rgba(249, 103, 21, 0.38);
         }
         .pg-resumen-kpi span {
-          font-size: 11.5px;
+          font-size: 11px;
           color: var(--pg-suave);
-          font-weight: 500;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+        }
+        .pg-resumen-kpi article.pg-kpi-destacada span {
+          color: rgba(255, 255, 255, 0.92);
         }
         .pg-resumen-kpi strong {
-          font-size: 19px;
-          font-weight: 700;
+          font-size: 27px;
+          font-weight: 800;
           font-variant-numeric: tabular-nums;
-          line-height: 1.2;
-          color: var(--pg-texto);
+          line-height: 1.1;
+          color: #172042;
+        }
+        .pg-resumen-kpi article.pg-kpi-destacada strong {
+          color: #ffffff;
         }
         .pg-resumen-kpi small {
-          font-size: 11px;
+          font-size: 12px;
           color: var(--pg-suave);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
+        }
+        .pg-resumen-kpi small.pg-kpi-pill-clara {
+          display: inline-flex;
+          align-items: center;
+          width: fit-content;
+          padding: 3px 11px;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.22);
+          border: 1px solid rgba(255, 255, 255, 0.28);
+          color: #ffffff;
+          font-size: 11.5px;
+          font-weight: 600;
+        }
+        .pg-kpi-valor-barra {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+        }
+        .pg-kpi-barra-pista {
+          flex: 1;
+          height: 5px;
+          border-radius: 999px;
+          background: #e2e8f0;
+          overflow: hidden;
+        }
+        .pg-kpi-barra-relleno {
+          height: 100%;
+          border-radius: 999px;
+          background: #232c5c;
+          transition: width 0.25s ease;
         }
 
         /* Panel principal */
@@ -1567,8 +1638,9 @@ export default function PaginaPanelDirectivo() {
           gap: 12px;
           padding: 14px 16px;
           border: 1px solid var(--pg-borde);
-          border-radius: 10px;
+          border-radius: 14px;
           background: var(--pg-superficie);
+          box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
         }
         .pg-aud-cabecera {
           flex-shrink: 0;
@@ -1586,11 +1658,11 @@ export default function PaginaPanelDirectivo() {
           max-width: 470px;
           display: flex;
           align-items: center;
-          height: 34px;
-          padding: 0 10px;
+          height: 36px;
+          padding: 0 12px;
           border: 1px solid var(--pg-borde-fuerte);
-          border-radius: 8px;
-          background: var(--pg-superficie-suave);
+          border-radius: 9px;
+          background: var(--pg-superficie);
           transition: border-color 0.14s ease, background 0.14s ease,
             box-shadow 0.14s ease;
         }
@@ -1688,15 +1760,16 @@ export default function PaginaPanelDirectivo() {
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          height: 34px;
-          padding: 0 12px;
-          border: 1px solid var(--pg-acento);
-          border-radius: 8px;
-          background: var(--pg-acento);
-          color: var(--pg-acento-texto);
-          font-size: 12px;
+          height: 36px;
+          padding: 0 14px;
+          border: none;
+          border-radius: 9px;
+          background: linear-gradient(135deg, #1b244a 0%, #131a38 100%);
+          color: #ffffff;
+          font-size: 12.5px;
           font-weight: 700;
           white-space: nowrap;
+          box-shadow: 0 2px 6px rgba(19, 26, 56, 0.2);
           transition: opacity 0.14s ease;
         }
         .pg-btn-nuevo-evento:hover {
@@ -1712,31 +1785,32 @@ export default function PaginaPanelDirectivo() {
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          height: 34px;
-          padding: 0 11px;
+          height: 36px;
+          padding: 0 12px;
           border: 1px solid var(--pg-borde-fuerte);
-          border-radius: 8px;
-          background: var(--pg-superficie-suave);
+          border-radius: 9px;
+          background: var(--pg-superficie);
           color: var(--pg-texto);
-          font-size: 12px;
-          font-weight: 500;
+          font-size: 12.5px;
+          font-weight: 600;
           cursor: pointer;
           transition: border-color 0.14s ease, background 0.14s ease;
         }
         .pg-rol-trigger:hover {
           border-color: var(--pg-acento);
-          background: var(--pg-superficie-hover);
+          background: var(--pg-superficie-suave);
         }
         .pg-rol-trigger.filtrado {
-          border-color: var(--pg-acento);
-          background: var(--pg-acento-suave);
+          border-color: #172042;
+          background: #172042;
+          color: #ffffff;
         }
         .pg-rol-trigger-valor {
           font-weight: 600;
-          color: var(--pg-texto);
+          color: inherit;
         }
         .pg-rol-trigger.filtrado .pg-rol-trigger-valor {
-          color: var(--pg-acento);
+          color: #ffffff;
         }
         .pg-contador-pill {
           display: inline-flex;
@@ -1751,6 +1825,10 @@ export default function PaginaPanelDirectivo() {
           font-size: 10.5px;
           font-weight: 700;
           font-variant-numeric: tabular-nums;
+        }
+        .pg-rol-trigger.filtrado .pg-contador-pill {
+          background: rgba(255, 255, 255, 0.2);
+          color: #ffffff;
         }
         .pg-chevron {
           width: 13px;
@@ -2133,43 +2211,163 @@ export default function PaginaPanelDirectivo() {
           margin: 2px 0 0;
         }
 
-        /* Estado vacío sin evento */
+        /* Estado vacío sin evento: editorial, sin caja de fondo */
         .pg-vacio {
+          container-type: inline-size;
+          container-name: pg-vacio;
           flex: 1;
+          width: 100%;
+          min-width: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: clamp(28px, 7vh, 72px) 16px;
+          border: 0;
+          background: transparent;
+        }
+        .pg-vacio-contenido {
+          width: 100%;
+          max-width: 560px;
           display: flex;
           flex-direction: column;
           align-items: center;
-          justify-content: center;
           text-align: center;
-          gap: 10px;
-          padding: 32px 20px;
-          border: 1px dashed var(--pg-borde-fuerte);
-          border-radius: 10px;
-          background: var(--pg-superficie);
+          overflow-wrap: anywhere;
         }
-        .pg-vacio-icono {
-          width: 32px;
-          height: 32px;
+        .pg-vacio-titulo {
+          margin: 0;
+          font-size: clamp(1.25rem, 1rem + 1.8cqi, 1.625rem);
+          font-weight: 700;
+          line-height: 1.2;
+          letter-spacing: -0.02em;
           color: var(--pg-acento);
-        }
-        .pg-vacio h2 {
-          margin: 0;
-          font-size: 17px;
-          font-weight: 600;
-        }
-        .pg-vacio p {
-          margin: 0;
-          max-width: 420px;
-          font-size: 13px;
-          color: var(--pg-suave);
-          line-height: 1.5;
+          text-wrap: balance;
         }
         .pg-vacio-acciones {
           display: flex;
           flex-wrap: wrap;
-          gap: 8px;
+          align-items: center;
           justify-content: center;
-          margin-top: 4px;
+          gap: 10px;
+          margin-top: 20px;
+        }
+        .pg-vacio-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          height: 40px;
+          padding: 0 18px;
+          border-radius: 9px;
+          font-size: 13px;
+          font-weight: 600;
+          white-space: nowrap;
+          transition: opacity 0.14s ease, border-color 0.14s ease,
+            color 0.14s ease, background 0.14s ease, transform 0.14s ease;
+        }
+        .pg-vacio-btn:focus-visible {
+          outline: 2px solid var(--pg-acento);
+          outline-offset: 3px;
+        }
+        .pg-vacio-btn-primario {
+          background: linear-gradient(135deg, #1b244a 0%, #131a38 100%);
+          color: #ffffff;
+          box-shadow: 0 6px 16px -6px rgba(19, 26, 56, 0.45);
+        }
+        .pg-vacio-btn-primario:hover {
+          opacity: 0.93;
+          transform: translateY(-1px);
+        }
+        .pg-vacio-btn-secundario {
+          border: 1px solid var(--pg-borde-fuerte);
+          background: transparent;
+          color: var(--pg-acento);
+        }
+        .pg-vacio-btn-secundario:hover {
+          border-color: var(--pg-acento);
+          background: var(--pg-acento-suave);
+        }
+        .pg-vacio-pasos {
+          width: 100%;
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 16px;
+          margin: 32px 0 0;
+          padding: 20px 0 0;
+          border-top: 1px solid var(--pg-borde);
+          list-style: none;
+          text-align: left;
+        }
+        .pg-vacio-paso {
+          display: flex;
+          align-items: flex-start;
+          gap: 10px;
+          min-width: 0;
+        }
+        .pg-vacio-paso-num {
+          flex-shrink: 0;
+          padding-top: 1px;
+          font-size: 11px;
+          font-weight: 700;
+          font-variant-numeric: tabular-nums;
+          letter-spacing: 0.04em;
+          color: var(--pg-naranja);
+        }
+        .pg-vacio-paso-cuerpo {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          min-width: 0;
+        }
+        .pg-vacio-paso-cuerpo strong {
+          font-size: 12.5px;
+          font-weight: 600;
+          color: var(--pg-texto);
+        }
+        .pg-vacio-paso-cuerpo small {
+          font-size: 11.5px;
+          line-height: 1.4;
+          color: var(--pg-suave);
+        }
+
+        @container pg-vacio (max-width: 520px) {
+          .pg-vacio-pasos {
+            grid-template-columns: 1fr;
+            gap: 12px;
+            max-width: 300px;
+            margin-top: 26px;
+            padding-top: 18px;
+          }
+        }
+        @container pg-vacio (max-width: 400px) {
+          .pg-vacio-acciones {
+            flex-direction: column;
+            align-items: stretch;
+            width: 100%;
+            max-width: 300px;
+          }
+          .pg-vacio-btn {
+            width: 100%;
+          }
+        }
+        @media (max-height: 600px) {
+          .pg-vacio {
+            padding-block: 16px;
+          }
+          .pg-vacio-pasos {
+            display: none;
+          }
+          .pg-vacio-acciones {
+            margin-top: 16px;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .pg-vacio-btn {
+            transition: none;
+          }
+          .pg-vacio-btn-primario:hover {
+            transform: none;
+          }
         }
 
         /* Botones */

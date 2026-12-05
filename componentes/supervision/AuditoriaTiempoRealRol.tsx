@@ -399,7 +399,7 @@ export function AuditoriaTiempoRealRol({
           const [resGalpones, resGallos, resAud] = await Promise.allSettled([
             apiGallera.obtenerGalpones(idEvento),
             apiGallera.obtenerGallos(idEvento, undefined, {
-              incluirFotos: false,
+              respuestaLigera: true,
             }),
             audPromise,
           ]);
@@ -409,10 +409,10 @@ export function AuditoriaTiempoRealRol({
         } else if (rolObjetivo === "OperadorEmparejamientosPactos") {
           const [resPeleas, resGallos, resAud] = await Promise.allSettled([
             apiGallera.obtenerPeleas(idEvento, undefined, {
-              incluirFotos: false,
+              respuestaLigera: true,
             }),
             apiGallera.obtenerGallos(idEvento, undefined, {
-              incluirFotos: false,
+              respuestaLigera: true,
             }),
             audPromise,
           ]);
@@ -422,7 +422,7 @@ export function AuditoriaTiempoRealRol({
         } else if (rolObjetivo === "JuezPelea") {
           const [resPeleas, resAud] = await Promise.allSettled([
             apiGallera.obtenerPeleas(idEvento, undefined, {
-              incluirFotos: false,
+              respuestaLigera: true,
             }),
             audPromise,
           ]);
@@ -2402,36 +2402,36 @@ export function AuditoriaTiempoRealRol({
       <style>{`
         .atr-contenedor {
           /* Altura máxima de 6 filas visibles por formulario y opción */
-          --atr-alto-cabecera: 36px;
-          --atr-alto-fila: 50px;
+          --atr-alto-cabecera: 38px;
+          --atr-alto-fila: 52px;
           --atr-max-cuerpo: calc(
             var(--atr-alto-cabecera) + 6 * var(--atr-alto-fila)
           );
 
           --atr-bg: #ffffff;
           --atr-bg-alt: #f8fafc;
-          --atr-row-hover: rgba(15, 23, 42, 0.025);
-          --atr-border: rgba(15, 23, 42, 0.09);
-          --atr-border-strong: rgba(15, 23, 42, 0.16);
-          --atr-text: #0f172a;
+          --atr-row-hover: #f8fafc;
+          --atr-border: #e2e8f0;
+          --atr-border-strong: #d0dae7;
+          --atr-text: #111827;
           --atr-muted: #64748b;
-          --atr-accent: #1d5b8c;
-          --atr-accent-soft: rgba(29, 91, 140, 0.09);
+          --atr-accent: #172042;
+          --atr-accent-soft: rgba(23, 32, 66, 0.08);
           --atr-tab-bg: #ffffff;
-          --atr-tab-hover-bg: #edf4fa;
+          --atr-tab-hover-bg: #f1f5f9;
           --atr-tab-active-text: #ffffff;
           --atr-tab-active-count-bg: rgba(255, 255, 255, 0.22);
-          --atr-monto: #059669;
+          --atr-monto: #047857;
           --atr-live: #10b981;
-          --atr-badge-bg: #f0fdf4;
+          --atr-badge-bg: #dcfce7;
           --atr-badge-border: #bbf7d0;
-          --atr-badge-text: #15803d;
+          --atr-badge-text: #047857;
           --atr-warn-bg: #fefce8;
           --atr-warn-border: #fde047;
           --atr-warn-text: #854d0e;
           --atr-err-bg: #fef2f2;
-          --atr-err-border: #fecaca;
-          --atr-err-text: #b91c1c;
+          --atr-err-border: #f3b2b2;
+          --atr-err-text: #c81e1e;
           --atr-mark-bg: rgba(234, 179, 8, 0.28);
           --atr-mark-text: #854d0e;
           --atr-scroll-thumb: rgba(15, 23, 42, 0.18);
@@ -2444,50 +2444,21 @@ export function AuditoriaTiempoRealRol({
           height: auto;
           overflow: visible;
           color: var(--atr-text);
-        }
-
-        body[data-tema="oscuro"] .atr-contenedor {
-          --atr-bg: #12161e;
-          --atr-bg-alt: #161b24;
-          --atr-row-hover: rgba(255, 255, 255, 0.03);
-          --atr-border: rgba(255, 255, 255, 0.08);
-          --atr-border-strong: rgba(255, 255, 255, 0.14);
-          --atr-text: #eef1f6;
-          --atr-muted: #8b95a5;
-          --atr-accent: #6aa9dc;
-          --atr-accent-soft: rgba(106, 169, 220, 0.13);
-          --atr-tab-bg: rgba(255, 255, 255, 0.045);
-          --atr-tab-hover-bg: rgba(106, 169, 220, 0.14);
-          --atr-tab-active-text: #0b1320;
-          --atr-tab-active-count-bg: rgba(11, 19, 32, 0.2);
-          --atr-monto: #22c55e;
-          --atr-live: #34d399;
-          --atr-badge-bg: #10241b;
-          --atr-badge-border: rgba(116, 179, 145, 0.22);
-          --atr-badge-text: #86b89e;
-          --atr-warn-bg: rgba(234, 179, 8, 0.12);
-          --atr-warn-border: rgba(234, 179, 8, 0.3);
-          --atr-warn-text: #facc15;
-          --atr-err-bg: rgba(239, 68, 68, 0.12);
-          --atr-err-border: rgba(239, 68, 68, 0.3);
-          --atr-err-text: #fca5a5;
-          --atr-mark-bg: rgba(217, 170, 82, 0.22);
-          --atr-mark-text: #f3c969;
-          --atr-scroll-thumb: #363e4f;
-          --atr-scroll-thumb-hover: #4f5b72;
+          color-scheme: light;
         }
 
         .atr-contenedor * {
           box-sizing: border-box;
         }
 
-        /* Superficie única de formulario (sin tarjetas anidadas ni fondos de color) */
+        /* Superficie única de formulario con sombra sutil */
         .atr-hoja {
           display: flex;
           flex-direction: column;
           border: 1px solid var(--atr-border);
-          border-radius: 12px;
+          border-radius: 14px;
           background: var(--atr-bg);
+          box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
           overflow: hidden;
         }
 

@@ -7,12 +7,11 @@ import { useAutenticacion } from "@/contexto/AutenticacionContexto";
 import { apiGallera } from "@/servicios/apiServicio";
 import {
   ElegibilidadGallo,
-  EstadoSanitarioGallo,
   GalloCombate,
   Galpon,
-  MetodoPagoInscripcion,
   PagoInscripcion,
   PeticionPagoInicialInscripcion,
+  PeticionRegistrarPagoInscripcion,
   ResumenPagosInscripcion,
 } from "@/types/gallera";
 import { InscripcionExpress } from "@/componentes/etapa1/InscripcionExpress";
@@ -42,6 +41,7 @@ interface EstadoPersistidoInscripcionBalanza {
   galponPreseleccionadaPagoId: number | null;
   borradorDuenio: BorradorDuenio | null;
   borradorPrimerGallo: BorradorPrimerGallo | null;
+  borradorGalloAdicional: BorradorPrimerGallo | null;
 }
 
 interface PropiedadesPaginaInscripcionBalanza {
@@ -94,6 +94,8 @@ function ContenidoPaginaInscripcionBalanza({
     null
   );
   const [borradorPrimerGallo, setBorradorPrimerGallo] =
+    useState<BorradorPrimerGallo | null>(null);
+  const [borradorGalloAdicional, setBorradorGalloAdicional] =
     useState<BorradorPrimerGallo | null>(null);
   const [galponPreseleccionadaId, setGalponPreseleccionadaId] = useState<
     number | null
@@ -163,6 +165,12 @@ function ContenidoPaginaInscripcionBalanza({
           ) {
             setBorradorPrimerGallo(parsed.borradorPrimerGallo);
           }
+          if (
+            parsed.borradorGalloAdicional &&
+            typeof parsed.borradorGalloAdicional === "object"
+          ) {
+            setBorradorGalloAdicional(parsed.borradorGalloAdicional);
+          }
         }
       } catch {
         // Ignorar errores de lectura de sessionStorage
@@ -186,6 +194,7 @@ function ContenidoPaginaInscripcionBalanza({
         galponPreseleccionadaPagoId,
         borradorDuenio,
         borradorPrimerGallo,
+        borradorGalloAdicional,
       };
       window.sessionStorage.setItem(
         CLAVE_ESTADO_INSCRIPCION_BALANZA,
@@ -202,6 +211,7 @@ function ContenidoPaginaInscripcionBalanza({
     galponPreseleccionadaPagoId,
     borradorDuenio,
     borradorPrimerGallo,
+    borradorGalloAdicional,
   ]);
 
   const refrescarDatos = useCallback(async (eventoId: number) => {
@@ -366,12 +376,14 @@ function ContenidoPaginaInscripcionBalanza({
   // Flujo 3 pasos: Paso 1 -> Paso 2 -> Paso 3 (Pagos)
   const manejarContinuarAPesajeNuevoDuenio = (datos: BorradorDuenio) => {
     setBorradorDuenio(datos);
+    setBorradorGalloAdicional(null);
     setGalponPreseleccionadaId(null);
     setClaveEnfoqueAnillo((n) => n + 1);
     setVista("balanza");
   };
 
   const manejarContinuarAPagosNuevoDuenio = (gallo: BorradorPrimerGallo) => {
+    setBorradorGalloAdicional(null);
     setBorradorPrimerGallo(gallo);
     setGalponPreseleccionadaPagoId(null);
     setVista("pagos");
@@ -380,6 +392,7 @@ function ContenidoPaginaInscripcionBalanza({
   const manejarIrAPesajeConGalpon = (galpon: Galpon) => {
     setBorradorDuenio(null);
     setBorradorPrimerGallo(null);
+    setBorradorGalloAdicional(null);
     setGalponPreseleccionadaId(galpon.id);
     setClaveEnfoqueAnillo((n) => n + 1);
     setVista("balanza");
@@ -388,6 +401,7 @@ function ContenidoPaginaInscripcionBalanza({
   const manejarIrAPagosConGalpon = (galpon: Galpon) => {
     setBorradorDuenio(null);
     setBorradorPrimerGallo(null);
+    setBorradorGalloAdicional(null);
     setGalponPreseleccionadaPagoId(galpon.id);
     setVista("pagos");
   };
@@ -395,6 +409,7 @@ function ContenidoPaginaInscripcionBalanza({
   const manejarSeleccionarGalponEnPesaje = (galponId: number | null) => {
     setBorradorDuenio(null);
     setBorradorPrimerGallo(null);
+    if (galponId !== galponPreseleccionadaId) setBorradorGalloAdicional(null);
     setGalponPreseleccionadaId(galponId);
   };
 
@@ -413,11 +428,27 @@ function ContenidoPaginaInscripcionBalanza({
   const manejarCancelarProcesoYReiniciar = () => {
     setBorradorDuenio(null);
     setBorradorPrimerGallo(null);
+    setBorradorGalloAdicional(null);
     setGalponPreseleccionadaId(null);
     setGalponPreseleccionadaPagoId(null);
     setClaveReinicioInscripcion((n) => n + 1);
     setClaveReinicioPesaje((n) => n + 1);
     setVista("inscripcion");
+  };
+
+  const manejarContinuarAPagosGalloAdicional = (
+    gallo: BorradorPrimerGallo
+  ) => {
+    if (!galponPreseleccionadaId) {
+      setAvisoGlobal({
+        tipo: "error",
+        texto: "Seleccione el galpón del gallo antes de continuar al pago.",
+      });
+      return;
+    }
+    setBorradorGalloAdicional(gallo);
+    setGalponPreseleccionadaPagoId(galponPreseleccionadaId);
+    setVista("pagos");
   };
 
   // Paso 3: finaliza registro del dueño + primer gallo + pago en una sola transacción
@@ -434,7 +465,6 @@ function ContenidoPaginaInscripcionBalanza({
       telefono: borradorDuenio.telefono,
       ciudad: borradorDuenio.ciudad,
       pais: borradorDuenio.pais,
-      fotoUrl: borradorDuenio.fotoUrl,
       gallosIniciales: [borradorPrimerGallo],
       pagoInicial,
     });
@@ -472,16 +502,50 @@ function ContenidoPaginaInscripcionBalanza({
   };
 
   // Paso 3: cobro para un dueño ya registrado (gallos adicionales o pendientes)
-  const manejarRegistrarPagoExistente = async (datos: {
-    eventoId: number;
-    galponId: number;
-    cantidadGallos: number;
-    metodoPago: MetodoPagoInscripcion;
-    numeroComprobante?: string;
-  }): Promise<PagoInscripcion | undefined> => {
+  const manejarRegistrarPagoExistente = async (
+    datos: PeticionRegistrarPagoInscripcion
+  ): Promise<PagoInscripcion | undefined> => {
     if (!eventoActual) return undefined;
     const pagoCreado = await apiGallera.registrarPagoInscripcion(datos);
-    await refrescarDatos(eventoActual.id);
+    const actualizado = await refrescarDatos(eventoActual.id);
+
+    if (datos.galloPorRegistrar) {
+      const galponActual =
+        actualizado?.listaGalpones.find((g) => g.id === datos.galponId) ??
+        galpones.find((g) => g.id === datos.galponId) ??
+        null;
+      const pagosGalpon = (actualizado?.datosPagos?.pagos ?? pagosRegistrados)
+        .filter((p) => p.galponId === datos.galponId);
+      const pagoActual = pagosGalpon.find((p) => p.id === pagoCreado.id) ?? pagoCreado;
+      const anillosGalpon = (actualizado?.listaGallos ?? gallos)
+        .filter((g) => g.galponId === datos.galponId)
+        .map((g) => g.numeroAnillo);
+
+      setBorradorGalloAdicional(null);
+      setBorradorDuenio(null);
+      setBorradorPrimerGallo(null);
+      setGalponPreseleccionadaId(datos.galponId);
+      setGalponPreseleccionadaPagoId(null);
+      setClaveReinicioPesaje((n) => n + 1);
+      setVista("balanza");
+      setAvisoGlobal({
+        tipo: "ok",
+        texto: `Gallo ${datos.galloPorRegistrar.numeroAnillo} inscrito. Se cobró ${formatearSolesInscripcion(pagoActual.totalSoles)} por ${pagoActual.codigoTicket}.`,
+        accion: {
+          etiqueta: "Ver ticket",
+          alEjecutar: () =>
+            setContextoTicket({
+              galpon: galponActual,
+              pagos: pagosGalpon.length > 0 ? pagosGalpon : [pagoActual],
+              pagoSeleccionadoInicialId: pagoActual.id,
+              anillosGalpon: pagoActual.anillosGallos?.length
+                ? pagoActual.anillosGallos
+                : anillosGalpon,
+            }),
+        },
+      });
+    }
+
     return pagoCreado;
   };
 
@@ -505,22 +569,6 @@ function ContenidoPaginaInscripcionBalanza({
       setGalponPreseleccionadaPagoId(null);
     }
     await refrescarDatos(eventoActual.id);
-  };
-
-  const manejarRegistrarGallo = async (datos: {
-    eventoId: number;
-    galponId: number;
-    numeroAnillo: string;
-    pesoGramos: number;
-    colorPluma: string;
-    tipoArma: string;
-    estadoSanitario: EstadoSanitarioGallo;
-    motivoObservacion?: string;
-  }) => {
-    if (!eventoActual) return;
-    await apiGallera.registrarGallo(datos);
-    await refrescarDatos(eventoActual.id);
-    setGalponPreseleccionadaId(null);
   };
 
   const manejarReingresarGallo = async (
@@ -615,7 +663,9 @@ function ContenidoPaginaInscripcionBalanza({
               <button
                 type="button"
                 role="tab"
+                id="ib-tab-inscripcion"
                 aria-selected={vista === "inscripcion"}
+                aria-controls="ib-panel"
                 onClick={() => setVista("inscripcion")}
                 className={`ib-tab ${
                   vista === "inscripcion" ? "is-active" : ""
@@ -627,7 +677,9 @@ function ContenidoPaginaInscripcionBalanza({
               <button
                 type="button"
                 role="tab"
+                id="ib-tab-balanza"
                 aria-selected={vista === "balanza"}
+                aria-controls="ib-panel"
                 onClick={() => setVista("balanza")}
                 className={`ib-tab ${vista === "balanza" ? "is-active" : ""}`}
               >
@@ -637,7 +689,9 @@ function ContenidoPaginaInscripcionBalanza({
               <button
                 type="button"
                 role="tab"
+                id="ib-tab-pagos"
                 aria-selected={vista === "pagos"}
+                aria-controls="ib-panel"
                 onClick={() => setVista("pagos")}
                 className={`ib-tab ${vista === "pagos" ? "is-active" : ""}`}
               >
@@ -673,7 +727,12 @@ function ContenidoPaginaInscripcionBalanza({
             </div>
           </header>
 
-          <div className="ib-content">
+          <div
+            className="ib-content"
+            role="tabpanel"
+            id="ib-panel"
+            aria-labelledby={`ib-tab-${vista}`}
+          >
             {cargando || eventoDatosCargadosId !== eventoActual.id ? (
               errorDelEventoActual ? (
                 <div className="ib-empty" role="alert">
@@ -715,6 +774,7 @@ function ContenidoPaginaInscripcionBalanza({
                   esDuenio={esDuenio}
                   borradorDuenio={borradorDuenio}
                   borradorPrimerGallo={borradorPrimerGallo}
+                  borradorGalloAdicional={borradorGalloAdicional}
                   galponPreseleccionadaId={galponPreseleccionadaId}
                   claveEnfoqueAnillo={claveEnfoqueAnillo}
                   alEditarBorradorDuenio={manejarEditarDuenioBorrador}
@@ -723,7 +783,9 @@ function ContenidoPaginaInscripcionBalanza({
                   alContinuarAPagosNuevoDuenio={
                     manejarContinuarAPagosNuevoDuenio
                   }
-                  alRegistrarGallo={manejarRegistrarGallo}
+                  alContinuarAPagosGalloAdicional={
+                    manejarContinuarAPagosGalloAdicional
+                  }
                   alReingresarGallo={manejarReingresarGallo}
                   alEliminarGallo={manejarEliminarGallo}
                   alNotificarMensaje={notificarEnBarraSuperior}
@@ -733,7 +795,9 @@ function ContenidoPaginaInscripcionBalanza({
               <div className="ib-vista-wrap">
                 <PagosInscripcion
                   key={`${galponPreseleccionadaPagoId ?? "none"}-${
-                    borradorPrimerGallo?.numeroAnillo ?? "sin-borrador"
+                    borradorPrimerGallo?.numeroAnillo ??
+                    borradorGalloAdicional?.numeroAnillo ??
+                    "sin-borrador"
                   }`}
                   eventoId={eventoActual.id}
                   tarifaInscripcionSoles={tarifaEvento}
@@ -743,6 +807,7 @@ function ContenidoPaginaInscripcionBalanza({
                   totalRecaudadoSoles={resumenPagos?.totalRecaudadoSoles ?? 0}
                   borradorDuenio={borradorDuenio}
                   borradorPrimerGallo={borradorPrimerGallo}
+                  borradorGalloAdicional={borradorGalloAdicional}
                   galponPreseleccionadaId={galponPreseleccionadaPagoId}
                   alSeleccionarGalpon={manejarSeleccionarGalponEnPagos}
                   alVolverAPesaje={manejarVolverAPesajeDesdePagos}

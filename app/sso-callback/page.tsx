@@ -151,12 +151,12 @@ export default function PaginaRetornoSsoClerk() {
   if (!clerkHabilitado) {
     return (
       <div className="min-h-[65vh] flex flex-col items-center justify-center gap-4 px-4 text-center">
-        <p className="text-sm text-zinc-300">
+        <p className="text-sm text-slate-600">
           La integración de Clerk aún no tiene configurada una llave pública activa.
         </p>
         <Link
           href="/login"
-          className="px-4 py-2.5 rounded-xl bg-amber-500 text-zinc-950 text-xs font-black uppercase tracking-wider"
+          className="px-4 py-2.5 rounded-xl bg-[#0c161c] hover:bg-[#172a36] text-white text-xs font-semibold transition"
         >
           Volver al inicio de sesión
         </Link>
@@ -172,26 +172,26 @@ export default function PaginaRetornoSsoClerk() {
           mensaje={estadoMensaje}
         />
       ) : (
-        <div className="max-w-md space-y-3 p-5 rounded-2xl bg-zinc-900 border border-red-800/60">
-          <p className="text-sm text-red-300 font-medium">{errorSync}</p>
+        <div className="max-w-md space-y-3 p-5 rounded-2xl bg-white border border-rose-200 shadow-sm">
+          <p className="text-sm text-rose-700 font-medium">{errorSync}</p>
           <div className="flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
               onClick={() => void sincronizarEnDb()}
-              className="px-4 py-2 rounded-xl bg-amber-500 text-zinc-950 text-xs font-bold cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#0c161c] hover:bg-[#172a36] text-white text-xs font-semibold cursor-pointer transition"
             >
               Reintentar
             </button>
             <button
               type="button"
               onClick={() => void manejarCambiarCuenta()}
-              className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer transition"
             >
               Cambiar cuenta
             </button>
             <Link
               href="/login"
-              className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-semibold"
+              className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
             >
               Volver al inicio
             </Link>

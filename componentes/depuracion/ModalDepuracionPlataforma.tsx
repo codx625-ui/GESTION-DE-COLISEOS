@@ -7,6 +7,7 @@ import {
   formatearHoraLima,
   obtenerMensajeError,
 } from "@/servicios/utilidadesTorneo";
+import { IconoAlerta, IconoCheck } from "@/componentes/comunes/Iconos";
 import type {
   ActaDepuracionDatos,
   ResumenSugerenciasPlataforma,
@@ -81,6 +82,17 @@ export function ModalDepuracionPlataforma({
     };
   }, [abierto, cargarTodo]);
 
+  useEffect(() => {
+    if (!abierto) return;
+    const manejarTecla = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape" && !ejecutando) {
+        alCerrar();
+      }
+    };
+    document.addEventListener("keydown", manejarTecla);
+    return () => document.removeEventListener("keydown", manejarTecla);
+  }, [abierto, ejecutando, alCerrar]);
+
   if (!abierto) return null;
 
   const alternarId = (lista: number[], id: number) =>
@@ -91,6 +103,7 @@ export function ModalDepuracionPlataforma({
     empresasEliminarSel.length +
     usuariosEliminarSel.length;
 
+  const totalPendientes = sugerencias?.totalSugerenciasPendientes ?? 0;
   const confirmacionValida = confirmacion.trim().toUpperCase() === "ELIMINAR";
 
   const manejarEjecutar = async (e: React.FormEvent) => {
@@ -125,126 +138,123 @@ export function ModalDepuracionPlataforma({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/70 p-3 sm:p-5 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="titulo-modal-depuracion-plataforma"
+      className="ppp-modal-fondo"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !ejecutando) {
           alCerrar();
         }
       }}
     >
-      <div className="flex w-full max-w-3xl max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white text-slate-900 shadow-2xl">
-        {/* Cabecera fija */}
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-3.5 shrink-0">
+      <div
+        className="ppp-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-modal-depuracion-plataforma"
+      >
+        <header className="ppp-modal-cabecera">
           <div>
-            <h2
-              id="titulo-modal-depuracion-plataforma"
-              className="text-base font-bold text-slate-900"
-            >
-              Sugerencias de Depuración y Espacio en Base de Datos
-            </h2>
-            <p className="text-xs text-slate-500">
-              Cuentas eliminadas en Clerk, empresas abandonadas y recorte a 2 eventos
-            </p>
+            <span className="ppp-modal-subtitulo">PLATAFORMA</span>
+            <h2 id="titulo-modal-depuracion-plataforma">Depuración de datos</h2>
           </div>
           <button
             type="button"
             onClick={alCerrar}
             disabled={ejecutando}
-            aria-label="Cerrar ventana de sugerencias"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white text-lg font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+            aria-label="Cerrar ventana de depuración"
+            className="ppp-modal-cerrar"
           >
             ×
           </button>
-        </div>
+        </header>
 
-        {/* Pestañas */}
-        <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-5 py-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setPestana("sugerencias")}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-              pestana === "sugerencias"
-                ? "bg-[#0c161c] text-white"
-                : "text-slate-600 hover:bg-slate-100"
-            }`}
-          >
-            Sugerencias ({sugerencias?.totalSugerenciasPendientes ?? 0})
-          </button>
-          <button
-            type="button"
-            onClick={() => setPestana("actas")}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-              pestana === "actas"
-                ? "bg-[#0c161c] text-white"
-                : "text-slate-600 hover:bg-slate-100"
-            }`}
-          >
-            Hojas de reporte ({actas.length})
-          </button>
-        </div>
-
-        {/* Cuerpo desplazable */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="ppp-modal-cuerpo">
           {error && (
-            <div
-              role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
-            >
-              {error}
+            <div className="ppp-banner ppp-banner-error" role="alert">
+              <IconoAlerta className="ppp-icono" />
+              <span>{error}</span>
             </div>
           )}
 
+          <div
+            className="ppp-modal-pestanas"
+            role="tablist"
+            aria-label="Secciones de depuración"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={pestana === "sugerencias"}
+              onClick={() => setPestana("sugerencias")}
+              className={`ppp-modal-pestana ${
+                pestana === "sugerencias" ? "ppp-modal-pestana-activa" : ""
+              }`}
+            >
+              Sugerencias ({totalPendientes})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={pestana === "actas"}
+              onClick={() => setPestana("actas")}
+              className={`ppp-modal-pestana ${
+                pestana === "actas" ? "ppp-modal-pestana-activa" : ""
+              }`}
+            >
+              Reportes ({actas.length})
+            </button>
+          </div>
+
           {cargando ? (
-            <p className="py-10 text-center text-xs text-slate-500">
-              Auditando cuentas en Clerk, actividad de empresas y retención de eventos...
-            </p>
+            <div className="ppp-dep-carga">
+              <div className="ppp-spinner" aria-hidden="true" />
+              <span>Consultando datos...</span>
+            </div>
           ) : pestana === "sugerencias" && sugerencias ? (
             <form
               id="form-depuracion-plataforma"
               onSubmit={manejarEjecutar}
-              className="space-y-4"
+              className="ppp-celda-stack"
+              style={{ gap: "10px" }}
             >
-              {sugerencias.totalSugerenciasPendientes === 0 ? (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-center text-xs text-emerald-800">
-                  La base de datos está optimizada: no hay cuentas inexistentes en Clerk,
-                  empresas abandonadas ni empresas con más de 2 eventos acumulados.
+              {totalPendientes === 0 ? (
+                <div className="ppp-banner ppp-banner-ok">
+                  <IconoCheck className="ppp-icono" />
+                  <span>Sin elementos pendientes por depurar.</span>
                 </div>
               ) : (
                 <>
-                  {/* 1. Empresas con más de 2 eventos */}
                   {sugerencias.empresasConExcesoEventos.length > 0 && (
-                    <section className="space-y-2 rounded-xl border border-slate-200 p-3.5">
-                      <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">
-                        Empresas que superan el límite de 2 eventos (
+                    <section className="ppp-dep-grupo">
+                      <h3 className="ppp-dep-grupo-titulo">
+                        Exceso de eventos (
                         {sugerencias.empresasConExcesoEventos.length})
                       </h3>
-                      <div className="space-y-1.5">
+                      <div className="ppp-dep-lista">
                         {sugerencias.empresasConExcesoEventos.map((emp) => (
                           <label
                             key={`rec-${emp.empresaId}`}
-                            className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs cursor-pointer"
+                            className="ppp-dep-item"
+                            title={emp.razonSugerencia}
                           >
-                            <span className="flex items-center gap-2.5 min-w-0">
+                            <span className="ppp-dep-item-izq">
                               <input
                                 type="checkbox"
-                                checked={empresasRecortarSel.includes(emp.empresaId)}
+                                checked={empresasRecortarSel.includes(
+                                  emp.empresaId
+                                )}
                                 onChange={() =>
                                   setEmpresasRecortarSel((prev) =>
                                     alternarId(prev, emp.empresaId)
                                   )
                                 }
                               />
-                              <span className="truncate">
-                                <strong>{emp.nombreComercial}</strong> ({emp.codigoColiseo})
-                                {" — "}
-                                {emp.razonSugerencia}
+                              <span className="ppp-dep-item-texto">
+                                <strong>{emp.nombreComercial}</strong>
+                                <span>{emp.codigoColiseo}</span>
                               </span>
                             </span>
-                            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-                              -{emp.eventosExcedentesSobreDos} antiguos
+                            <span className="ppp-badge ppp-badge-titular">
+                              -{emp.eventosExcedentesSobreDos} ev.
                             </span>
                           </label>
                         ))}
@@ -252,37 +262,41 @@ export function ModalDepuracionPlataforma({
                     </section>
                   )}
 
-                  {/* 2. Empresas abandonadas o cuyo dueño no existe */}
                   {sugerencias.empresasAbandonadasSugeridas.length > 0 && (
-                    <section className="space-y-2 rounded-xl border border-red-200 bg-red-50/40 p-3.5">
-                      <h3 className="text-xs font-bold uppercase tracking-wide text-red-800">
-                        Empresas inexistentes o abandonadas (
+                    <section className="ppp-dep-grupo ppp-dep-grupo-peligro">
+                      <h3 className="ppp-dep-grupo-titulo">
+                        Empresas inactivas (
                         {sugerencias.empresasAbandonadasSugeridas.length})
                       </h3>
-                      <div className="space-y-1.5">
+                      <div className="ppp-dep-lista">
                         {sugerencias.empresasAbandonadasSugeridas.map((emp) => (
                           <label
                             key={`emp-${emp.empresaId}`}
-                            className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs cursor-pointer"
+                            className="ppp-dep-item"
+                            title={emp.razonSugerencia}
                           >
-                            <span className="flex items-center gap-2.5 min-w-0">
+                            <span className="ppp-dep-item-izq">
                               <input
                                 type="checkbox"
-                                checked={empresasEliminarSel.includes(emp.empresaId)}
+                                checked={empresasEliminarSel.includes(
+                                  emp.empresaId
+                                )}
                                 onChange={() =>
                                   setEmpresasEliminarSel((prev) =>
                                     alternarId(prev, emp.empresaId)
                                   )
                                 }
                               />
-                              <span className="truncate">
-                                <strong>{emp.nombreComercial}</strong> ({emp.codigoColiseo})
-                                {" · "}
-                                <span className="text-red-700">{emp.razonSugerencia}</span>
+                              <span className="ppp-dep-item-texto">
+                                <strong>{emp.nombreComercial}</strong>
+                                <span>
+                                  {emp.codigoColiseo} · {emp.totalEventos} ev. ·{" "}
+                                  {emp.totalUsuarios} us.
+                                </span>
                               </span>
                             </span>
-                            <span className="shrink-0 text-[11px] text-slate-500">
-                              {emp.totalEventos} ev. · {emp.totalUsuarios} us.
+                            <span className="ppp-badge ppp-pill-suspendido">
+                              {emp.razonSugerencia}
                             </span>
                           </label>
                         ))}
@@ -290,35 +304,38 @@ export function ModalDepuracionPlataforma({
                     </section>
                   )}
 
-                  {/* 3. Cuentas inexistentes o inactivas */}
                   {sugerencias.cuentasSugeridasEliminar.length > 0 && (
-                    <section className="space-y-2 rounded-xl border border-slate-200 p-3.5">
-                      <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">
-                        Usuarios inexistentes en Clerk o inactivos (
+                    <section className="ppp-dep-grupo">
+                      <h3 className="ppp-dep-grupo-titulo">
+                        Usuarios sin acceso (
                         {sugerencias.cuentasSugeridasEliminar.length})
                       </h3>
-                      <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+                      <div className="ppp-dep-lista">
                         {sugerencias.cuentasSugeridasEliminar.map((u) => (
                           <label
                             key={`usr-${u.usuarioId}`}
-                            className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs cursor-pointer"
+                            className="ppp-dep-item"
                           >
-                            <span className="flex items-center gap-2.5 min-w-0">
+                            <span className="ppp-dep-item-izq">
                               <input
                                 type="checkbox"
-                                checked={usuariosEliminarSel.includes(u.usuarioId)}
+                                checked={usuariosEliminarSel.includes(
+                                  u.usuarioId
+                                )}
                                 onChange={() =>
                                   setUsuariosEliminarSel((prev) =>
                                     alternarId(prev, u.usuarioId)
                                   )
                                 }
                               />
-                              <span className="truncate">
-                                <strong>{u.nombreCompleto}</strong> (@{u.nombreUsuario}) ·{" "}
-                                {u.rolEtiqueta} · {u.nombreEmpresa}
+                              <span className="ppp-dep-item-texto">
+                                <strong>{u.nombreCompleto}</strong>
+                                <span>
+                                  @{u.nombreUsuario} · {u.nombreEmpresa}
+                                </span>
                               </span>
                             </span>
-                            <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                            <span className="ppp-badge ppp-badge-operador">
                               {u.razonEtiqueta}
                             </span>
                           </label>
@@ -328,80 +345,67 @@ export function ModalDepuracionPlataforma({
                   )}
 
                   {totalSeleccionados > 0 && (
-                    <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs">
-                      <p className="font-semibold text-amber-900">
-                        Se depurarán {totalSeleccionados} elemento(s) y se emitirá
-                        automáticamente la Hoja de Reporte A4 con fecha, hora y detalle.
+                    <div className="ppp-caja-seccion ppp-dep-confirmacion">
+                      <p className="ppp-dep-confirmacion-texto">
+                        Se depurarán {totalSeleccionados} elemento(s) y se
+                        generará un reporte.
                       </p>
-                      <div>
-                        <label
-                          htmlFor="motivo-dep-plat"
-                          className="mb-1 block font-semibold text-slate-700"
-                        >
-                          Motivo (opcional)
-                        </label>
+                      <label className="ppp-campo">
+                        <span>Motivo (opcional)</span>
                         <input
                           id="motivo-dep-plat"
                           type="text"
                           maxLength={300}
                           value={motivo}
                           onChange={(e) => setMotivo(e.target.value)}
-                          placeholder="Ej. Limpieza de cuentas eliminadas en Clerk y recorte a 2 eventos"
-                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                          placeholder="Ej. Limpieza mensual"
                         />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="confirmar-dep-plat"
-                          className="mb-1 block font-semibold text-slate-700"
-                        >
+                      </label>
+                      <label className="ppp-campo">
+                        <span>
                           Escribe <strong>ELIMINAR</strong> para confirmar *
-                        </label>
+                        </span>
                         <input
                           id="confirmar-dep-plat"
                           type="text"
                           required
+                          autoComplete="off"
                           value={confirmacion}
                           onChange={(e) => setConfirmacion(e.target.value)}
                           placeholder="ELIMINAR"
-                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold uppercase text-slate-900"
+                          style={{ textTransform: "uppercase", fontWeight: 700 }}
                         />
-                      </div>
+                      </label>
                     </div>
                   )}
                 </>
               )}
             </form>
           ) : (
-            <div className="space-y-2">
+            <div className="ppp-dep-lista">
               {actas.length === 0 ? (
-                <p className="py-8 text-center text-xs text-slate-500">
-                  Aún no existen hojas de reporte de depuración registradas.
-                </p>
+                <div className="ppp-dep-vacio">
+                  No hay reportes registrados.
+                </div>
               ) : (
                 actas.map((acta) => (
-                  <div
-                    key={acta.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-bold text-slate-900">
+                  <div key={acta.id} className="ppp-dep-item" style={{ cursor: "default" }}>
+                    <div className="ppp-dep-item-texto">
+                      <strong>
                         {acta.codigoActa} · {acta.nombreEmpresa}
-                      </p>
-                      <p className="text-slate-500">
+                      </strong>
+                      <span>
                         {formatearFechaLima(acta.fechaEjecucionUtc)}{" "}
                         {formatearHoraLima(acta.fechaEjecucionUtc)} ·{" "}
-                        {acta.totalEmpresasEliminadas} emp.,{" "}
-                        {acta.totalUsuariosEliminados} us.,{" "}
-                        {acta.totalEventosEliminados} ev. ({acta.totalRegistrosEliminados} reg.)
-                      </p>
+                        {acta.totalRegistrosEliminados} reg.
+                      </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => alVerActa(acta)}
-                      className="h-8 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+                      className="ppp-btn-accion"
                     >
-                      Ver / Imprimir hoja
+                      Ver
                     </button>
                   </div>
                 ))
@@ -410,27 +414,30 @@ export function ModalDepuracionPlataforma({
           )}
         </div>
 
-        {/* Pie fijo */}
-        <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 shrink-0">
+        <footer className="ppp-modal-pie">
           <button
             type="button"
             onClick={alCerrar}
             disabled={ejecutando}
-            className="h-9 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="ppp-btn-secundario"
           >
             Cerrar
           </button>
-          {pestana === "sugerencias" && (
+          {pestana === "sugerencias" && totalPendientes > 0 && (
             <button
               type="submit"
               form="form-depuracion-plataforma"
-              disabled={ejecutando || !confirmacionValida || totalSeleccionados === 0}
-              className="h-9 rounded-lg bg-red-600 px-4 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              disabled={
+                ejecutando || !confirmacionValida || totalSeleccionados === 0
+              }
+              className="ppp-btn-peligro"
             >
-              {ejecutando ? "Depurando..." : "Depurar seleccionados y generar hoja"}
+              {ejecutando
+                ? "Depurando..."
+                : `Depurar (${totalSeleccionados})`}
             </button>
           )}
-        </div>
+        </footer>
       </div>
     </div>
   );

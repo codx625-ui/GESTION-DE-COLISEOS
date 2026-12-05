@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { createPortal } from "react-dom";
 import {
   IconoDolar,
   IconoUsuarios,
   IconoTelefono,
-  IconoTarjeta,
   IconoBillete,
   IconoMas,
   IconoMenos,
@@ -35,33 +35,12 @@ type FiltroMetodo = "Todos" | MetodoPagoId;
 const METODOS_PAGO: {
   id: MetodoPagoId;
   etiqueta: string;
-  icono: React.ComponentType<{ className?: string }>;
   badgeClase: string;
 }[] = [
-  {
-    id: "Efectivo",
-    etiqueta: "Efectivo",
-    icono: IconoBillete,
-    badgeClase: "border border-emerald-200 bg-emerald-50 text-emerald-700",
-  },
-  {
-    id: "Yape",
-    etiqueta: "Yape",
-    icono: IconoTelefono,
-    badgeClase: "border border-emerald-200 bg-emerald-50 text-emerald-700",
-  },
-  {
-    id: "Plin",
-    etiqueta: "Plin",
-    icono: IconoTelefono,
-    badgeClase: "border border-emerald-200 bg-emerald-50 text-emerald-700",
-  },
-  {
-    id: "Tarjeta",
-    etiqueta: "Tarjeta",
-    icono: IconoTarjeta,
-    badgeClase: "border border-emerald-200 bg-emerald-50 text-emerald-700",
-  },
+  { id: "Efectivo", etiqueta: "Efectivo", badgeClase: "is-ok" },
+  { id: "Yape", etiqueta: "Yape", badgeClase: "is-ok" },
+  { id: "Plin", etiqueta: "Plin", badgeClase: "is-ok" },
+  { id: "Tarjeta", etiqueta: "Tarjeta", badgeClase: "is-ok" },
 ];
 
 // Selección rápida directa (reemplaza la cantidad, no suma)
@@ -160,10 +139,7 @@ function formatearFechaVenta(fecha: string): string {
 }
 
 function obtenerClaseBadgeMetodo(metodo: string): string {
-  return (
-    METODOS_PAGO.find((m) => m.id === metodo)?.badgeClase ??
-    "border border-slate-200 bg-slate-100 text-slate-700"
-  );
+  return METODOS_PAGO.find((m) => m.id === metodo)?.badgeClase ?? "is-neutro";
 }
 
 function resaltarCoincidencias(texto: string, palabras: string[]): React.ReactNode {
@@ -200,16 +176,7 @@ function resaltarCoincidencias(texto: string, palabras: string[]): React.ReactNo
     const trozo = caracteres.slice(inicio, fin).join("");
     fragmentos.push(
       marcados[inicio] ? (
-        <span
-          key={inicio}
-          className="taquilla-coincidencia"
-          style={{
-            backgroundColor: "#fff0c2",
-            color: "#704b00",
-            borderRadius: "0.25rem",
-            padding: "0 1px",
-          }}
-        >
+        <span key={inicio} className="taquilla-coincidencia">
           {trozo}
         </span>
       ) : (
@@ -263,6 +230,8 @@ function ContenidoPaginaTaquilla() {
   const refBuscador = useRef<HTMLInputElement>(null);
   const refNombre = useRef<HTMLInputElement>(null);
   const refMontoPagaCon = useRef<HTMLInputElement>(null);
+  const refModal = useRef<HTMLElement>(null);
+  const refDisparadorModal = useRef<HTMLElement | null>(null);
   const idPeticionRef = useRef(0);
 
   /* ---- Carga única protegida contra condiciones de carrera ---- */
@@ -330,6 +299,46 @@ function ContenidoPaginaTaquilla() {
     window.addEventListener("keydown", manejarTecla);
     return () => window.removeEventListener("keydown", manejarTecla);
   }, [ventaSeleccionada]);
+
+  /* ---- Modal: bloqueo de scroll del fondo, foco inicial y retorno del foco ---- */
+  const modalAbierto = ventaSeleccionada !== null;
+  useEffect(() => {
+    if (!modalAbierto) return;
+    const overflowPrevio = document.body.style.overflow;
+    const disparador = refDisparadorModal.current;
+    document.body.style.overflow = "hidden";
+    refModal.current?.focus();
+    return () => {
+      document.body.style.overflow = overflowPrevio;
+      disparador?.focus();
+    };
+  }, [modalAbierto]);
+
+  const atraparFocoModal = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== "Tab" || !refModal.current) return;
+    const enfocables = refModal.current.querySelectorAll<HTMLElement>(
+      "button:not(:disabled)"
+    );
+    if (enfocables.length === 0) return;
+    const primero = enfocables[0];
+    const ultimo = enfocables[enfocables.length - 1];
+    const activo = document.activeElement;
+    if (e.shiftKey && (activo === primero || activo === refModal.current)) {
+      e.preventDefault();
+      ultimo.focus();
+    } else if (!e.shiftKey && activo === ultimo) {
+      e.preventDefault();
+      primero.focus();
+    }
+  };
+
+  const manejarTeclasTabs = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    const destino = e.key === "ArrowLeft" || e.key === "Home" ? "venta" : "historial";
+    setTabMovil(destino);
+    document.getElementById(`taquilla-tab-${destino}`)?.focus();
+  };
 
   /* ---- Autocierre de mensaje de venta ---- */
   useEffect(() => {
@@ -504,6 +513,7 @@ function ContenidoPaginaTaquilla() {
     : `${ventasRegistradas.length} ${
         ventasRegistradas.length === 1 ? "compra" : "compras"
       }`;
+  const cargandoPrimeraVez = cargandoResumen && resumen === null;
 
   const cambiarMetodoPago = (nuevoMetodo: MetodoPagoId) => {
     setMetodoPago(nuevoMetodo);
@@ -634,803 +644,1690 @@ function ContenidoPaginaTaquilla() {
       }
     : null;
 
-  const etiquetaCampo =
-    "mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-600";
-
   return (
-    <div className="taquilla-pantalla flex w-full min-h-0 flex-col gap-3.5 text-slate-900">
-        <style>{`
-          @keyframes filaBoletoAparece {
-            from { opacity: 0; transform: translateY(3px); }
-            to { opacity: 1; transform: none; }
-          }
-          @media (prefers-reduced-motion: reduce) {
-            .fila-boleto-animada { animation: none !important; }
-          }
+    <div className="taquilla-pantalla">
+      <style>{`
+        .taquilla-pantalla,
+        .taquilla-modal-capa {
+          --tq-bg: #ffffff;
+          --tq-surface: #f8fafc;
+          --tq-surface-2: #f1f5f9;
+          --tq-borde: #e2e8f0;
+          --tq-borde-fuerte: #cbd5e1;
+          --tq-texto: #0f172a;
+          --tq-etiqueta: #475569;
+          --tq-muted: #64748b;
+          --tq-placeholder: #94a3b8;
+          --tq-acento: #172042;
+          --tq-acento-suave: rgba(23, 32, 66, 0.08);
+          --tq-hl: #f96715;
+          --tq-hl-texto: #c2410c;
+          --tq-hl-suave: #fff7ed;
+          --tq-ok: #047857;
+          --tq-ok-bg: #ecfdf5;
+          --tq-ok-borde: #a7f3d0;
+          --tq-err: #dc2626;
+          --tq-grad: linear-gradient(180deg, #1b244a 0%, #131a38 100%);
+          color-scheme: light;
+        }
 
-          /* Foco de teclado */
-          .taquilla-pantalla button:focus-visible,
-          .taquilla-pantalla input:focus-visible {
-            outline: 2px solid #1b5a87 !important;
-            outline-offset: 2px !important;
-          }
+        /* ---------- Contenedor raíz ---------- */
+        .taquilla-pantalla {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+          width: 100%;
+          min-width: 0;
+          min-height: 0;
+          color: var(--tq-texto);
+          container-type: inline-size;
+          container-name: taquilla;
+        }
+        .taquilla-solo-lector {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip: rect(0 0 0 0);
+          white-space: nowrap;
+        }
 
-          /* Hover limpio sobre fondo claro */
-          .taquilla-btn-metodo:not([aria-pressed="true"]):hover,
-          .taquilla-btn-rapido:not([aria-pressed="true"]):hover {
-            background-color: #f1f5f9 !important;
-            color: #0f172a !important;
-            border-color: #94a3b8 !important;
-          }
+        /* ---------- Indicadores ---------- */
+        .taquilla-resumen {
+          flex-shrink: 0;
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 1px;
+          overflow: hidden;
+          border: 1px solid var(--tq-borde);
+          border-radius: 14px;
+          background: var(--tq-borde);
+          box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+        .taquilla-kpi {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          min-width: 0;
+          padding: 10px 14px;
+          background: var(--tq-bg);
+        }
+        .taquilla-kpi-icono {
+          display: none;
+          width: 16px;
+          height: 16px;
+          flex-shrink: 0;
+          color: var(--tq-muted);
+        }
+        .taquilla-kpi-cuerpo { min-width: 0; }
+        .taquilla-kpi-etiqueta {
+          margin: 0;
+          overflow: hidden;
+          font-size: 11px;
+          font-weight: 600;
+          color: var(--tq-muted);
+          white-space: nowrap;
+          text-overflow: ellipsis;
+        }
+        .taquilla-kpi-valor {
+          margin: 2px 0 0;
+          font-size: clamp(1.0625rem, 4.4cqi, 1.375rem);
+          font-weight: 800;
+          line-height: 1.15;
+          font-variant-numeric: tabular-nums;
+          color: var(--tq-acento);
+          white-space: nowrap;
+        }
+        .taquilla-kpi-unidad {
+          font-size: 11px;
+          font-weight: 500;
+          color: var(--tq-muted);
+        }
 
-          /* Lista de boletos emitidos con scroll interno propio (máx. 4–5 filas a la altura del panel izquierdo) */
-          body:has(.taquilla-pantalla) .taquilla-lista-ventas {
-            max-height: 17.25rem !important;
-            overflow-x: hidden !important;
-            overflow-y: auto !important;
-            overscroll-behavior: contain !important;
-            scrollbar-width: thin !important;
-            scrollbar-color: #cbd5e1 transparent !important;
-          }
-          body:has(.taquilla-pantalla) .taquilla-lista-ventas::-webkit-scrollbar {
-            width: 6px;
-          }
-          body:has(.taquilla-pantalla) .taquilla-lista-ventas::-webkit-scrollbar-track {
-            background: transparent;
-          }
-          body:has(.taquilla-pantalla) .taquilla-lista-ventas::-webkit-scrollbar-thumb {
-            background-color: #cbd5e1;
-            border-radius: 9999px;
-          }
-          body:has(.taquilla-pantalla) .taquilla-lista-ventas::-webkit-scrollbar-thumb:hover {
-            background-color: #94a3b8;
-          }
-          @media (min-width: 1024px) {
-            body:has(.taquilla-pantalla) .taquilla-pantalla {
-              height: calc(100dvh - 6.25rem) !important;
-              min-height: 36rem !important;
-            }
-            body:has(.bra-franja):has(.taquilla-pantalla) .taquilla-pantalla {
-              height: calc(100dvh - 9.5rem) !important;
-            }
-            body:has(.taquilla-pantalla) .taquilla-paneles {
-              flex: 1 1 0% !important;
-              min-height: 0 !important;
-              align-items: stretch !important;
-            }
-            body:has(.taquilla-pantalla) .taquilla-paneles > section {
-              height: 100% !important;
-            }
-            body:has(.taquilla-pantalla) .taquilla-paneles > div:last-child > section {
-              position: absolute !important;
-              inset: 0 !important;
-            }
-            body:has(.taquilla-pantalla) .taquilla-lista-ventas {
-              max-height: none !important;
-            }
-          }
-        `}</style>
+        /* ---------- Pestañas (vista compacta) ---------- */
+        .taquilla-tabs {
+          display: flex;
+          gap: 4px;
+          padding: 4px;
+          border: 1px solid var(--tq-borde);
+          border-radius: 12px;
+          background: var(--tq-bg);
+          box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+        .taquilla-tab {
+          flex: 1;
+          height: 34px;
+          border: 0;
+          border-radius: 9px;
+          background: transparent;
+          color: var(--tq-muted);
+          font: inherit;
+          font-size: 12px;
+          font-weight: 700;
+          cursor: pointer;
+          transition: background 0.15s ease, color 0.15s ease;
+        }
+        .taquilla-tab:hover:not(.is-activo) { color: var(--tq-texto); }
+        .taquilla-tab.is-activo {
+          background: var(--tq-grad);
+          color: #ffffff;
+        }
 
-        {/* ================= 2) Franja de indicadores (UNA sola caja con 4 celdas) ================= */}
-        <section
-          aria-label="Indicadores"
-          className="taquilla-resumen grid shrink-0 grid-cols-2 rounded-2xl border border-slate-200 bg-white shadow-sm lg:grid-cols-4"
-        >
-          <div className="flex items-center gap-3 px-4 py-2.5">
-            <IconoDolar className="h-4 w-4 shrink-0 text-emerald-700" />
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase text-slate-500">
-                Recaudación Total
-              </p>
-              <p className="whitespace-nowrap text-xl font-black tabular-nums text-emerald-700 sm:text-2xl">
-                {formatearSoles(resumen?.totalRecaudadoSoles || 0)}
-              </p>
-            </div>
+        /* ---------- Paneles ---------- */
+        .taquilla-paneles {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 12px;
+          min-height: 0;
+        }
+        .taquilla-panel {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+          min-height: 0;
+          padding: clamp(12px, 2.4cqi, 16px);
+          border: 1px solid var(--tq-borde);
+          border-radius: 14px;
+          background: var(--tq-bg);
+          box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+        .taquilla-panel-emision {
+          container-type: inline-size;
+          container-name: emision;
+        }
+        .taquilla-col-historial {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+          min-height: 0;
+        }
+        .taquilla-col-historial > .taquilla-panel { flex: 1 1 auto; }
+        .taquilla-oculto-movil { display: none; }
+
+        .taquilla-panel-cabecera {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          flex-shrink: 0;
+        }
+        .taquilla-panel-cabecera.is-baseline { align-items: baseline; }
+        .taquilla-titulo {
+          margin: 0;
+          font-size: 15px;
+          font-weight: 700;
+          letter-spacing: -0.01em;
+        }
+        .taquilla-contador {
+          flex-shrink: 0;
+          font-size: 12px;
+          font-variant-numeric: tabular-nums;
+          color: var(--tq-muted);
+          white-space: nowrap;
+          text-align: right;
+        }
+
+        /* ---------- Formulario ---------- */
+        .taquilla-form {
+          display: flex;
+          flex: 1 1 auto;
+          flex-direction: column;
+          justify-content: space-between;
+          gap: 12px;
+          margin-top: 10px;
+        }
+        .taquilla-etiqueta {
+          display: block;
+          margin: 0 0 4px;
+          font-size: 11.5px;
+          font-weight: 600;
+          color: var(--tq-etiqueta);
+        }
+        .taquilla-campo-fila {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          margin-bottom: 4px;
+        }
+        .taquilla-campo-fila .taquilla-etiqueta { margin: 0; }
+        .taquilla-campo-nota {
+          font-size: 10.5px;
+          font-weight: 500;
+          color: var(--tq-muted);
+        }
+        .taquilla-nota {
+          margin: 6px 0 0;
+          font-size: 10.5px;
+          line-height: 1.3;
+          color: var(--tq-muted);
+        }
+
+        .taquilla-zonas {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 8px;
+        }
+        .taquilla-opcion-boleto {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 1px;
+          min-width: 0;
+          padding: 8px 6px;
+          border: 1px solid var(--tq-borde-fuerte);
+          border-radius: 12px;
+          background: var(--tq-bg);
+          color: var(--tq-texto);
+          font: inherit;
+          text-align: center;
+          cursor: pointer;
+          transition: border-color 0.15s ease, background 0.15s ease;
+        }
+        .taquilla-opcion-boleto:hover:not(.is-activo) { border-color: #94a3b8; }
+        .taquilla-opcion-boleto.is-activo {
+          border-color: var(--tq-acento);
+          background: var(--tq-acento-suave);
+          box-shadow: inset 0 0 0 1px var(--tq-acento);
+        }
+        .taquilla-zona-nombre { font-size: 12.5px; font-weight: 700; }
+        .taquilla-zona-precio {
+          font-size: 11.5px;
+          font-weight: 800;
+          font-variant-numeric: tabular-nums;
+          color: var(--tq-hl-texto);
+        }
+        .taquilla-zona-nota { font-size: 10px; color: var(--tq-muted); }
+
+        .taquilla-cantidades {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 12px 16px;
+        }
+        .taquilla-cantidad { min-width: 0; }
+        .taquilla-cantidad-fila {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+        }
+        .taquilla-cantidad-texto { min-width: 0; }
+        .taquilla-precio {
+          margin: 0;
+          font-size: 11.5px;
+          font-weight: 700;
+          font-variant-numeric: tabular-nums;
+          color: var(--tq-hl-texto);
+        }
+        .taquilla-precio.is-nino { color: var(--tq-etiqueta); }
+        .taquilla-stepper {
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          flex-shrink: 0;
+          height: 32px;
+        }
+        .taquilla-boton-cantidad {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          height: 100%;
+          min-width: 32px;
+          padding: 0 8px;
+          border: 1px solid var(--tq-borde-fuerte);
+          border-radius: 9px;
+          background: var(--tq-bg);
+          color: var(--tq-texto);
+          cursor: pointer;
+          transition: background 0.15s ease;
+        }
+        .taquilla-boton-cantidad:hover:not(:disabled) { background: var(--tq-surface-2); }
+        .taquilla-boton-cantidad:disabled { opacity: 0.35; cursor: not-allowed; }
+        .taquilla-stepper-valor {
+          min-width: 32px;
+          font-size: 18px;
+          font-weight: 800;
+          font-variant-numeric: tabular-nums;
+          text-align: center;
+        }
+        .taquilla-icono { width: 16px; height: 16px; }
+        .taquilla-icono-sm { width: 14px; height: 14px; flex-shrink: 0; }
+        .taquilla-icono-sm.is-ok { color: var(--tq-ok); }
+
+        .taquilla-rapidos {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 4px;
+          margin-top: 6px;
+        }
+        .taquilla-btn-rapido {
+          height: 26px;
+          min-width: 28px;
+          padding: 0 8px;
+          border: 1px solid var(--tq-borde-fuerte);
+          border-radius: 9px;
+          background: var(--tq-bg);
+          color: var(--tq-etiqueta);
+          font: inherit;
+          font-size: 11px;
+          font-weight: 700;
+          font-variant-numeric: tabular-nums;
+          white-space: nowrap;
+          cursor: pointer;
+          transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        .taquilla-btn-rapido[aria-pressed="true"] {
+          border-color: var(--tq-acento);
+          background: var(--tq-acento);
+          color: #ffffff;
+        }
+        .taquilla-btn-metodo:not([aria-pressed="true"]):hover,
+        .taquilla-btn-rapido:not([aria-pressed="true"]):hover {
+          border-color: #94a3b8;
+          background: var(--tq-surface-2);
+          color: var(--tq-texto);
+        }
+        .taquilla-filtro { border-radius: 999px; padding: 0 11px; }
+
+        /* ---------- Inputs ---------- */
+        .taquilla-input-wrap {
+          position: relative;
+          display: flex;
+          align-items: center;
+          width: 100%;
+        }
+        .taquilla-input {
+          display: block;
+          width: 100%;
+          min-width: 0;
+          height: 36px;
+          padding: 0 12px;
+          border: 1px solid var(--tq-borde-fuerte);
+          border-radius: 10px;
+          background: var(--tq-bg);
+          color: var(--tq-texto);
+          font: inherit;
+          font-size: 14px;
+          transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .taquilla-input::placeholder { color: var(--tq-placeholder); }
+        .taquilla-input:focus {
+          outline: none;
+          border-color: var(--tq-acento);
+          box-shadow: 0 0 0 3px var(--tq-acento-suave);
+        }
+        .taquilla-input.has-accion { padding-right: 34px; }
+        .taquilla-input-buscar {
+          height: 34px;
+          padding-left: 32px;
+          padding-right: 30px;
+          font-size: 13px;
+        }
+        .taquilla-num {
+          font-variant-numeric: tabular-nums;
+          -moz-appearance: textfield;
+          appearance: textfield;
+        }
+        .taquilla-num::-webkit-inner-spin-button,
+        .taquilla-num::-webkit-outer-spin-button {
+          -webkit-appearance: none;
+          margin: 0;
+        }
+        .taquilla-input-limpiar {
+          position: absolute;
+          right: 6px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 22px;
+          height: 22px;
+          border: 0;
+          border-radius: 6px;
+          background: transparent;
+          color: var(--tq-muted);
+          cursor: pointer;
+          transition: background 0.15s ease, color 0.15s ease;
+        }
+        .taquilla-input-limpiar:hover {
+          background: var(--tq-surface-2);
+          color: var(--tq-texto);
+        }
+        .taquilla-buscador-icono {
+          position: absolute;
+          left: 10px;
+          width: 16px;
+          height: 16px;
+          color: var(--tq-placeholder);
+          pointer-events: none;
+        }
+
+        /* ---------- Pago ---------- */
+        .taquilla-pago {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 10px;
+        }
+        .taquilla-metodos {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 4px;
+        }
+        .taquilla-btn-metodo {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 0;
+          height: 36px;
+          padding: 0 4px;
+          border: 1px solid var(--tq-borde-fuerte);
+          border-radius: 10px;
+          background: var(--tq-bg);
+          color: var(--tq-etiqueta);
+          font: inherit;
+          font-size: 11.5px;
+          font-weight: 700;
+          cursor: pointer;
+          transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        .taquilla-btn-metodo[aria-pressed="true"] {
+          border-color: var(--tq-acento);
+          background: var(--tq-acento-suave);
+          color: var(--tq-acento);
+          box-shadow: inset 0 0 0 1px var(--tq-acento);
+        }
+        .taquilla-metodo-texto {
+          overflow: hidden;
+          white-space: nowrap;
+          text-overflow: ellipsis;
+        }
+        .taquilla-estado-pago {
+          font-size: 11px;
+          font-weight: 800;
+          font-variant-numeric: tabular-nums;
+          white-space: nowrap;
+        }
+        .taquilla-estado-pago.is-falta { color: var(--tq-err); }
+        .taquilla-estado-pago.is-vuelto { color: var(--tq-ok); }
+        .taquilla-pagacon {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 4px;
+        }
+        .taquilla-pagacon .taquilla-input { flex: 1 1 6rem; width: auto; }
+        .taquilla-pagacon .taquilla-btn-rapido { height: 36px; border-radius: 10px; flex-shrink: 0; }
+
+        /* ---------- Pie del formulario ---------- */
+        .taquilla-pie {
+          display: flex;
+          flex-direction: column;
+          align-items: stretch;
+          gap: 10px;
+          margin-top: auto;
+          padding-top: 10px;
+          border-top: 1px solid var(--tq-borde);
+        }
+        .taquilla-pie-espacio { display: none; }
+        .taquilla-total { flex-shrink: 0; }
+        .taquilla-total-etiqueta {
+          display: block;
+          font-size: 11.5px;
+          font-weight: 600;
+          color: var(--tq-muted);
+        }
+        .taquilla-total-valor {
+          display: block;
+          font-size: 24px;
+          font-weight: 900;
+          line-height: 1.15;
+          font-variant-numeric: tabular-nums;
+          color: var(--tq-hl-texto);
+          white-space: nowrap;
+        }
+
+        /* ---------- Botones ---------- */
+        .taquilla-btn-primario {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          flex-shrink: 0;
+          height: 40px;
+          padding: 0 24px;
+          border: 1px solid #131a38;
+          border-radius: 10px;
+          background: var(--tq-grad);
+          color: #ffffff;
+          font: inherit;
+          font-size: 14px;
+          font-weight: 700;
+          white-space: nowrap;
+          cursor: pointer;
+          box-shadow: 0 1px 2px rgba(19, 26, 56, 0.18), 0 4px 10px rgba(19, 26, 56, 0.14);
+          transition: filter 0.15s ease;
+        }
+        .taquilla-btn-primario:hover:not(:disabled) { filter: brightness(1.12); }
+        .taquilla-btn-primario:active:not(:disabled) { filter: brightness(0.96); }
+        .taquilla-btn-primario:disabled { opacity: 0.6; cursor: not-allowed; box-shadow: none; }
+        .taquilla-btn-primario[aria-busy="true"]::after {
+          content: "";
+          width: 12px;
+          height: 12px;
+          border: 2px solid rgba(255, 255, 255, 0.35);
+          border-top-color: #ffffff;
+          border-radius: 50%;
+          animation: taquilla-giro 0.7s linear infinite;
+        }
+        .taquilla-btn-secundario {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          height: 36px;
+          padding: 0 14px;
+          border: 1px solid var(--tq-borde-fuerte);
+          border-radius: 10px;
+          background: var(--tq-bg);
+          color: var(--tq-etiqueta);
+          font: inherit;
+          font-size: 12px;
+          font-weight: 700;
+          white-space: nowrap;
+          cursor: pointer;
+          transition: background 0.15s ease, border-color 0.15s ease;
+        }
+        .taquilla-btn-secundario:hover { background: var(--tq-surface); border-color: #94a3b8; }
+        .taquilla-btn-secundario.is-ok { color: var(--tq-ok); }
+
+        /* ---------- Historial ---------- */
+        .taquilla-buscador { display: flex; margin-top: 10px; width: 100%; flex-shrink: 0; }
+        .taquilla-filtros {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+          margin-top: 10px;
+          flex-shrink: 0;
+        }
+        .taquilla-lista-ventas {
+          display: flex;
+          flex: 1 1 auto;
+          flex-direction: column;
+          width: 100%;
+          min-height: 0;
+          max-height: 17.25rem;
+          margin-top: 10px;
+          padding-right: 4px;
+          overflow-x: hidden;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          scrollbar-width: thin;
+          scrollbar-color: #cbd5e1 transparent;
+        }
+        .taquilla-lista-ventas::-webkit-scrollbar { width: 6px; }
+        .taquilla-lista-ventas::-webkit-scrollbar-track { background: transparent; }
+        .taquilla-lista-ventas::-webkit-scrollbar-thumb {
+          background-color: #cbd5e1;
+          border-radius: 9999px;
+        }
+        .taquilla-lista-ventas::-webkit-scrollbar-thumb:hover { background-color: #94a3b8; }
+
+        .taquilla-fila {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          width: 100%;
+          padding: 10px 4px;
+          border: 0;
+          border-top: 1px solid var(--tq-borde);
+          background: transparent;
+          color: inherit;
+          font: inherit;
+          font-size: 12px;
+          text-align: left;
+          cursor: pointer;
+          transition: background 0.15s ease;
+        }
+        .taquilla-fila:hover { background: var(--tq-surface); }
+        .fila-boleto-animada { animation: filaBoletoAparece 160ms ease-out; }
+        .taquilla-fila-info {
+          display: flex;
+          flex: 1;
+          flex-direction: column;
+          gap: 2px;
+          min-width: 0;
+        }
+        .taquilla-fila-linea {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+          min-width: 0;
+        }
+        .taquilla-fila-nombre {
+          max-width: 100%;
+          overflow: hidden;
+          font-weight: 700;
+          white-space: nowrap;
+          text-overflow: ellipsis;
+        }
+        .taquilla-fila-meta {
+          margin: 0;
+          overflow: hidden;
+          font-size: 11px;
+          color: var(--tq-muted);
+          white-space: nowrap;
+          text-overflow: ellipsis;
+        }
+        .taquilla-fila-monto {
+          flex-shrink: 0;
+          font-size: 14px;
+          font-weight: 800;
+          font-variant-numeric: tabular-nums;
+          color: var(--tq-acento);
+          white-space: nowrap;
+        }
+        .taquilla-chip {
+          display: inline-flex;
+          align-items: center;
+          flex-shrink: 0;
+          padding: 1px 6px;
+          border: 1px solid transparent;
+          border-radius: 6px;
+          font-size: 10px;
+          font-weight: 600;
+          line-height: 1.5;
+        }
+        .taquilla-chip.is-ok {
+          border-color: var(--tq-ok-borde);
+          background: var(--tq-ok-bg);
+          color: var(--tq-ok);
+        }
+        .taquilla-chip.is-neutro {
+          border-color: var(--tq-borde);
+          background: var(--tq-surface-2);
+          color: var(--tq-etiqueta);
+        }
+        .taquilla-chip.is-zona {
+          border-color: #fed7aa;
+          background: var(--tq-hl-suave);
+          color: var(--tq-hl-texto);
+        }
+        .taquilla-coincidencia {
+          padding: 0 1px;
+          border-radius: 4px;
+          background: #fff0c2;
+          color: #704b00;
+        }
+
+        .taquilla-vacio {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          min-height: 8rem;
+          padding: 24px 8px;
+          border-top: 1px solid var(--tq-borde);
+          text-align: center;
+        }
+        .taquilla-vacio p {
+          margin: 0;
+          font-size: 12px;
+          line-height: 1.45;
+          color: var(--tq-muted);
+          overflow-wrap: anywhere;
+        }
+        .taquilla-vacio .taquilla-btn-secundario { margin-top: 10px; height: 32px; }
+        .taquilla-esqueleto-fila {
+          height: 56px;
+          border-top: 1px solid var(--tq-borde);
+          background: linear-gradient(90deg, transparent 0%, var(--tq-surface-2) 50%, transparent 100%);
+          background-size: 200% 100%;
+          animation: taquilla-brillo 1.4s ease-in-out infinite;
+        }
+
+        /* ---------- Modal (portal en body) ---------- */
+        .taquilla-modal-capa {
+          position: fixed;
+          inset: 0;
+          z-index: 50;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 12px;
+          overflow-y: auto;
+          background: rgba(15, 23, 42, 0.5);
+          backdrop-filter: blur(4px);
+          animation: taquilla-fundido 0.15s ease-out;
+        }
+        .taquilla-modal {
+          display: flex;
+          flex-direction: column;
+          width: 100%;
+          max-width: 486px;
+          max-height: calc(100dvh - 24px);
+          margin: auto;
+          overflow: hidden;
+          border: 1px solid var(--tq-borde);
+          border-radius: 16px;
+          background: var(--tq-bg);
+          color: var(--tq-texto);
+          box-shadow: 0 12px 40px rgba(15, 23, 42, 0.22);
+          animation: taquilla-elevar 0.18s ease-out;
+        }
+        .taquilla-modal:focus { outline: none; }
+        .taquilla-modal-cabecera {
+          display: flex;
+          flex-shrink: 0;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 12px 18px;
+          border-bottom: 1px solid var(--tq-borde);
+        }
+        .taquilla-modal-titulo { margin: 0; font-size: 16px; font-weight: 700; }
+        .taquilla-modal-cerrar {
+          width: 32px;
+          height: 32px;
+          flex-shrink: 0;
+          border: 0;
+          border-radius: 8px;
+          background: transparent;
+          color: var(--tq-muted);
+          font: inherit;
+          cursor: pointer;
+          transition: background 0.15s ease, color 0.15s ease;
+        }
+        .taquilla-modal-cerrar:hover { background: var(--tq-surface-2); color: var(--tq-texto); }
+        .taquilla-modal-cuerpo {
+          flex: 1 1 auto;
+          min-height: 0;
+          padding: 18px;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+        }
+        .taquilla-modal-pie {
+          display: flex;
+          flex-shrink: 0;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 8px;
+          padding: 12px 18px;
+          border-top: 1px solid var(--tq-borde);
+        }
+        .taquilla-modal-pie .taquilla-btn-primario { height: 36px; padding: 0 18px; font-size: 12px; }
+
+        .taquilla-boleto {
+          --tq-boleto-pad: 18px;
+          overflow: hidden;
+          border: 1px solid var(--tq-borde);
+          border-radius: 14px;
+          background: var(--tq-surface);
+          font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        }
+        .taquilla-boleto-cabecera {
+          padding: 14px var(--tq-boleto-pad);
+          border-bottom: 1px solid var(--tq-borde);
+          border-left: 4px solid var(--tq-hl);
+        }
+        .taquilla-boleto-cabecera-fila {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+        }
+        .taquilla-boleto-kicker {
+          margin: 0;
+          font-size: 12px;
+          font-weight: 700;
+          color: var(--tq-hl-texto);
+        }
+        .taquilla-boleto-evento {
+          margin: 6px 0 0;
+          font-size: 17px;
+          font-weight: 900;
+          line-height: 1.3;
+          overflow-wrap: anywhere;
+        }
+        .taquilla-boleto-cuerpo {
+          position: relative;
+          padding: var(--tq-boleto-pad);
+        }
+        .taquilla-boleto-datos {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px 16px;
+          font-size: 12px;
+        }
+        .taquilla-dato { min-width: 0; }
+        .taquilla-dato.is-ancho { grid-column: span 2; }
+        .taquilla-dato-etiqueta { margin: 0; color: var(--tq-muted); }
+        .taquilla-dato-valor {
+          margin: 2px 0 0;
+          font-weight: 700;
+          line-height: 1.35;
+          overflow-wrap: anywhere;
+        }
+        .taquilla-boleto-corte {
+          position: relative;
+          margin: 18px 0;
+          border-top: 1px dashed var(--tq-borde-fuerte);
+        }
+        .taquilla-boleto-muesca {
+          position: absolute;
+          top: -8px;
+          width: 8px;
+          height: 16px;
+          border: 1px solid var(--tq-borde-fuerte);
+          background: var(--tq-bg);
+        }
+        .taquilla-boleto-muesca.is-izq {
+          left: calc(var(--tq-boleto-pad) * -1);
+          border-left: 0;
+          border-radius: 0 999px 999px 0;
+        }
+        .taquilla-boleto-muesca.is-der {
+          right: calc(var(--tq-boleto-pad) * -1);
+          border-right: 0;
+          border-radius: 999px 0 0 999px;
+        }
+        .taquilla-boleto-pie {
+          display: flex;
+          align-items: flex-end;
+          justify-content: space-between;
+          gap: 16px;
+        }
+        .taquilla-boleto-pie > div { min-width: 0; }
+        .taquilla-talonario-valor {
+          margin: 2px 0 0;
+          font-size: 15px;
+          font-weight: 900;
+          letter-spacing: 0.04em;
+          color: var(--tq-hl-texto);
+          overflow-wrap: anywhere;
+        }
+        .taquilla-boleto-total {
+          margin: 2px 0 0;
+          font-size: 24px;
+          font-weight: 900;
+          font-variant-numeric: tabular-nums;
+          white-space: nowrap;
+        }
+        .taquilla-boleto-pie .is-derecha { flex-shrink: 0; text-align: right; }
+
+        /* ---------- Foco visible ---------- */
+        .taquilla-pantalla button:focus-visible,
+        .taquilla-modal-capa button:focus-visible {
+          outline: 2px solid var(--tq-acento);
+          outline-offset: 2px;
+        }
+        .taquilla-btn-primario:focus-visible { outline-color: var(--tq-hl); }
+        .taquilla-fila:focus-visible { outline-offset: -2px; }
+
+        @keyframes filaBoletoAparece {
+          from { opacity: 0; transform: translateY(3px); }
+          to { opacity: 1; transform: none; }
+        }
+        @keyframes taquilla-fundido {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        @keyframes taquilla-elevar {
+          from { opacity: 0; transform: translateY(8px); }
+          to { opacity: 1; transform: none; }
+        }
+        @keyframes taquilla-giro { to { transform: rotate(360deg); } }
+        @keyframes taquilla-brillo {
+          from { background-position: 200% 0; }
+          to { background-position: -200% 0; }
+        }
+
+        /* ---------- Responsive por contenedor ---------- */
+        @container taquilla (min-width: 420px) {
+          .taquilla-kpi-icono { display: block; }
+        }
+        @container taquilla (min-width: 800px) {
+          .taquilla-resumen { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+          .taquilla-kpi-valor { font-size: clamp(1.0625rem, 2cqi, 1.375rem); }
+        }
+        @container taquilla (min-width: 860px) {
+          .taquilla-tabs { display: none; }
+          .taquilla-paneles { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+          .taquilla-panel-emision,
+          .taquilla-panel-emision.taquilla-oculto-movil { display: flex; grid-column: span 7; }
+          .taquilla-col-historial,
+          .taquilla-col-historial.taquilla-oculto-movil { display: flex; grid-column: span 5; }
+        }
+        @container emision (min-width: 400px) {
+          .taquilla-pie { flex-direction: row; align-items: center; }
+          .taquilla-pie-espacio { display: block; flex: 1; }
+        }
+        @container emision (min-width: 440px) {
+          .taquilla-cantidades,
+          .taquilla-pago { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @container emision (max-width: 399px) {
+          .taquilla-pie .taquilla-btn-primario { width: 100%; }
+        }
+
+        /* ---------- Responsive por viewport ---------- */
+        /* Altura fija solo cuando hay espacio real; el resto fluye sin scroll innecesario */
+        @media (min-width: 1024px) and (min-height: 640px) {
+          .taquilla-pantalla { height: calc(100dvh - 6.25rem); min-height: 36rem; }
+          body:has(.bra-franja) .taquilla-pantalla { height: calc(100dvh - 9.5rem); }
+          .taquilla-paneles { flex: 1 1 0%; overflow-y: auto; }
+          .taquilla-panel-emision { overflow-y: auto; }
+          @container taquilla (min-width: 860px) {
+            .taquilla-paneles {
+              grid-template-rows: minmax(0, 1fr);
+              overflow: visible;
+            }
+            .taquilla-lista-ventas { max-height: none; }
+          }
+        }
+
+        @media (max-width: 640px), (pointer: coarse) {
+          .taquilla-input,
+          .taquilla-input-buscar { font-size: 16px; }
+          .taquilla-input { height: 40px; }
+          .taquilla-input-buscar { height: 40px; }
+          .taquilla-btn-metodo,
+          .taquilla-pagacon .taquilla-btn-rapido { height: 40px; }
+          .taquilla-stepper { height: 40px; }
+          .taquilla-btn-rapido { height: 30px; }
+          .taquilla-tab { height: 38px; }
+        }
+
+        @media (max-width: 640px) {
+          .taquilla-modal-capa { align-items: flex-end; padding: 0; }
+          .taquilla-modal {
+            max-height: calc(100dvh - 12px);
+            border-bottom: 0;
+            border-radius: 16px 16px 0 0;
+          }
+          .taquilla-modal-cuerpo { padding: 14px; }
+          .taquilla-modal-cabecera { padding: 10px 14px; }
+          .taquilla-modal-pie {
+            padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+          }
+          .taquilla-modal-pie .taquilla-btn-secundario,
+          .taquilla-modal-pie .taquilla-btn-primario { flex: 1; height: 40px; }
+        }
+        @media (max-width: 400px) {
+          .taquilla-boleto { --tq-boleto-pad: 14px; }
+          .taquilla-boleto-datos { grid-template-columns: minmax(0, 1fr); }
+          .taquilla-dato.is-ancho { grid-column: span 1; }
+          .taquilla-boleto-total { font-size: 21px; }
+        }
+
+        /* Poca altura (landscape móvil): compacta y oculta lo secundario */
+        @media (max-height: 600px) {
+          .taquilla-pantalla { gap: 10px; }
+          .taquilla-zona-nota,
+          .taquilla-nota { display: none; }
+          .taquilla-kpi { padding-block: 7px; }
+          .taquilla-form { gap: 9px; margin-top: 8px; }
+          .taquilla-opcion-boleto { padding-block: 5px; }
+          .taquilla-total-valor { font-size: 20px; }
+          .taquilla-modal-cuerpo { padding: 12px 14px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .taquilla-pantalla *,
+          .taquilla-modal-capa,
+          .taquilla-modal-capa * {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+          }
+        }
+      `}</style>
+
+      {/* ================= Indicadores ================= */}
+      <section
+        aria-label="Indicadores"
+        aria-busy={cargandoPrimeraVez}
+        className="taquilla-resumen"
+      >
+        <div className="taquilla-kpi">
+          <IconoDolar className="taquilla-kpi-icono" />
+          <div className="taquilla-kpi-cuerpo">
+            <p className="taquilla-kpi-etiqueta">Recaudación Total</p>
+            <p className="taquilla-kpi-valor">
+              {formatearSoles(resumen?.totalRecaudadoSoles || 0)}
+            </p>
           </div>
-
-          <div className="flex items-center gap-3 border-l border-slate-200 px-4 py-2.5">
-            <IconoUsuarios className="h-4 w-4 shrink-0 text-sky-700" />
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase text-slate-500">
-                Aforo Ingresado
-              </p>
-              <p className="whitespace-nowrap text-xl font-black tabular-nums text-slate-900 sm:text-2xl">
-                {resumen?.totalBoletosVendidos || 0}{" "}
-                <span className="text-xs font-normal text-slate-500">
-                  espectadores
-                </span>
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 border-t border-slate-200 px-4 py-2.5 lg:border-l lg:border-t-0">
-            <IconoTelefono className="h-4 w-4 shrink-0 text-amber-600" />
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase text-slate-500">
-                Billeteras Digitales
-              </p>
-              <p className="whitespace-nowrap text-xl font-black tabular-nums text-amber-700 sm:text-2xl">
-                {formatearSoles(
-                  (resumen?.recaudacionPorMetodo?.["Yape"] || 0) +
-                    (resumen?.recaudacionPorMetodo?.["Plin"] || 0)
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 border-l border-t border-slate-200 px-4 py-2.5 lg:border-t-0">
-            <IconoBillete className="h-4 w-4 shrink-0 text-violet-700" />
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase text-slate-500">
-                Efectivo en Caja
-              </p>
-              <p className="whitespace-nowrap text-xl font-black tabular-nums text-slate-900 sm:text-2xl">
-                {formatearSoles(resumen?.recaudacionPorMetodo?.["Efectivo"] || 0)}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* ================= Pestañas en móvil ================= */}
-        <div
-          role="tablist"
-          aria-label="Vistas de taquilla"
-          className="flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm lg:hidden"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tabMovil === "venta"}
-            onClick={() => setTabMovil("venta")}
-            className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
-              tabMovil === "venta"
-                ? "bg-[#172042] text-white"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            Venta de boletos
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tabMovil === "historial"}
-            onClick={() => setTabMovil("historial")}
-            className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
-              tabMovil === "historial"
-                ? "bg-[#172042] text-white"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            Historial ({ventasRegistradas.length})
-          </button>
         </div>
 
-        {/* ================= 3) Dos paneles lado a lado (izquierdo más ancho) ================= */}
-        <div className="taquilla-paneles grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-12">
-          {/* ---------- Panel Izquierdo: Emisión Rápida (una sola superficie) ---------- */}
-          <section
-            aria-label="Emisión rápida de boletos"
-            className={`flex flex-col rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm lg:col-span-7 ${
-              tabMovil === "venta" ? "flex" : "hidden lg:flex"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-900">
-                Emisión rápida de boletos
-              </h2>
+        <div className="taquilla-kpi">
+          <IconoUsuarios className="taquilla-kpi-icono" />
+          <div className="taquilla-kpi-cuerpo">
+            <p className="taquilla-kpi-etiqueta">Aforo Ingresado</p>
+            <p className="taquilla-kpi-valor">
+              {resumen?.totalBoletosVendidos || 0}{" "}
+              <span className="taquilla-kpi-unidad">espectadores</span>
+            </p>
+          </div>
+        </div>
+
+        <div className="taquilla-kpi">
+          <IconoTelefono className="taquilla-kpi-icono" />
+          <div className="taquilla-kpi-cuerpo">
+            <p className="taquilla-kpi-etiqueta">Billeteras Digitales</p>
+            <p className="taquilla-kpi-valor">
+              {formatearSoles(
+                (resumen?.recaudacionPorMetodo?.["Yape"] || 0) +
+                  (resumen?.recaudacionPorMetodo?.["Plin"] || 0)
+              )}
+            </p>
+          </div>
+        </div>
+
+        <div className="taquilla-kpi">
+          <IconoBillete className="taquilla-kpi-icono" />
+          <div className="taquilla-kpi-cuerpo">
+            <p className="taquilla-kpi-etiqueta">Efectivo en Caja</p>
+            <p className="taquilla-kpi-valor">
+              {formatearSoles(resumen?.recaudacionPorMetodo?.["Efectivo"] || 0)}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= Pestañas en vista compacta ================= */}
+      <div
+        role="tablist"
+        aria-label="Vistas de taquilla"
+        className="taquilla-tabs"
+        onKeyDown={manejarTeclasTabs}
+      >
+        <button
+          id="taquilla-tab-venta"
+          type="button"
+          role="tab"
+          aria-selected={tabMovil === "venta"}
+          aria-controls="taquilla-panel-venta"
+          tabIndex={tabMovil === "venta" ? 0 : -1}
+          onClick={() => setTabMovil("venta")}
+          className={`taquilla-tab ${tabMovil === "venta" ? "is-activo" : ""}`}
+        >
+          Venta de boletos
+        </button>
+        <button
+          id="taquilla-tab-historial"
+          type="button"
+          role="tab"
+          aria-selected={tabMovil === "historial"}
+          aria-controls="taquilla-panel-historial"
+          tabIndex={tabMovil === "historial" ? 0 : -1}
+          onClick={() => setTabMovil("historial")}
+          className={`taquilla-tab ${tabMovil === "historial" ? "is-activo" : ""}`}
+        >
+          Historial ({ventasRegistradas.length})
+        </button>
+      </div>
+
+      {/* ================= Dos paneles ================= */}
+      <div className="taquilla-paneles">
+        {/* ---------- Panel izquierdo: emisión rápida ---------- */}
+        <section
+          id="taquilla-panel-venta"
+          aria-label="Emisión rápida de boletos"
+          className={`taquilla-panel taquilla-panel-emision ${
+            tabMovil === "venta" ? "" : "taquilla-oculto-movil"
+          }`}
+        >
+          <div className="taquilla-panel-cabecera">
+            <h2 className="taquilla-titulo">Emisión rápida de boletos</h2>
+          </div>
+
+          <form onSubmit={registrarVenta} className="taquilla-form" noValidate>
+            {/* a. Tipo de boleto */}
+            <div>
+              <p id="etiqueta-tipo-boleto" className="taquilla-etiqueta">
+                Tipo de boleto
+              </p>
+              <div
+                role="group"
+                aria-labelledby="etiqueta-tipo-boleto"
+                className="taquilla-zonas"
+              >
+                {zonasDisponibles.map((zona) => {
+                  const activo = zonaSeleccionada === zona.id;
+                  return (
+                    <button
+                      key={zona.id}
+                      type="button"
+                      aria-pressed={activo}
+                      onClick={() => setZonaSeleccionada(zona.id)}
+                      className={`taquilla-opcion-boleto ${activo ? "is-activo" : ""}`}
+                    >
+                      <span className="taquilla-zona-nombre">{zona.etiqueta}</span>
+                      <span className="taquilla-zona-precio">
+                        {formatearSoles(zona.precio)}
+                      </span>
+                      {!zona.disponible && zona.id !== "General" && (
+                        <span className="taquilla-zona-nota">Tarifa base</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <form
-              onSubmit={registrarVenta}
-              className="mt-2.5 flex flex-1 flex-col justify-between gap-3"
-              noValidate
-            >
-              {/* a. Tipo de boleto */}
-              <div>
-                <p className={etiquetaCampo}>Tipo de boleto</p>
-                <div className="grid grid-cols-3 gap-2">
-                  {zonasDisponibles.map((zona) => {
-                    const activo = zonaSeleccionada === zona.id;
+            {/* b. Cantidades */}
+            <div className="taquilla-cantidades">
+              {/* Adultos */}
+              <div className="taquilla-cantidad">
+                <div className="taquilla-cantidad-fila">
+                  <div className="taquilla-cantidad-texto">
+                    <p className="taquilla-etiqueta">Adultos · boleto individual</p>
+                    <p className="taquilla-precio">{formatearSoles(precioAdulto)} c/u</p>
+                  </div>
+                  <div className="taquilla-stepper">
+                    <button
+                      type="button"
+                      disabled={cantidadAdultos <= 1}
+                      onClick={() => actualizarAdultos(cantidadAdultos - 1)}
+                      className="taquilla-boton-cantidad"
+                      aria-label="Quitar un adulto"
+                    >
+                      <IconoMenos className="taquilla-icono" />
+                    </button>
+                    <span className="taquilla-stepper-valor" aria-live="polite">
+                      {cantidadAdultos}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => actualizarAdultos(cantidadAdultos + 1)}
+                      className="taquilla-boton-cantidad"
+                      aria-label="Agregar un adulto"
+                    >
+                      <IconoMas className="taquilla-icono" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Opciones rápidas directas (fijan el valor exacto) */}
+                <div className="taquilla-rapidos">
+                  {OPCIONES_RAPIDAS_ADULTOS.map((numero) => {
+                    const seleccionado = cantidadAdultos === numero;
                     return (
                       <button
-                        key={zona.id}
+                        key={numero}
                         type="button"
-                        aria-pressed={activo}
-                        onClick={() => setZonaSeleccionada(zona.id)}
-                        className={`taquilla-opcion-boleto flex flex-col items-center justify-center rounded-xl border p-2 text-center transition ${
-                          activo
-                            ? "border-amber-500 bg-amber-50 text-slate-900"
-                            : "border-slate-200 bg-white text-slate-900 hover:border-slate-300"
+                        aria-pressed={seleccionado}
+                        onClick={() => actualizarAdultos(numero)}
+                        aria-label={`Seleccionar ${numero} ${
+                          numero === 1 ? "adulto" : "adultos"
                         }`}
+                        className="taquilla-btn-rapido"
                       >
-                        <span className="text-xs font-bold text-slate-900">
-                          {zona.etiqueta}
-                        </span>
-                        <span className="text-[11px] font-black tabular-nums text-amber-700">
-                          {formatearSoles(zona.precio)}
-                        </span>
-                        {!zona.disponible && zona.id !== "General" && (
-                          <span className="text-[9px] text-slate-500">Tarifa base</span>
-                        )}
+                        {numero}
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* b. Cantidades en dos columnas SIN cajas (solo texto y controles) */}
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {/* Adultos */}
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className={etiquetaCampo}>Adultos · boleto individual</p>
-                      <p className="text-[11px] font-bold tabular-nums text-amber-700">
-                        {formatearSoles(precioAdulto)} c/u
-                      </p>
-                    </div>
-                    <div className="flex h-8 shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        disabled={cantidadAdultos <= 1}
-                        onClick={() => actualizarAdultos(cantidadAdultos - 1)}
-                        className="taquilla-boton-cantidad flex h-full items-center justify-center rounded-lg border border-slate-300 bg-white px-2 text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
-                        aria-label="Quitar un adulto"
-                      >
-                        <IconoMenos className="h-4 w-4" />
-                      </button>
-                      <span className="w-8 text-center text-lg font-extrabold tabular-nums text-slate-900">
-                        {cantidadAdultos}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => actualizarAdultos(cantidadAdultos + 1)}
-                        className="taquilla-boton-cantidad flex h-full items-center justify-center rounded-lg border border-slate-300 bg-white px-2 text-slate-800 transition hover:bg-slate-100"
-                        aria-label="Agregar un adulto"
-                      >
-                        <IconoMas className="h-4 w-4" />
-                      </button>
-                    </div>
+              {/* Niños */}
+              <div className="taquilla-cantidad">
+                <div className="taquilla-cantidad-fila">
+                  <div className="taquilla-cantidad-texto">
+                    <p className="taquilla-etiqueta">Niños · hasta 14 años</p>
+                    <p className="taquilla-precio is-nino">
+                      {precioNino > 0 ? `${formatearSoles(precioNino)} c/u` : "Ingreso libre"}
+                    </p>
                   </div>
-
-                  {/* Opciones rápidas directas (fijan el valor exacto) */}
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                    {OPCIONES_RAPIDAS_ADULTOS.map((numero) => {
-                      const seleccionado = cantidadAdultos === numero;
-                      return (
-                        <button
-                          key={numero}
-                          type="button"
-                          aria-pressed={seleccionado}
-                          onClick={() => actualizarAdultos(numero)}
-                          aria-label={`Seleccionar ${numero} ${
-                            numero === 1 ? "adulto" : "adultos"
-                          }`}
-                          className={`taquilla-btn-rapido h-6 min-w-7 rounded-lg border px-2 text-[11px] font-bold tabular-nums transition ${
-                            seleccionado
-                              ? "border-[#172042] bg-[#172042] text-white"
-                              : "border-slate-300 bg-white text-slate-700"
-                          }`}
-                        >
-                          {numero}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Niños */}
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className={etiquetaCampo}>Niños · hasta 14 años</p>
-                      <p className="text-[11px] font-bold tabular-nums text-sky-700">
-                        {precioNino > 0 ? `${formatearSoles(precioNino)} c/u` : "Ingreso libre"}
-                      </p>
-                    </div>
-                    <div className="flex h-8 shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        disabled={cantidadNinos <= 0}
-                        onClick={() => actualizarNinos(cantidadNinos - 1)}
-                        className="taquilla-boton-cantidad flex h-full items-center justify-center rounded-lg border border-slate-300 bg-white px-2 text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
-                        aria-label="Quitar un niño"
-                      >
-                        <IconoMenos className="h-4 w-4" />
-                      </button>
-                      <span className="w-8 text-center text-lg font-extrabold tabular-nums text-slate-900">
-                        {cantidadNinos}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={cantidadNinos >= cantidadAdultos}
-                        onClick={() => actualizarNinos(cantidadNinos + 1)}
-                        className="taquilla-boton-cantidad flex h-full items-center justify-center rounded-lg border border-slate-300 bg-white px-2 text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
-                        aria-label="Agregar un niño"
-                      >
-                        <IconoMas className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                  <p className="mt-1.5 text-[10px] leading-tight text-slate-500">
-                    Sin boleto individual; máx. {cantidadAdultos} (1 por adulto).
-                  </p>
-                </div>
-              </div>
-
-              {/* c. Nombre del adulto comprador */}
-              <div>
-                <div className="mb-1 flex items-center justify-between">
-                  <label
-                    htmlFor="nombre-comprador"
-                    className="block text-[11px] font-semibold uppercase tracking-wider text-slate-600"
-                  >
-                    Nombre del adulto comprador
-                  </label>
-                  <span className="text-[10px] font-medium text-slate-500">
-                    Obligatorio
-                  </span>
-                </div>
-                <div className="relative">
-                  <input
-                    ref={refNombre}
-                    id="nombre-comprador"
-                    type="text"
-                    value={nombreComprador}
-                    onChange={(e) => setNombreComprador(e.target.value)}
-                    placeholder="Ej. Juan Pérez"
-                    maxLength={500}
-                    autoComplete="off"
-                    title={nombreComprador}
-                    className="block h-8 w-full rounded-xl border border-slate-300 bg-white px-3 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1b5a87] focus:outline-none"
-                  />
-                  {nombreComprador && (
+                  <div className="taquilla-stepper">
                     <button
                       type="button"
-                      onClick={() => {
-                        setNombreComprador("");
-                        refNombre.current?.focus();
-                      }}
-                      aria-label="Limpiar nombre"
-                      className="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                      disabled={cantidadNinos <= 0}
+                      onClick={() => actualizarNinos(cantidadNinos - 1)}
+                      className="taquilla-boton-cantidad"
+                      aria-label="Quitar un niño"
                     >
-                      <IconoLimpiar className="h-3.5 w-3.5" />
+                      <IconoMenos className="taquilla-icono" />
                     </button>
-                  )}
+                    <span className="taquilla-stepper-valor" aria-live="polite">
+                      {cantidadNinos}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={cantidadNinos >= cantidadAdultos}
+                      onClick={() => actualizarNinos(cantidadNinos + 1)}
+                      className="taquilla-boton-cantidad"
+                      aria-label="Agregar un niño"
+                    >
+                      <IconoMas className="taquilla-icono" />
+                    </button>
+                  </div>
                 </div>
+                <p className="taquilla-nota">
+                  Sin boleto individual; máx. {cantidadAdultos} (1 por adulto).
+                </p>
               </div>
+            </div>
 
-              {/* d. Dos columnas: Método de pago (sin caja contenedora) y Paga con / Comprobante */}
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <div>
-                  <label id="etiqueta-metodo-pago" className={etiquetaCampo}>
-                    Método de pago
-                  </label>
-                  <div
-                    role="group"
-                    aria-labelledby="etiqueta-metodo-pago"
-                    className="grid grid-cols-4 gap-1"
+            {/* c. Nombre del adulto comprador */}
+            <div>
+              <div className="taquilla-campo-fila">
+                <label htmlFor="nombre-comprador" className="taquilla-etiqueta">
+                  Nombre del adulto comprador
+                </label>
+                <span className="taquilla-campo-nota">Obligatorio</span>
+              </div>
+              <div className="taquilla-input-wrap">
+                <input
+                  ref={refNombre}
+                  id="nombre-comprador"
+                  type="text"
+                  value={nombreComprador}
+                  onChange={(e) => setNombreComprador(e.target.value)}
+                  placeholder="Ej. Juan Pérez"
+                  maxLength={500}
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  aria-required="true"
+                  title={nombreComprador}
+                  className="taquilla-input has-accion"
+                />
+                {nombreComprador && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNombreComprador("");
+                      refNombre.current?.focus();
+                    }}
+                    aria-label="Limpiar nombre"
+                    className="taquilla-input-limpiar"
                   >
-                    {METODOS_PAGO.map((metodo) => {
-                      const activo = metodoPago === metodo.id;
-                      return (
-                        <button
-                          key={metodo.id}
-                          type="button"
-                          aria-pressed={activo}
-                          onClick={() => cambiarMetodoPago(metodo.id)}
-                          className={`taquilla-btn-metodo flex h-8 min-w-0 items-center justify-center gap-1 rounded-lg border px-1 text-[11px] font-bold transition ${
-                            activo
-                              ? "border-emerald-600 bg-emerald-50 text-emerald-700"
-                              : "border-slate-300 bg-white text-slate-700"
-                          }`}
-                        >
-                          <span className="truncate">{metodo.etiqueta}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {pagaEnEfectivo ? (
-                  <div>
-                    <div className="mb-1 flex items-center justify-between gap-2">
-                      <label
-                        htmlFor="monto-paga-con"
-                        className="text-[11px] font-semibold uppercase tracking-wider text-slate-600"
-                      >
-                        Paga con (S/)
-                      </label>
-                      {montoPagaConNumero !== null && (
-                        <span
-                          className={`whitespace-nowrap text-[11px] font-black tabular-nums ${
-                            faltante > 0 ? "text-red-600" : "text-emerald-700"
-                          }`}
-                        >
-                          {faltante > 0
-                            ? `Falta ${formatearSoles(faltante)}`
-                            : `Vuelto ${formatearSoles(vuelto)}`}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <input
-                        ref={refMontoPagaCon}
-                        id="monto-paga-con"
-                        type="number"
-                        min="0"
-                        step="0.50"
-                        inputMode="decimal"
-                        value={montoPagaConTexto}
-                        onChange={(e) => setMontoPagaConTexto(e.target.value)}
-                        placeholder="Monto"
-                        className="h-8 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-2.5 text-sm tabular-nums text-slate-900 placeholder:text-slate-400 focus:border-[#1b5a87] focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setMontoPagaConTexto(totalACobrar.toFixed(2))}
-                        className="taquilla-btn-rapido h-8 shrink-0 rounded-xl border border-slate-300 bg-white px-2 text-[10px] font-bold text-slate-800 transition"
-                      >
-                        Exacto
-                      </button>
-                      {BILLETES_RAPIDOS.map((billete) => (
-                        <button
-                          key={billete}
-                          type="button"
-                          onClick={() => setMontoPagaConTexto(String(billete))}
-                          className="taquilla-btn-rapido h-8 shrink-0 rounded-xl border border-slate-300 bg-white px-2 text-[11px] font-semibold tabular-nums text-slate-800 transition"
-                        >
-                          {billete}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <div>
-                    <label htmlFor="numero-comprobante" className={etiquetaCampo}>
-                      N.º de comprobante / operación
-                    </label>
-                    <input
-                      id="numero-comprobante"
-                      type="text"
-                      value={comprobante}
-                      onChange={(e) => setComprobante(e.target.value)}
-                      placeholder="ej. OP-458129"
-                      className="h-8 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1b5a87] focus:outline-none"
-                    />
-                  </div>
+                    <IconoLimpiar className="taquilla-icono-sm" />
+                  </button>
                 )}
               </div>
+            </div>
 
-              {/* e. Pie */}
-              <div className="mt-auto flex flex-col items-stretch gap-3 border-t border-slate-200 pt-2.5 sm:flex-row sm:items-center">
-                <div className="shrink-0">
-                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    Total a cobrar
-                  </span>
-                  <span className="whitespace-nowrap text-2xl font-black leading-tight tabular-nums text-amber-700">
-                    {formatearSoles(totalACobrar)}
-                  </span>
-                </div>
-
-                <div className="hidden sm:block sm:flex-1" />
-
-                <button
-                  type="submit"
-                  disabled={guardandoVenta}
-                  className="flex shrink-0 items-center justify-center gap-2 rounded-xl border-0 bg-emerald-700 px-6 py-2 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+            {/* d. Método de pago y Paga con / Comprobante */}
+            <div className="taquilla-pago">
+              <div>
+                <label id="etiqueta-metodo-pago" className="taquilla-etiqueta">
+                  Método de pago
+                </label>
+                <div
+                  role="group"
+                  aria-labelledby="etiqueta-metodo-pago"
+                  className="taquilla-metodos"
                 >
-                  {guardandoVenta
-                    ? "Emitiendo..."
-                    : `Emitir ${cantidadAdultos === 1 ? "boleto" : `${cantidadAdultos} boletos`}`}
-                </button>
-              </div>
-            </form>
-          </section>
-
-          {/* ---------- Panel Derecho: Boletos Emitidos ---------- */}
-          <div
-            className={`relative min-h-0 lg:col-span-5 ${
-              tabMovil === "historial" ? "block" : "hidden lg:block"
-            }`}
-          >
-            <section
-              aria-label="Boletos emitidos"
-              className="flex h-full min-h-0 flex-col rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm lg:absolute lg:inset-0"
-            >
-              <div className="flex shrink-0 items-baseline justify-between gap-2.5">
-                <h2 className="shrink-0 text-base font-bold text-slate-900">
-                  Boletos emitidos
-                </h2>
-                <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-slate-500">
-                  {contadorCompras}
-                </span>
-              </div>
-
-              <div className="mt-2.5 w-full">
-                <div className="group relative flex h-8 w-full items-center">
-                  <IconoBuscar className="pointer-events-none absolute left-2.5 h-4 w-4 shrink-0 text-slate-400" />
-                  <input
-                    ref={refBuscador}
-                    type="text"
-                    value={terminoBusqueda}
-                    onChange={(e) => setTerminoBusqueda(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape") setTerminoBusqueda("");
-                    }}
-                    placeholder="Buscar"
-                    aria-label="Buscar en boletos emitidos"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    className="h-full w-full rounded-xl border border-slate-300 bg-white pl-8 pr-7 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#1b5a87] focus:outline-none"
-                  />
-                  {terminoBusqueda && (
-                    <button
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => {
-                        setTerminoBusqueda("");
-                        refBuscador.current?.focus();
-                      }}
-                      aria-label="Limpiar búsqueda"
-                      className="absolute right-1.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-                    >
-                      <IconoLimpiar className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-2.5 flex shrink-0 flex-wrap items-center gap-1.5">
-                {(["Todos", "Efectivo", "Yape", "Plin", "Tarjeta"] as FiltroMetodo[]).map(
-                  (metodo) => {
-                    const activo = filtroMetodo === metodo;
+                  {METODOS_PAGO.map((metodo) => {
+                    const activo = metodoPago === metodo.id;
                     return (
                       <button
-                        key={metodo}
+                        key={metodo.id}
                         type="button"
                         aria-pressed={activo}
-                        onClick={() => setFiltroMetodo(metodo)}
-                        className={`taquilla-btn-rapido shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
-                          activo
-                            ? "border-[#172042] bg-[#172042] text-white"
-                            : "border-slate-300 bg-white text-slate-700"
+                        onClick={() => cambiarMetodoPago(metodo.id)}
+                        className="taquilla-btn-metodo"
+                      >
+                        <span className="taquilla-metodo-texto">{metodo.etiqueta}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {pagaEnEfectivo ? (
+                <div>
+                  <div className="taquilla-campo-fila">
+                    <label htmlFor="monto-paga-con" className="taquilla-etiqueta">
+                      Paga con (S/)
+                    </label>
+                    {montoPagaConNumero !== null && (
+                      <span
+                        aria-live="polite"
+                        className={`taquilla-estado-pago ${
+                          faltante > 0 ? "is-falta" : "is-vuelto"
                         }`}
                       >
-                        {metodo}
+                        {faltante > 0
+                          ? `Falta ${formatearSoles(faltante)}`
+                          : `Vuelto ${formatearSoles(vuelto)}`}
+                      </span>
+                    )}
+                  </div>
+                  <div className="taquilla-pagacon">
+                    <input
+                      ref={refMontoPagaCon}
+                      id="monto-paga-con"
+                      type="number"
+                      min="0"
+                      step="0.50"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={montoPagaConTexto}
+                      onChange={(e) => setMontoPagaConTexto(e.target.value)}
+                      placeholder="Monto"
+                      className="taquilla-input taquilla-num"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setMontoPagaConTexto(totalACobrar.toFixed(2))}
+                      className="taquilla-btn-rapido"
+                    >
+                      Exacto
+                    </button>
+                    {BILLETES_RAPIDOS.map((billete) => (
+                      <button
+                        key={billete}
+                        type="button"
+                        onClick={() => setMontoPagaConTexto(String(billete))}
+                        className="taquilla-btn-rapido"
+                      >
+                        {billete}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label htmlFor="numero-comprobante" className="taquilla-etiqueta">
+                    N.º de comprobante / operación
+                  </label>
+                  <input
+                    id="numero-comprobante"
+                    type="text"
+                    value={comprobante}
+                    onChange={(e) => setComprobante(e.target.value)}
+                    placeholder="ej. OP-458129"
+                    autoComplete="off"
+                    className="taquilla-input"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* e. Pie */}
+            <div className="taquilla-pie">
+              <div className="taquilla-total">
+                <span className="taquilla-total-etiqueta">Total a cobrar</span>
+                <span className="taquilla-total-valor">{formatearSoles(totalACobrar)}</span>
+              </div>
+
+              <div className="taquilla-pie-espacio" />
+
+              <button
+                type="submit"
+                disabled={guardandoVenta}
+                aria-busy={guardandoVenta}
+                className="taquilla-btn-primario"
+              >
+                {guardandoVenta
+                  ? "Emitiendo..."
+                  : `Emitir ${cantidadAdultos === 1 ? "boleto" : `${cantidadAdultos} boletos`}`}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        {/* ---------- Panel derecho: boletos emitidos ---------- */}
+        <div
+          className={`taquilla-col-historial ${
+            tabMovil === "historial" ? "" : "taquilla-oculto-movil"
+          }`}
+        >
+          <section
+            id="taquilla-panel-historial"
+            aria-label="Boletos emitidos"
+            className="taquilla-panel taquilla-panel-historial"
+          >
+            <div className="taquilla-panel-cabecera is-baseline">
+              <h2 className="taquilla-titulo">Boletos emitidos</h2>
+              <span className="taquilla-contador" aria-live="polite">
+                {contadorCompras}
+              </span>
+            </div>
+
+            <div className="taquilla-buscador">
+              <div className="taquilla-input-wrap">
+                <IconoBuscar className="taquilla-buscador-icono" />
+                <input
+                  ref={refBuscador}
+                  type="text"
+                  value={terminoBusqueda}
+                  onChange={(e) => setTerminoBusqueda(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setTerminoBusqueda("");
+                  }}
+                  placeholder="Buscar"
+                  aria-label="Buscar en boletos emitidos"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  enterKeyHint="search"
+                  spellCheck={false}
+                  className="taquilla-input taquilla-input-buscar"
+                />
+                {terminoBusqueda && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setTerminoBusqueda("");
+                      refBuscador.current?.focus();
+                    }}
+                    aria-label="Limpiar búsqueda"
+                    className="taquilla-input-limpiar"
+                  >
+                    <IconoLimpiar className="taquilla-icono-sm" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="taquilla-filtros" role="group" aria-label="Filtrar por método de pago">
+              {(["Todos", "Efectivo", "Yape", "Plin", "Tarjeta"] as FiltroMetodo[]).map(
+                (metodo) => {
+                  const activo = filtroMetodo === metodo;
+                  return (
+                    <button
+                      key={metodo}
+                      type="button"
+                      aria-pressed={activo}
+                      onClick={() => setFiltroMetodo(metodo)}
+                      className="taquilla-btn-rapido taquilla-filtro"
+                    >
+                      {metodo}
+                    </button>
+                  );
+                }
+              )}
+            </div>
+
+            <div className="taquilla-lista-ventas" aria-busy={cargandoPrimeraVez}>
+              {cargandoPrimeraVez ? (
+                <div role="status">
+                  <span className="taquilla-solo-lector">Cargando boletos emitidos…</span>
+                  <div className="taquilla-esqueleto-fila" aria-hidden="true" />
+                  <div className="taquilla-esqueleto-fila" aria-hidden="true" />
+                  <div className="taquilla-esqueleto-fila" aria-hidden="true" />
+                </div>
+              ) : ventasFiltradas.length > 0 ? (
+                ventasFiltradas.map(
+                  ({ venta, rango, fechaFormateada, zona, ninos, comprador }) => {
+                    const etiquetaTalonario =
+                      venta.cantidadBoletos > 1
+                        ? `${rango.primero} al ${rango.ultimo}`
+                        : rango.primero;
+
+                    const detalle = `${etiquetaTalonario} · ${comprador} · ${fechaFormateada} · Zona ${zona} · ${ninos} niño(s) incluido(s)`;
+
+                    return (
+                      <button
+                        key={venta.id}
+                        type="button"
+                        onClick={(e) => {
+                          refDisparadorModal.current = e.currentTarget;
+                          setCopiadoModal(false);
+                          setVentaSeleccionada(venta);
+                        }}
+                        className="taquilla-fila fila-boleto-animada"
+                        aria-haspopup="dialog"
+                        aria-label={`Ver compra ${etiquetaTalonario}, ${venta.cantidadBoletos} boletos de adulto y ${ninos} niños incluidos`}
+                      >
+                        <div className="taquilla-fila-info">
+                          <div className="taquilla-fila-linea">
+                            <span className="taquilla-fila-nombre">
+                              {resaltarCoincidencias(comprador, palabrasBusqueda)}
+                            </span>
+                            <span
+                              className={`taquilla-chip taquilla-badge-metodo ${obtenerClaseBadgeMetodo(
+                                venta.metodoPago
+                              )}`}
+                            >
+                              {resaltarCoincidencias(venta.metodoPago, palabrasBusqueda)}
+                            </span>
+                            <span className="taquilla-chip is-zona">
+                              {resaltarCoincidencias(zona, palabrasBusqueda)}
+                            </span>
+                          </div>
+                          <p className="taquilla-fila-meta" title={detalle}>
+                            {resaltarCoincidencias(
+                              `${etiquetaTalonario} · ${venta.cantidadBoletos} ad.${
+                                ninos > 0 ? ` + ${ninos} niñ.` : ""
+                              }`,
+                              palabrasBusqueda
+                            )}
+                          </p>
+                          <p className="taquilla-fila-meta">
+                            {resaltarCoincidencias(fechaFormateada, palabrasBusqueda)}
+                          </p>
+                        </div>
+
+                        <span className="taquilla-fila-monto">
+                          {resaltarCoincidencias(
+                            formatearSoles(venta.totalSoles),
+                            palabrasBusqueda
+                          )}
+                        </span>
                       </button>
                     );
                   }
-                )}
-              </div>
-
-              <div className="taquilla-lista-ventas mt-2.5 flex min-h-0 w-full flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain pr-1">
-                {ventasFiltradas.length > 0 ? (
-                  ventasFiltradas.map(
-                    ({ venta, rango, fechaFormateada, zona, ninos, comprador }) => {
-                      const etiquetaTalonario =
-                        venta.cantidadBoletos > 1
-                          ? `${rango.primero} al ${rango.ultimo}`
-                          : rango.primero;
-
-                      const detalle = `${etiquetaTalonario} · ${comprador} · ${fechaFormateada} · Zona ${zona} · ${ninos} niño(s) incluido(s)`;
-
-                      return (
-                        <button
-                          key={venta.id}
-                          type="button"
-                          onClick={() => {
-                            setCopiadoModal(false);
-                            setVentaSeleccionada(venta);
-                          }}
-                          className="fila-boleto-animada flex w-full items-center justify-between gap-3 border-t border-slate-200 bg-transparent py-2.5 text-left text-xs transition hover:bg-slate-50"
-                          style={{ animation: "filaBoletoAparece 160ms ease-out" }}
-                          aria-label={`Ver compra ${etiquetaTalonario}, ${venta.cantidadBoletos} boletos de adulto y ${ninos} niños incluidos`}
-                        >
-                          <div className="min-w-0 flex-1 space-y-0.5">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="truncate font-bold text-slate-900">
-                                {resaltarCoincidencias(comprador, palabrasBusqueda)}
-                              </span>
-                              <span
-                                className={`taquilla-badge-metodo shrink-0 rounded border-0 px-1.5 py-0.5 text-[10px] font-semibold ${obtenerClaseBadgeMetodo(
-                                  venta.metodoPago
-                                )}`}
-                              >
-                                {resaltarCoincidencias(venta.metodoPago, palabrasBusqueda)}
-                              </span>
-                              <span className="shrink-0 rounded border-0 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                                {resaltarCoincidencias(zona, palabrasBusqueda)}
-                              </span>
-                            </div>
-                            <p className="truncate text-[11px] text-slate-500" title={detalle}>
-                              {resaltarCoincidencias(
-                                `${etiquetaTalonario} · ${venta.cantidadBoletos} ad.${
-                                  ninos > 0 ? ` + ${ninos} niñ.` : ""
-                                }`,
-                                palabrasBusqueda
-                              )}
-                            </p>
-                            <p className="truncate text-[11px] text-slate-500">
-                              {resaltarCoincidencias(fechaFormateada, palabrasBusqueda)}
-                            </p>
-                          </div>
-
-                          <span className="shrink-0 whitespace-nowrap text-sm font-black tabular-nums text-emerald-700">
-                            {resaltarCoincidencias(
-                              formatearSoles(venta.totalSoles),
-                              palabrasBusqueda
-                            )}
-                          </span>
-                        </button>
-                      );
-                    }
-                  )
-                ) : (
-                  <div className="flex min-h-[8rem] flex-col items-center justify-center border-t border-slate-200 py-6 text-center">
-                    <p className="text-xs text-slate-500">
-                      {hayFiltroActivo
-                        ? `Sin coincidencias${
-                            terminoBusqueda.trim()
-                              ? ` para «${terminoBusqueda.trim()}»`
-                              : ""
-                          }${filtroMetodo !== "Todos" ? ` en ${filtroMetodo}` : ""}.`
-                        : "No hay ventas registradas en esta jornada todavía."}
-                    </p>
-                    {hayFiltroActivo && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTerminoBusqueda("");
-                          setFiltroMetodo("Todos");
-                        }}
-                        className="mt-2.5 rounded-lg border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
-                      >
-                        Limpiar filtros
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </section>
-          </div>
+                )
+              ) : (
+                <div className="taquilla-vacio">
+                  <p>
+                    {hayFiltroActivo
+                      ? `Sin coincidencias${
+                          terminoBusqueda.trim() ? ` para «${terminoBusqueda.trim()}»` : ""
+                        }${filtroMetodo !== "Todos" ? ` en ${filtroMetodo}` : ""}.`
+                      : "No hay ventas registradas en esta jornada todavía."}
+                  </p>
+                  {hayFiltroActivo && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTerminoBusqueda("");
+                        setFiltroMetodo("Todos");
+                      }}
+                      className="taquilla-btn-secundario"
+                    >
+                      Limpiar filtros
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
         </div>
+      </div>
 
-        {/* ================= Modal de Boleto Emitido ================= */}
-        {ventaSeleccionada && rangoModal && (
+      {/* ================= Modal de boleto emitido (portal: evita la contención del contenedor) ================= */}
+      {ventaSeleccionada &&
+        rangoModal &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-3 backdrop-blur-xs"
+            className="taquilla-modal-capa"
             onClick={() => setVentaSeleccionada(null)}
           >
             <section
+              ref={refModal}
               role="dialog"
               aria-modal="true"
               aria-labelledby="titulo-boleto"
-              className="my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[486px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+              tabIndex={-1}
+              className="taquilla-modal"
               onClick={(evento) => evento.stopPropagation()}
+              onKeyDown={atraparFocoModal}
             >
-              <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4">
-                <h2
-                  id="titulo-boleto"
-                  className="font-mono text-lg font-bold text-slate-900"
-                >
+              <div className="taquilla-modal-cabecera">
+                <h2 id="titulo-boleto" className="taquilla-modal-titulo">
                   Boleto emitido
                 </h2>
                 <button
                   type="button"
                   onClick={() => setVentaSeleccionada(null)}
-                  className="cursor-pointer rounded-lg px-2.5 py-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                  className="taquilla-modal-cerrar"
                   aria-label="Cerrar boleto"
                 >
                   ✕
                 </button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto p-5">
 
-              <article className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 font-mono">
-                <header className="border-b border-slate-200 border-l-4 border-l-amber-500 px-5 py-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
-                      Entrada oficial
-                    </p>
-                    <span
-                      className={`rounded border px-2 py-0.5 text-[10px] font-bold ${obtenerClaseBadgeMetodo(
-                        ventaSeleccionada.metodoPago
-                      )}`}
-                    >
-                      {ventaSeleccionada.metodoPago}
-                    </span>
-                  </div>
-                  <h3 className="mt-1.5 text-lg font-black leading-snug text-slate-900">
-                    {eventoActual?.nombre}
-                  </h3>
-                </header>
+              <div className="taquilla-modal-cuerpo">
+                <article className="taquilla-boleto">
+                  <header className="taquilla-boleto-cabecera">
+                    <div className="taquilla-boleto-cabecera-fila">
+                      <p className="taquilla-boleto-kicker">Entrada oficial</p>
+                      <span
+                        className={`taquilla-chip ${obtenerClaseBadgeMetodo(
+                          ventaSeleccionada.metodoPago
+                        )}`}
+                      >
+                        {ventaSeleccionada.metodoPago}
+                      </span>
+                    </div>
+                    <h3 className="taquilla-boleto-evento">{eventoActual?.nombre}</h3>
+                  </header>
 
-                <div className="relative px-5 py-5">
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
-                    <div className="min-w-0">
-                      <p className="text-slate-500">Zona</p>
-                      <p className="mt-0.5 break-words font-bold text-slate-900">
-                        {ventaSeleccionada.tipoEntrada || "General"}
-                      </p>
+                  <div className="taquilla-boleto-cuerpo">
+                    <div className="taquilla-boleto-datos">
+                      <div className="taquilla-dato">
+                        <p className="taquilla-dato-etiqueta">Zona</p>
+                        <p className="taquilla-dato-valor">
+                          {ventaSeleccionada.tipoEntrada || "General"}
+                        </p>
+                      </div>
+                      <div className="taquilla-dato">
+                        <p className="taquilla-dato-etiqueta">Adultos con boleto</p>
+                        <p className="taquilla-dato-valor">
+                          {ventaSeleccionada.cantidadBoletos} boleto(s) de adulto
+                        </p>
+                      </div>
+                      <div className="taquilla-dato">
+                        <p className="taquilla-dato-etiqueta">Niños incluidos</p>
+                        <p className="taquilla-dato-valor">
+                          {ventaSeleccionada.cantidadNinos ?? 0} niño(s) (hasta 14 años)
+                        </p>
+                      </div>
+                      <div className="taquilla-dato">
+                        <p className="taquilla-dato-etiqueta">Comprador</p>
+                        <p className="taquilla-dato-valor">
+                          {ventaSeleccionada.nombreComprador?.trim() || "No registrado"}
+                        </p>
+                      </div>
+                      <div className="taquilla-dato is-ancho">
+                        <p className="taquilla-dato-etiqueta">Fecha y hora</p>
+                        <p className="taquilla-dato-valor">
+                          {formatearFechaVenta(ventaSeleccionada.fechaVenta)}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-slate-500">Adultos con boleto</p>
-                      <p className="mt-0.5 font-bold text-slate-900">
-                        {ventaSeleccionada.cantidadBoletos} boleto(s) de adulto
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-slate-500">Niños incluidos</p>
-                      <p className="mt-0.5 font-bold text-slate-900">
-                        {ventaSeleccionada.cantidadNinos ?? 0} niño(s) (hasta 14 años)
-                      </p>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-slate-500">Comprador</p>
-                      <p className="mt-0.5 break-words font-bold text-slate-900">
-                        {ventaSeleccionada.nombreComprador?.trim() || "No registrado"}
-                      </p>
-                    </div>
-                    <div className="col-span-2">
-                      <p className="text-slate-500">Fecha y hora</p>
-                      <p className="mt-0.5 font-bold leading-snug text-slate-900">
-                        {formatearFechaVenta(ventaSeleccionada.fechaVenta)}
-                      </p>
-                    </div>
-                  </div>
 
-                  <div className="relative my-5 border-t border-dashed border-slate-300">
-                    <span
-                      aria-hidden="true"
-                      className="absolute -left-5 -top-2 h-4 w-2 rounded-r-full border border-l-0 border-slate-300 bg-white"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="absolute -right-5 -top-2 h-4 w-2 rounded-l-full border border-r-0 border-slate-300 bg-white"
-                    />
-                  </div>
-
-                  <div className="flex items-end justify-between gap-4">
-                    <div className="min-w-0">
-                      <p className="text-xs text-slate-500">
-                        {ventaSeleccionada.cantidadBoletos > 1
-                          ? "Talonarios"
-                          : "Talonario"}
-                      </p>
-                      <p className="mt-0.5 break-words text-base font-black tracking-wider text-amber-700">
-                        {rangoModal.primero}
-                        {ventaSeleccionada.cantidadBoletos > 1 &&
-                          ` al ${rangoModal.ultimo}`}
-                      </p>
+                    <div className="taquilla-boleto-corte">
+                      <span aria-hidden="true" className="taquilla-boleto-muesca is-izq" />
+                      <span aria-hidden="true" className="taquilla-boleto-muesca is-der" />
                     </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-xs text-slate-500">Total</p>
-                      <p className="mt-0.5 text-2xl font-black tabular-nums text-emerald-700">
-                        {formatearSoles(ventaSeleccionada.totalSoles)}
-                      </p>
+
+                    <div className="taquilla-boleto-pie">
+                      <div>
+                        <p className="taquilla-dato-etiqueta">
+                          {ventaSeleccionada.cantidadBoletos > 1 ? "Talonarios" : "Talonario"}
+                        </p>
+                        <p className="taquilla-talonario-valor">
+                          {rangoModal.primero}
+                          {ventaSeleccionada.cantidadBoletos > 1 && ` al ${rangoModal.ultimo}`}
+                        </p>
+                      </div>
+                      <div className="is-derecha">
+                        <p className="taquilla-dato-etiqueta">Total</p>
+                        <p className="taquilla-boleto-total">
+                          {formatearSoles(ventaSeleccionada.totalSoles)}
+                        </p>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </article>
+                </article>
               </div>
 
-              <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 px-5 py-3.5">
+              <div className="taquilla-modal-pie">
                 <button
                   type="button"
                   onClick={copiarDetalleBoleto}
-                  className="flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+                  aria-live="polite"
+                  className={`taquilla-btn-secundario ${copiadoModal ? "is-ok" : ""}`}
                 >
                   {copiadoModal ? (
                     <>
-                      <IconoCheck className="h-3.5 w-3.5 text-emerald-600" />
-                      <span className="text-emerald-700">Copiado</span>
+                      <IconoCheck className="taquilla-icono-sm is-ok" />
+                      <span>Copiado</span>
                     </>
                   ) : (
                     <>
-                      <IconoCopiar className="h-3.5 w-3.5" />
+                      <IconoCopiar className="taquilla-icono-sm" />
                       <span>Copiar detalle</span>
                     </>
                   )}
@@ -1438,14 +2335,15 @@ function ContenidoPaginaTaquilla() {
                 <button
                   type="button"
                   onClick={() => setVentaSeleccionada(null)}
-                  className="h-9 cursor-pointer rounded-xl bg-[#172042] px-4 text-xs font-bold text-white transition hover:bg-[#101733]"
+                  className="taquilla-btn-primario"
                 >
                   Cerrar
                 </button>
               </div>
             </section>
-          </div>
+          </div>,
+          document.body
         )}
-      </div>
+    </div>
   );
 }

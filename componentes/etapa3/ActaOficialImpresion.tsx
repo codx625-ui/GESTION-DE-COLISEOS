@@ -60,7 +60,7 @@ export function ActaOficialImpresion({
 
   if (!acta) {
     return (
-      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-12 text-center text-zinc-500">
+      <div className="acta-pagina-panel bg-white border border-slate-200 rounded-2xl p-12 text-center text-slate-500 shadow-sm">
         <p>Cargando información del acta oficial...</p>
       </div>
     );
@@ -93,17 +93,17 @@ export function ActaOficialImpresion({
     })}`;
 
   return (
-    <div className="space-y-6">
+    <div className="acta-pagina-panel space-y-6">
       {/* Barra de Acciones de Mesa (Oculta al imprimir) */}
-      <div className="print:hidden bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-4 shadow-xl">
+      <div className="print:hidden bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-4 shadow-sm">
         <div className="min-w-0 flex-1">
-          <span className="text-xs uppercase font-extrabold tracking-widest text-amber-500">
+          <span className="text-xs uppercase font-extrabold tracking-widest text-[#c58b2b]">
             Cierre Oficial del Torneo
           </span>
-          <h2 className="text-xl font-black text-white mt-1">
+          <h2 className="text-xl font-black text-[#111827] mt-1">
             Generación de Acta Oficial y Bloqueo Definitivo
           </h2>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             Emite el acta legal con cuadro de honor, historial de peleas y
             firmas de autoridades.
           </p>
@@ -118,7 +118,7 @@ export function ActaOficialImpresion({
                 setConfirmandoCierre(true);
               }}
               disabled={bloqueando}
-              className="py-2.5 px-5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-lg shadow-red-600/30 cursor-pointer"
+              className="py-2.5 px-5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-sm cursor-pointer"
             >
               <IconoEscudo className="w-4 h-4" />
               <span>
@@ -126,7 +126,7 @@ export function ActaOficialImpresion({
               </span>
             </button>
           ) : (
-            <span className="py-2 px-3 rounded-xl bg-emerald-500/10 border border-emerald-500/40 text-emerald-400 font-bold text-xs flex items-center justify-center gap-1.5">
+            <span className="py-2 px-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-xs flex items-center justify-center gap-1.5">
               <IconoCheck className="w-4 h-4" />
               <span>Torneo Bloqueado Oficialmente</span>
             </span>
@@ -135,7 +135,7 @@ export function ActaOficialImpresion({
           <button
             type="button"
             onClick={manejarImprimir}
-            className="py-2.5 px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-lg shadow-amber-500/20 cursor-pointer"
+            className="py-2.5 px-5 rounded-xl bg-[#172042] hover:bg-[#101733] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-sm cursor-pointer"
           >
             <IconoImprimir className="w-4 h-4" />
             <span>Imprimir Acta Oficial (PDF)</span>
@@ -148,13 +148,13 @@ export function ActaOficialImpresion({
         <div
           role="alertdialog"
           aria-labelledby="titulo-confirmar-cierre"
-          className="print:hidden rounded-2xl border border-red-700 bg-red-950/70 p-5 text-red-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          className="print:hidden rounded-2xl border border-red-200 bg-red-50 p-5 text-red-900 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
           <div>
             <h3 id="titulo-confirmar-cierre" className="text-sm font-bold">
               Confirmar cierre definitivo del torneo
             </h3>
-            <p className="text-xs text-red-200 mt-1">
+            <p className="text-xs text-red-700 mt-1">
               Una vez finalizado, el torneo quedará bloqueado contra ediciones
               de peleas, tarifas y resultados.
             </p>
@@ -164,7 +164,7 @@ export function ActaOficialImpresion({
               type="button"
               onClick={() => setConfirmandoCierre(false)}
               disabled={bloqueando}
-              className="px-4 py-2 rounded-xl border border-red-700 text-xs font-bold hover:bg-red-900/50 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-red-300 bg-white text-red-700 text-xs font-bold hover:bg-red-50 cursor-pointer"
             >
               Cancelar
             </button>
@@ -172,7 +172,7 @@ export function ActaOficialImpresion({
               type="button"
               onClick={() => void manejarCierreEvento()}
               disabled={bloqueando}
-              className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
             >
               {bloqueando ? "Cerrando..." : "Sí, finalizar y bloquear"}
             </button>
@@ -185,14 +185,14 @@ export function ActaOficialImpresion({
           role={mensajeEstado.tipo === "error" ? "alert" : "status"}
           className={`print:hidden rounded-2xl border p-4 flex items-center gap-3 text-sm font-semibold ${
             mensajeEstado.tipo === "exito"
-              ? "bg-emerald-950/70 border-emerald-700 text-emerald-200"
-              : "bg-red-950/70 border-red-800 text-red-200"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+              : "bg-red-50 border-red-200 text-red-800"
           }`}
         >
           {mensajeEstado.tipo === "exito" ? (
-            <IconoCheck className="w-5 h-5 shrink-0 text-emerald-400" />
+            <IconoCheck className="w-5 h-5 shrink-0 text-emerald-600" />
           ) : (
-            <IconoAlerta className="w-5 h-5 shrink-0 text-red-400" />
+            <IconoAlerta className="w-5 h-5 shrink-0 text-red-600" />
           )}
           <span>{mensajeEstado.texto}</span>
         </div>

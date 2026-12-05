@@ -159,7 +159,6 @@ function FilaRankingMotoGp({
       {/* Avatar circular del galpón */}
       <div className={`tv-motogp-avatar-aro ${estilo.claseAroAvatar}`}>
         <AvatarGalpon
-          fotoUrl={item.fotoUrl}
           nombreGalpon={item.nombreGalpon}
           claseContenedor="h-9 w-9 2xl:h-10 2xl:w-10 rounded-full border-0 bg-zinc-950 text-zinc-100"
           claseTextoFallback="text-xs font-black"

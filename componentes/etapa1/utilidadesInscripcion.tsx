@@ -23,7 +23,6 @@ export interface BorradorDuenio {
   telefono: string;
   ciudad: string;
   pais: string;
-  fotoUrl?: string;
 }
 
 export interface BorradorPrimerGallo {

@@ -102,8 +102,8 @@ export default function PaginaActa() {
         tituloModulo="el Acta Oficial y Cierre Legal"
         permitirOperacionAdministrador
       >
-        <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-12 text-center text-zinc-400">
-          <p className="text-lg font-bold text-zinc-200 mb-2">
+        <div className="bg-white border border-slate-200 rounded-3xl p-12 text-center text-slate-600 shadow-sm">
+          <p className="text-lg font-bold text-slate-900 mb-2">
             No hay ningún evento activo seleccionado.
           </p>
           <p className="text-sm">

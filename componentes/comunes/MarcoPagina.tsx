@@ -20,8 +20,12 @@ export function MarcoPagina({ children }: { children: ReactNode }) {
   const { modoAdministrador, modoListo } = useModoAdministrador();
 
   const esPantallaTv =
-    rutaActual === "/tv" || Boolean(rutaActual?.startsWith("/tv/"));
+    rutaActual === "/pantalla-tv" ||
+    Boolean(rutaActual?.startsWith("/pantalla-tv/"));
   const esPortadaPublica = rutaActual === "/";
+  const esPaginaUsuarioComun =
+    rutaActual === "/usuario-comun" ||
+    Boolean(rutaActual?.startsWith("/usuario-comun/"));
   const esPantallaLimpiarBd =
     rutaActual === "/limpiar-bd" ||
     Boolean(rutaActual?.startsWith("/limpiar-bd/"));
@@ -60,7 +64,12 @@ export function MarcoPagina({ children }: { children: ReactNode }) {
     router,
   ]);
 
-  if (esPantallaTv || esPortadaPublica || esPantallaLimpiarBd) {
+  if (
+    esPantallaTv ||
+    esPortadaPublica ||
+    esPantallaLimpiarBd ||
+    esPaginaUsuarioComun
+  ) {
     return <>{children}</>;
   }
 

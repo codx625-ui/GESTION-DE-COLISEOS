@@ -40,12 +40,13 @@ const RUTAS_SOLO_LECTURA_PUBLICA = [
   "/ranking",
   "/campeones",
   "/presentacion",
-  "/tv",
+  "/pantalla-tv",
 ];
 
 export function ProtectorRuta({
   rolesPermitidos,
   children,
+  tituloModulo,
   permitirOperacionAdministrador = false,
   soloLecturaAdministrador = false,
   requiereEventoActivo = false,
@@ -115,91 +116,326 @@ export function ProtectorRuta({
     );
   }
 
-  if (esModoGobiernoDuenio && rolOperativo) {
+  const bloquearPorEvento =
+    requiereEventoActivo &&
+    (!eventoActual ||
+      (!permitirEventoFinalizado && eventoActual.estado === "Finalizado"));
+
+  if (esModoGobiernoDuenio && rolOperativo && !bloquearPorEvento) {
     return <PanelGobiernoRol rol={rolOperativo} />;
   }
 
-  if (esModoAuditoriaSupervision && rolOperativo) {
+  if (esModoAuditoriaSupervision && rolOperativo && !bloquearPorEvento) {
     return <AuditoriaTiempoRealRol rol={rolOperativo} />;
   }
 
-  if (
-    requiereEventoActivo &&
-    !permitirEventoFinalizado &&
-    (!eventoActual || eventoActual.estado === "Finalizado")
-  ) {
+  if (bloquearPorEvento) {
+    const etiquetaEstado = eventoActual ? "Evento finalizado" : "Sin evento activo";
+    const textoKicker = tituloModulo
+      ? `${tituloModulo} · ${etiquetaEstado}`
+      : etiquetaEstado;
+
     return (
-      <div className="pr-bloqueo">
-        <h2>Puesto de trabajo no habilitado</h2>
-        <p>
-          {eventoActual
-            ? "El evento seleccionado ya fue cerrado. Selecciona o crea un evento vigente para operar este módulo."
-            : "Debe existir un evento activo antes de habilitar los puestos de trabajo."}
-        </p>
-        {esAdministrador && (
-          <div className="pr-bloqueo-acciones">
-            <Link
-              href="/configuracion"
-              className="pr-bloqueo-enlace"
-              onClick={() => cambiarModoAdministrador("supervision")}
-            >
-              Ir a Eventos y tarifas
-            </Link>
-            <Link
-              href="/panel"
-              className="pr-bloqueo-enlace-sec"
-              onClick={() => cambiarModoAdministrador("supervision")}
-            >
-              Volver al panel
-            </Link>
+      <section className="pr-poster" aria-live="polite">
+        <div className="pr-poster-contenido">
+          <div className="pr-poster-kicker">
+            <span className="pr-poster-linea" aria-hidden="true" />
+            <span className="pr-poster-kicker-texto" title={textoKicker}>
+              {textoKicker}
+            </span>
+            <span className="pr-poster-linea" aria-hidden="true" />
           </div>
-        )}
+
+          <h2 className="pr-poster-titulo">
+            Puesto de trabajo{" "}
+            <span className="pr-poster-acento">no habilitado</span>
+          </h2>
+
+          <div className="pr-poster-ornamento" aria-hidden="true">
+            <span className="pr-poster-ornamento-trazo" />
+            <span className="pr-poster-ornamento-rombo" />
+            <span className="pr-poster-ornamento-trazo" />
+          </div>
+
+          <p className="pr-poster-descripcion">
+            {eventoActual
+              ? "El evento seleccionado ya fue cerrado. Selecciona o crea un evento vigente para operar este módulo."
+              : "Debe existir un evento activo antes de habilitar los puestos de trabajo."}
+          </p>
+
+          {esAdministrador && (
+            <div className="pr-poster-acciones">
+              <Link
+                href="/panel"
+                className="pr-poster-btn pr-poster-btn-secundario"
+                onClick={() => cambiarModoAdministrador("supervision")}
+              >
+                Volver al panel
+              </Link>
+            </div>
+          )}
+        </div>
+
         <style>{`
-          .pr-bloqueo {
-            padding: 24px;
-            border: 1px solid #854d0e;
-            border-radius: 16px;
-            background: #271b08;
-            color: #fef3c7;
+          .pr-poster {
+            container-type: inline-size;
+            container-name: pr-poster;
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 100%;
+            min-height: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: clamp(20px, 5vh, 48px) 16px;
+            background: transparent;
+            overflow-wrap: anywhere;
           }
-          body[data-tema="claro"] .pr-bloqueo {
-            border-color: #f0cf8b;
-            background: #fffbeb;
-            color: #78350f;
+
+          .pr-poster *,
+          .pr-poster *::before,
+          .pr-poster *::after {
+            box-sizing: border-box;
           }
-          .pr-bloqueo h2 { margin: 0; font-size: 16px; font-weight: 700; }
-          .pr-bloqueo p { margin: 8px 0 0; font-size: 13px; opacity: 0.92; }
-          .pr-bloqueo-acciones {
+
+          .pr-poster-contenido {
+            width: 100%;
+            max-width: 520px;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+          }
+
+          /* ---------- Kicker ---------- */
+          .pr-poster-kicker {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            max-width: 100%;
+            min-width: 0;
+            margin-bottom: clamp(10px, 2.4cqi, 16px);
+            font-size: clamp(0.625rem, 0.58rem + 0.35cqi, 0.72rem);
+            font-weight: 700;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: #d2b47c;
+          }
+
+          body[data-tema="claro"] .pr-poster-kicker {
+            color: #b4690e;
+          }
+
+          .pr-poster-kicker-texto {
+            min-width: 0;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+          }
+
+          .pr-poster-linea {
+            flex: 0 0 clamp(12px, 4cqi, 28px);
+            height: 1px;
+            background: currentColor;
+            opacity: 0.45;
+          }
+
+          /* ---------- Título ---------- */
+          .pr-poster-titulo {
+            margin: 0;
+            max-width: 100%;
+            font-size: clamp(1.3rem, 0.95rem + 3cqi, 2rem);
+            font-weight: 700;
+            line-height: 1.18;
+            letter-spacing: -0.02em;
+            color: #f8fafc;
+            text-wrap: balance;
+          }
+
+          body[data-tema="claro"] .pr-poster-titulo {
+            color: #0f172a;
+          }
+
+          .pr-poster-acento {
+            color: #d2b47c;
+            font-weight: 400;
+          }
+
+          body[data-tema="claro"] .pr-poster-acento {
+            color: #c27803;
+          }
+
+          /* ---------- Ornamento ---------- */
+          .pr-poster-ornamento {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            max-width: 110px;
+            margin: clamp(12px, 3cqi, 18px) 0;
+            color: #d2b47c;
+          }
+
+          body[data-tema="claro"] .pr-poster-ornamento {
+            color: #d9971f;
+          }
+
+          .pr-poster-ornamento-trazo {
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, currentColor, transparent);
+            opacity: 0.55;
+          }
+
+          .pr-poster-ornamento-rombo {
+            flex: 0 0 auto;
+            width: 5px;
+            height: 5px;
+            transform: rotate(45deg);
+            background: currentColor;
+            opacity: 0.85;
+          }
+
+          /* ---------- Descripción ---------- */
+          .pr-poster-descripcion {
+            margin: 0;
+            max-width: 46ch;
+            font-size: clamp(0.85rem, 0.8rem + 0.3cqi, 0.95rem);
+            line-height: 1.55;
+            color: rgba(241, 245, 249, 0.72);
+            text-wrap: pretty;
+          }
+
+          body[data-tema="claro"] .pr-poster-descripcion {
+            color: #475569;
+          }
+
+          /* ---------- Acciones ---------- */
+          .pr-poster-acciones {
             display: flex;
             flex-wrap: wrap;
-            gap: 8px;
-            margin-top: 16px;
+            align-items: center;
+            justify-content: center;
+            gap: 10px 12px;
+            width: 100%;
+            margin-top: clamp(16px, 4cqi, 24px);
           }
-          .pr-bloqueo-enlace,
-          .pr-bloqueo-enlace-sec {
+
+          .pr-poster-btn {
             display: inline-flex;
             align-items: center;
-            min-height: 38px;
-            padding: 0 14px;
-            border-radius: 10px;
-            font-size: 13px;
+            justify-content: center;
+            gap: 8px;
+            min-height: 40px;
+            max-width: 100%;
+            padding: 0 18px;
+            border-radius: 999px;
+            font-size: 0.85rem;
             font-weight: 600;
+            line-height: 1.2;
             text-decoration: none;
+            white-space: nowrap;
+            transition: transform 160ms ease, opacity 160ms ease,
+              background-color 160ms ease, color 160ms ease,
+              border-color 160ms ease;
           }
-          .pr-bloqueo-enlace {
-            background: #d2b47c;
-            color: #111317;
+
+          .pr-poster-btn:focus-visible {
+            outline: 2px solid #d2b47c;
+            outline-offset: 3px;
           }
-          body[data-tema="claro"] .pr-bloqueo-enlace {
-            background: #1b5a87;
+
+          body[data-tema="claro"] .pr-poster-btn:focus-visible {
+            outline-color: #1b5a87;
+          }
+
+          .pr-poster-btn-secundario {
+            color: rgba(241, 245, 249, 0.85);
+            border: 1px solid rgba(210, 180, 124, 0.38);
+            background: transparent;
+          }
+
+          .pr-poster-btn-secundario:hover {
+            border-color: #d2b47c;
             color: #ffffff;
           }
-          .pr-bloqueo-enlace-sec {
-            border: 1px solid currentColor;
-            color: inherit;
+
+          body[data-tema="claro"] .pr-poster-btn-secundario {
+            color: #334155;
+            border-color: #cbd5e1;
+          }
+
+          body[data-tema="claro"] .pr-poster-btn-secundario:hover {
+            border-color: #1b5a87;
+            color: #1b5a87;
+          }
+
+          /* ---------- Contenedor angosto (móvil / sidebar abierto) ---------- */
+          @container pr-poster (max-width: 400px) {
+            .pr-poster-linea {
+              display: none;
+            }
+
+            .pr-poster-kicker {
+              letter-spacing: 0.12em;
+            }
+
+            .pr-poster-acciones {
+              flex-direction: column;
+              align-items: stretch;
+              gap: 8px;
+            }
+
+            .pr-poster-btn {
+              width: 100%;
+            }
+          }
+
+          /* ---------- Poca altura (landscape móvil, ventanas bajas) ---------- */
+          @media (max-height: 540px) {
+            .pr-poster {
+              padding-block: 12px;
+            }
+
+            .pr-poster-kicker {
+              margin-bottom: 8px;
+            }
+
+            .pr-poster-titulo {
+              font-size: clamp(1.15rem, 0.9rem + 2cqi, 1.5rem);
+            }
+
+            .pr-poster-ornamento {
+              display: none;
+            }
+
+            .pr-poster-descripcion {
+              margin-top: 8px;
+              line-height: 1.45;
+            }
+
+            .pr-poster-acciones {
+              flex-direction: row;
+              align-items: center;
+              margin-top: 12px;
+            }
+
+            .pr-poster-btn {
+              width: auto;
+              min-height: 36px;
+            }
+          }
+
+          @media (prefers-reduced-motion: reduce) {
+            .pr-poster-btn {
+              transition: none;
+            }
           }
         `}</style>
-      </div>
+      </section>
     );
   }
 

@@ -162,6 +162,8 @@ export default function PaginaLiquidacion() {
     <ProtectorRuta
       rolesPermitidos={["Administrador", "Tesorero"]}
       tituloModulo="Tesorería"
+      requiereEventoActivo
+      permitirEventoFinalizado
     >
       <ContenidoPaginaLiquidacion />
     </ProtectorRuta>

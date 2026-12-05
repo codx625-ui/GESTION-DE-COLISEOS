@@ -53,8 +53,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className="h-full antialiased">
-      <body className={`${inter.variable} ${dmSans.variable} ${barlowCondensed.variable} min-h-full flex flex-col bg-zinc-950 text-zinc-100 font-sans selection:bg-amber-500 selection:text-zinc-950`}>
+    <html lang="es" data-tema="claro" className="h-full antialiased">
+      <body data-tema="claro" className={`${inter.variable} ${dmSans.variable} ${barlowCondensed.variable} tema-claro tema-operativo min-h-full flex flex-col bg-[#eef2f9] text-slate-900 font-sans selection:bg-amber-500 selection:text-zinc-950`}>
         <ProveedorClerkOpcional>
           <ProveedorAutenticacion>
             <ProveedorModoAdministrador>
